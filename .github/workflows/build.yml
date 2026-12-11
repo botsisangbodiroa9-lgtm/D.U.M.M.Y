@@ -14,6 +14,7 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/res/drawable app/src/main/res/values app/src/main/java/com/dummy/home
           cp index.html app/src/main/assets/index.html
           cp MainActivity.kt app/src/main/java/com/dummy/home/MainActivity.kt
+          cp OverlayService.kt app/src/main/java/com/dummy/home/OverlayService.kt
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp themes.xml app/src/main/res/values/themes.xml
           cp ic_launcher.xml app/src/main/res/drawable/ic_launcher.xml

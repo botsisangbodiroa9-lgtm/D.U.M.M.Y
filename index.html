@@ -895,9 +895,22 @@ function addBubble(m, anim) {
   const d = el("div", "msg" + (m.role === "user" ? " me" : "") + (anim ? "" : " static")); rich(d, m.content); thoughtBtn(d, m);
   wireBubble(d, m);
   log.append(d);
-  while (log.children.length > 4) { const old = log.firstElementChild; old.classList.add("fade"); setTimeout(() => old.remove(), 500); }
+  trimLog();
   return d;
 }
+// only two bubbles stay on screen: yours and hers. The older one fades away.
+function trimLog() {
+  const live = [...$("#bubbleLog").children].filter(c => !c.classList.contains("fade"));
+  while (live.length > 2) { const old = live.shift(); old.classList.add("fade"); setTimeout(() => old.remove(), 500); }
+}
+// when the app is behind another app, the Android side floats her text over it
+function floatReply(text) {
+  try { if (window.DummyApp && DummyApp.say) DummyApp.say(String(text).slice(0, 400), getComputedStyle(document.documentElement).getPropertyValue("--mood").trim()); } catch (e) {}
+}
+// called by the Android side when you tap her floating text
+window.dummyReplyFromOverlay = function (text) {
+  try { openWin(WIN.view); setReply({ content: String(text) }); } catch (e) {}
+};
 function renderChat() {
   $("#bubbleLog").replaceChildren();
   state.history.slice(-2).forEach(m => addBubble(m, false));
@@ -993,14 +1006,14 @@ async function demoSend(text) {
   state.history.push(um); addBubble(um, true); updateLearn();
   Orb.wake(); Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
-  bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble);
+  bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog();
   await new Promise(r => setTimeout(r, 700));
   Orb.set("talking");
   const demo = ["Preview reply — nothing's connected to a model here yet, this is just the bubble and the mood glow.", "Still just a stand-in message so you can see how a reply sits on screen.", "No model talking yet — this is only here so you can check the look and feel."];
   const reply = demo[Math.floor(Math.random() * demo.length)];
   bubble.className = "msg static"; rich(bubble, reply);
   const am = { role: "assistant", content: reply, t: Date.now() }; state.history.push(am);
-  wireBubble(bubble, am); pulseBar();
+  wireBubble(bubble, am); pulseBar(); floatReply(reply);
   busy = false; setTimeout(() => Orb.set("thinking"), 1200); updateLearn(); await saveHist();
 }
 async function send(text) {
@@ -1022,7 +1035,7 @@ async function send(text) {
   appraise(text);
   busy = true; $("#send").disabled = true; Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
-  bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble);
+  bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog();
   ctl = new AbortController();
   let th = null, reply = null, started = false;
   try {
@@ -1042,7 +1055,7 @@ async function send(text) {
   }
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
-    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar();
+    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); floatReply(reply);
   } else bubble.remove();
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn();
   setTimeout(() => { if (Orb.mode() === "talking") Orb.set("thinking"); }, 1200);
