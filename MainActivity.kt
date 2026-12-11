@@ -48,7 +48,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
         @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }
-        @JavascriptInterface fun nextVoice(): String = speaker.next()
+        @JavascriptInterface fun voices(): String = speaker.listJson()
+        @JavascriptInterface fun voiceId(): String = speaker.voiceId
+        @JavascriptInterface fun pickVoice(id: String) { speaker.pick(id) }
+        @JavascriptInterface fun voiceNote(): String = speaker.note
 
         // her memory, saved to Downloads after every change
         @JavascriptInterface fun backup(json: String) {

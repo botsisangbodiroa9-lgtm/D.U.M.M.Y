@@ -255,7 +255,8 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
         <input type="range" id="tier" min="0" max="100" value="55"></div>
       <div id="conn" hidden><label class="l" for="key">Connection: Groq key</label><input type="password" id="key" placeholder="gsk_…" autocomplete="off"><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div id="voiceRow" hidden><label class="l">Her voice</label>
-        <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button><button class="sec" id="voiceNext" type="button">Change voice</button></div>
+        <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button></div>
+        <select id="voicePick" aria-label="Choose her voice" style="margin-top:8px;width:100%"></select>
         <p class="hint" id="voiceMsg" style="margin-top:6px"></p></div>
       <div class="row"><button class="go" id="saveBrain" type="button">Save</button><span class="hint" id="brainMsg"></span></div>
     </div>
@@ -933,12 +934,19 @@ window.dummyTalk = function (on) {
 };
 (function () {
   if (!(window.DummyApp && DummyApp.speak)) return;
-  const row = $("#voiceRow"), tog = $("#voiceTog"), nxt = $("#voiceNext"), msg = $("#voiceMsg");
+  const row = $("#voiceRow"), tog = $("#voiceTog"), pick = $("#voicePick"), msg = $("#voiceMsg");
   row.hidden = false;
   const paint = () => { tog.textContent = DummyApp.voiceOn() ? "Voice: on" : "Voice: off"; };
   paint();
+  try {
+    const list = JSON.parse(DummyApp.voices()), cur = DummyApp.voiceId();
+    for (const v of list) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.label; if (v.id === cur) o.selected = true; pick.append(o); }
+  } catch (e) {}
   tog.onclick = () => { DummyApp.setVoice(!DummyApp.voiceOn()); paint(); if (!DummyApp.voiceOn()) hush(); };
-  nxt.onclick = () => { msg.textContent = DummyApp.nextVoice(); };
+  pick.onchange = () => {
+    msg.textContent = "Trying her new voice…"; DummyApp.pickVoice(pick.value);
+    setTimeout(() => { msg.textContent = DummyApp.voiceNote() || "Voice saved."; }, 5000);
+  };
 })();
 /* automatic memory backup: a file in Downloads, saved a moment after she learns or talks */
 let backupTimer = 0;
