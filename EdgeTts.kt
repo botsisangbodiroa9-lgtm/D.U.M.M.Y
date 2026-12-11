@@ -23,19 +23,17 @@ import java.util.concurrent.atomic.AtomicReference
 object EdgeTts {
     private const val TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
     private const val VERSION = "143.0.3650.75"
+    private const val GEC_VERSION = "2-143.0.3650.75"
     private val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    // Microsoft asks for a time-based code with every connection
-    private fun gec(): String {
-        var secs = System.currentTimeMillis() / 1000 + 11644473600L
-        secs -= secs % 300
-        val ticks = (secs * 10_000_000L).toString()
-        val sha = MessageDigest.getInstance("SHA-256").digest((ticks + TOKEN).toByteArray(Charsets.US_ASCII))
-        return sha.joinToString("") { "%02X".format(it) }
-    }
+    // how far the phone clock is from Microsoft's clock, learned from a refused request
+    @Volatile private var skewSeconds = 0L
+
+    // Microsoft asks for a time-based code (version 2) with every connection
+    private fun gec(): String = Gec.token(System.currentTimeMillis() / 1000 + skewSeconds)
 
     private fun stamp(): String {
         val f = SimpleDateFormat("EEE MMM dd yyyy HH:mm:ss", Locale.US)
@@ -47,15 +45,33 @@ object EdgeTts {
         .replace("\"", "&quot;").replace("'", "&apos;")
 
     fun synth(text: String, voice: String): ByteArray {
+        try {
+            return attempt(text, voice)
+        } catch (e: Refused) {
+            // a 403 often means the phone clock is off: copy Microsoft's clock and try once more
+            val d = e.serverDate ?: throw Exception("service said 403")
+            val server = try { java.util.Date.parse(d) / 1000 } catch (x: Exception) { throw Exception("service said 403") }
+            skewSeconds = server - System.currentTimeMillis() / 1000
+            try {
+                return attempt(text, voice)
+            } catch (e2: Refused) {
+                throw Exception("service said " + e2.code)
+            }
+        }
+    }
+
+    private class Refused(val code: Int, val serverDate: String?) : Exception("service said $code")
+
+    private fun attempt(text: String, voice: String): ByteArray {
         val audio = ByteArrayOutputStream()
         val latch = CountDownLatch(1)
         val finished = AtomicBoolean(false)
-        val failure = AtomicReference<String?>(null)
+        val failure = AtomicReference<Exception?>(null)
         val reqId = UUID.randomUUID().toString().replace("-", "")
         val muid = UUID.randomUUID().toString().replace("-", "").uppercase(Locale.US)
         val url = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1" +
             "?TrustedClientToken=" + TOKEN + "&ConnectionId=" + reqId +
-            "&Sec-MS-GEC=" + gec() + "&Sec-MS-GEC-Version=1-" + VERSION
+            "&Sec-MS-GEC=" + gec() + "&Sec-MS-GEC-Version=" + GEC_VERSION
         val req = Request.Builder().url(url)
             .header("Pragma", "no-cache")
             .header("Cache-Control", "no-cache")
@@ -98,7 +114,10 @@ object EdgeTts {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                failure.set(if (response != null) "service said " + response.code else (t.message ?: "no connection"))
+                failure.set(
+                    if (response != null) Refused(response.code, response.header("Date"))
+                    else Exception(t.message ?: "no connection")
+                )
                 latch.countDown()
             }
 
@@ -109,7 +128,7 @@ object EdgeTts {
         socket.cancel()
         val bytes = audio.toByteArray()
         if (bytes.isEmpty() || !(finished.get() || inTime)) {
-            throw Exception(failure.get() ?: "no audio came back")
+            throw failure.get() ?: Exception("no audio came back")
         }
         return bytes
     }

@@ -21,6 +21,7 @@ jobs:
           cp Speaker.kt app/src/main/java/com/dummy/home/Speaker.kt
           cp Backup.kt app/src/main/java/com/dummy/home/Backup.kt
           cp EdgeTts.kt app/src/main/java/com/dummy/home/EdgeTts.kt
+          cp Gec.java app/src/main/java/com/dummy/home/Gec.java
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp themes.xml app/src/main/res/values/themes.xml
           cp ic_launcher.xml app/src/main/res/drawable/ic_launcher.xml

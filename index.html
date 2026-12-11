@@ -516,10 +516,57 @@ function moodText() {
   return items.join(", ") || "calm and settled";
 }
 function factsText() { return state.facts.slice(-60).map(f => "- " + f.fact).join("\n") || "(nothing yet)"; }
+/* common sense: exact date maths done by code, because a language model is unreliable at it */
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MON_RE = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const DAY_MS = 86400000;
+const fmtDate = d => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+function ymdSpan(from, to) {
+  let y = to.getFullYear() - from.getFullYear(), m = to.getMonth() - from.getMonth(), d = to.getDate() - from.getDate();
+  if (d < 0) { m--; d += new Date(to.getFullYear(), to.getMonth(), 0).getDate(); }
+  if (m < 0) { y--; m += 12; }
+  return [y && plural(y, "year"), m && plural(m, "month"), d && plural(d, "day")].filter(Boolean).join(", ") || "0 days";
+}
+function dateFactsBlock(text) {
+  const t0 = new Date(), today = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()), found = [];
+  const push = (d, m, y) => {
+    if (!(m >= 0 && m < 12 && d >= 1 && d <= 31)) return;
+    if (new Date(y || 2000, m, d).getMonth() !== m) return;
+    const key = d + "-" + m + "-" + (y || ""); if (!found.some(f => f.key === key)) found.push({ d, m, y: y || 0, key });
+  };
+  const mi = w => MONTH_NAMES.findIndex(n => n.slice(0, 3).toLowerCase() === w.slice(0, 3).toLowerCase());
+  const t = String(text || "");
+  for (const m of t.matchAll(new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(" + MON_RE + ")\\b\\.?,?\\s*(\\d{4})?", "gi"))) push(+m[1], mi(m[2]), m[3] ? +m[3] : 0);
+  for (const m of t.matchAll(new RegExp("\\b(" + MON_RE + ")\\b\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*(\\d{4}))?", "gi"))) push(+m[2], mi(m[1]), m[3] ? +m[3] : 0);
+  for (const m of t.matchAll(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/g)) { const a = +m[1], b = +m[2]; if (b > 12) push(b, a - 1, +m[3]); else push(a, b - 1, +m[3]); }
+  if (!found.length) return "";
+  const lines = found.slice(0, 3).map(f => {
+    const isToday = f.d === today.getDate() && f.m === today.getMonth();
+    let next = new Date(today.getFullYear(), f.m, f.d); if (next < today) next = new Date(today.getFullYear() + 1, f.m, f.d);
+    let s = f.d + " " + MONTH_NAMES[f.m] + (f.y ? " " + f.y : "") + ": ";
+    if (f.y) {
+      const dt = new Date(f.y, f.m, f.d), diff = Math.round((dt - today) / DAY_MS);
+      s += diff === 0 ? "that exact date is TODAY. " : diff < 0 ? "that date was " + ymdSpan(dt, today) + " ago (" + fmtDate(dt) + "). " : "that date is " + ymdSpan(today, dt) + " from now (" + fmtDate(dt) + "). ";
+    }
+    s += isToday ? "Its day and month MATCH today, so today is that anniversary. " : "Its day and month do NOT match today, so today is NOT that anniversary. The next " + f.d + " " + MONTH_NAMES[f.m] + " is " + fmtDate(next) + ", in " + plural(Math.round((next - today) / DAY_MS), "day") + ". ";
+    if (f.y && f.y < today.getFullYear()) { let age = today.getFullYear() - f.y; if (today < new Date(today.getFullYear(), f.m, f.d)) age--; s += "If it is a birth date, that person is " + age + " years old today."; }
+    return "- " + s.trim();
+  });
+  return "\n\nCHECKED DATE FACTS (exact, worked out by code from the person's message; trust these over your own date maths):\n" + lines.join("\n");
+}
+const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and style):
+- Be right before you are charming. Think it through first: what was actually said, what is true today, and what follows logically.
+- Check every reaction against the facts. Say "happy birthday" only when today is the birthday. Congratulate only good news, sympathise only with bad news.
+- When a date appears, decide whether it is past, today or coming, and by how much. Use the CHECKED DATE FACTS when they are given.
+- If something does not add up, say so plainly and ask one short question. Never guess, never play along with a mistake.
+- Do not invent facts, events or memories. Check what a word really means before you answer it.`;
 function identity() {
   const diary = state.diary.slice(0, 5).map(d => "- " + d.text).join("\n") || "(empty)";
   return state.soul + "\n\nPERSONALITY DIALS\n" + traitText() + "\n\nHOW YOU WORK\n" + state.reasoning
+    + "\n\n" + COMMON_SENSE
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    + "\nTODAY (exact date): " + fmtDate(new Date())
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
     + "\n\nWHAT YOU KNOW ABOUT THE PERSON:\n" + factsText()
     + "\n\nYOUR DIARY (latest first):\n" + diary;
@@ -1041,9 +1088,10 @@ async function saveHist() {
 async function think(um, signal, hasImage) {
   const recent = state.history.slice(-7, -1).map(m => (m.role === "user" ? "PERSON: " : "D.U.M.M.Y: ") + m.content.slice(0, 400)).join("\n") || "(start of the conversation)";
   const prompt = "You are the private mind of D.U.M.M.Y, thinking before she speaks.\n\n" + state.soul
+    + "\n\n" + COMMON_SENSE + "\nTODAY (exact date): " + fmtDate(new Date()) + dateFactsBlock(turnText(um))
     + "\n\nHOW SHE FEELS NOW (0 to 100): " + moodText() + "\n\nWHAT SHE KNOWS ABOUT THE PERSON:\n" + factsText()
     + "\n\nRECENT CHAT:\n" + recent + "\n\nTHE PERSON JUST SAID:\n" + turnText(um).slice(0, 6000) + (hasImage ? "\n(An image is attached.)" : "")
-    + '\n\nThink as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"what she is unsure about, or none","inner":"what she privately feels, first person, her own words","feel":{"gratitude":60}}. '
+    + '\n\nThink as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","inner":"what she privately feels, first person, her own words","feel":{"gratitude":60}}. '
     + "Each text field is one short plain sentence. In feel, include only the emotions this moment changed, chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25.";
   return Mind.json({ prompt, signal });
 }
@@ -1096,7 +1144,7 @@ async function send(text) {
     const brainNote = !th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "";
     const turns = state.history.slice(-20).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
-      system: identity() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
+      system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
       turns, tier: state.tier, signal: ctl.signal, images,
       onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } rich(bubble, text); }
     });
