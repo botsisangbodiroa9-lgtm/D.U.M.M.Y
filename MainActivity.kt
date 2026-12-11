@@ -2,6 +2,7 @@ package com.dummy.home
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -27,6 +28,9 @@ class MainActivity : Activity() {
     private val pickCode = 4711
     private var pendingReply: String? = null
     private var pageReady = false
+    private lateinit var speaker: Speaker
+    private var askedRestore = false
+    private val restoreCode = 4712
 
     companion object {
         // true while the app is on screen. Her text only floats when it is not.
@@ -38,6 +42,38 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun say(text: String, mood: String) {
             if (!visible) OverlayService.instance?.show(text, mood)
+        }
+
+        @JavascriptInterface fun speak(text: String) { speaker.speak(text) }
+        @JavascriptInterface fun stopSpeak() { speaker.stop() }
+        @JavascriptInterface fun voiceOn(): Boolean = speaker.on
+        @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }
+        @JavascriptInterface fun nextVoice(): String = speaker.next()
+
+        // her memory, saved to Downloads after every change
+        @JavascriptInterface fun backup(json: String) {
+            val app = applicationContext
+            Thread { Backup.write(app, json) }.start()
+        }
+
+        // she woke up with nothing: offer the backup file
+        @JavascriptInterface fun woke(empty: Boolean) {
+            if (!empty || askedRestore) return
+            askedRestore = true
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("She woke up with no memory")
+                    .setMessage("Restore her from your backup file? Pick DUMMY-memory.json from your Downloads folder.")
+                    .setPositiveButton("Restore") { _, _ ->
+                        startActivityForResult(
+                            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+                            restoreCode
+                        )
+                    }
+                    .setNegativeButton("Not now", null)
+                    .show()
+            }
         }
     }
 
@@ -61,6 +97,9 @@ class MainActivity : Activity() {
             cacheMode = WebSettings.LOAD_DEFAULT
         }
 
+        speaker = Speaker(this) { talking ->
+            runOnUiThread { web.evaluateJavascript("window.dummyTalk&&dummyTalk(" + talking + ")", null) }
+        }
         web.addJavascriptInterface(Bridge(), "DummyApp")
 
         web.webViewClient = object : WebViewClient() {
@@ -151,12 +190,25 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode == pickCode) {
+        if (requestCode == restoreCode) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                try {
+                    val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                    web.evaluateJavascript("window.dummyRestore(" + org.json.JSONObject.quote(text) + ")", null)
+                } catch (e: Exception) { }
+            }
+        } else if (requestCode == pickCode) {
             picker?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             picker = null
         } else {
             super.onActivityResult(requestCode, resultCode, data)
         }
+    }
+
+    override fun onDestroy() {
+        speaker.shutdown()
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

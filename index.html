@@ -254,6 +254,9 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
       <div id="conn" hidden><label class="l" for="key">Connection: Groq key</label><input type="password" id="key" placeholder="gsk_…" autocomplete="off"><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
+      <div id="voiceRow" hidden><label class="l">Her voice</label>
+        <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button><button class="sec" id="voiceNext" type="button">Change voice</button></div>
+        <p class="hint" id="voiceMsg" style="margin-top:6px"></p></div>
       <div class="row"><button class="go" id="saveBrain" type="button">Save</button><span class="hint" id="brainMsg"></span></div>
     </div>
   </section>
@@ -911,6 +914,44 @@ function floatReply(text) {
 window.dummyReplyFromOverlay = function (text) {
   try { openWin(WIN.view); setReply({ content: String(text) }); } catch (e) {}
 };
+/* her voice (the Android side does the speaking) */
+let speaking = false;
+function hush() { try { if (window.DummyApp && DummyApp.stopSpeak) DummyApp.stopSpeak(); } catch (e) {} }
+function speakOut(text) {
+  try {
+    if (!(window.DummyApp && DummyApp.speak)) return;
+    const clean = String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
+      .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
+    if (clean) DummyApp.speak(clean);
+  } catch (e) {}
+}
+function replyOut(text) { floatReply(text); speakOut(text); }
+// the Android side tells the orb when she starts and stops speaking
+window.dummyTalk = function (on) {
+  speaking = !!on;
+  try { if (on) Orb.set("talking"); else if (Orb.mode() === "talking") Orb.set("thinking"); } catch (e) {}
+};
+(function () {
+  if (!(window.DummyApp && DummyApp.speak)) return;
+  const row = $("#voiceRow"), tog = $("#voiceTog"), nxt = $("#voiceNext"), msg = $("#voiceMsg");
+  row.hidden = false;
+  const paint = () => { tog.textContent = DummyApp.voiceOn() ? "Voice: on" : "Voice: off"; };
+  paint();
+  tog.onclick = () => { DummyApp.setVoice(!DummyApp.voiceOn()); paint(); if (!DummyApp.voiceOn()) hush(); };
+  nxt.onclick = () => { msg.textContent = DummyApp.nextVoice(); };
+})();
+/* automatic memory backup: a file in Downloads, saved a moment after she learns or talks */
+let backupTimer = 0;
+function autoBackup() {
+  try {
+    if (!(window.DummyApp && DummyApp.backup)) return;
+    if (!state.history.length && !state.facts.length && !state.diary.length) return; // never save an empty her over a real one
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(() => { try { DummyApp.backup(herJson()); } catch (e) {} }, 2500);
+  } catch (e) {}
+}
+// called by the Android side when you pick your backup file
+window.dummyRestore = async function (text) { await importHer({ text: async () => text }); };
 function renderChat() {
   $("#bubbleLog").replaceChildren();
   state.history.slice(-2).forEach(m => addBubble(m, false));
@@ -986,6 +1027,7 @@ async function saveHist() {
   state.history = state.history.slice(-40);
   const clean = state.history.map(m => { const c = { ...m }; delete c.llm; return c; });
   try { await Store.saveHist({ messages: clean, learnedAt: state.learnedAt }); } catch (e) { note("Could not save the chat."); }
+  autoBackup();
 }
 
 async function think(um, signal, hasImage) {
@@ -999,7 +1041,7 @@ async function think(um, signal, hasImage) {
 }
 
 async function demoSend(text) {
-  if (busy) return; busy = true;
+  if (busy) return; busy = true; hush();
   const shown = text.trim() || "Here is a file.";
   clearReply();
   const um = { role: "user", content: shown, t: Date.now() };
@@ -1013,11 +1055,12 @@ async function demoSend(text) {
   const reply = demo[Math.floor(Math.random() * demo.length)];
   bubble.className = "msg static"; rich(bubble, reply);
   const am = { role: "assistant", content: reply, t: Date.now() }; state.history.push(am);
-  wireBubble(bubble, am); pulseBar(); floatReply(reply);
-  busy = false; setTimeout(() => Orb.set("thinking"), 1200); updateLearn(); await saveHist();
+  wireBubble(bubble, am); pulseBar(); replyOut(reply);
+  busy = false; setTimeout(() => { if (!speaking) Orb.set("thinking"); }, 1200); updateLearn(); await saveHist();
 }
 async function send(text) {
   if (busy || (!text.trim() && !picked)) return;
+  hush();
   if (!Mind.ready) { demoSend(text); return; }
   if (Mind.needsKey && !Mind.hasKey()) { note(ERR.no_key); showRoom("personality"); return; }
   note(""); Orb.wake();
@@ -1055,10 +1098,10 @@ async function send(text) {
   }
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
-    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); floatReply(reply);
+    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); replyOut(reply);
   } else bubble.remove();
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn();
-  setTimeout(() => { if (Orb.mode() === "talking") Orb.set("thinking"); }, 1200);
+  setTimeout(() => { if (Orb.mode() === "talking" && !speaking) Orb.set("thinking"); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();
   await saveHist(); await saveCfg();
   if (unlearned().length >= 4) endChat(true);
@@ -1088,11 +1131,15 @@ async function endChat(silent) {
 }
 
 /* export / import: take her anywhere */
-async function exportHer() {
-  const data = JSON.stringify({ app: "dummy", version: 1, exportedAt: new Date().toISOString(), cfg: cfgObj(),
+function herJson() {
+  return JSON.stringify({ app: "dummy", version: 1, exportedAt: new Date().toISOString(), cfg: cfgObj(),
     hist: { messages: state.history.map(m => { const c = { ...m }; delete c.llm; return c; }), learnedAt: state.learnedAt },
     facts: state.facts.map(f => ({ fact: f.fact, date: f.date })), diary: state.diary.map(d => ({ text: d.text, ts: d.ts, mins: d.mins })) }, null, 1);
-  try { await saveFile("dummy-her.json", data); $("#vaultMsg").textContent = "Exported."; } catch (e) { $("#vaultMsg").textContent = e && e.code === "declined" ? "Cancelled." : "Could not save the file here."; }
+}
+function vmsg(t) { const e = $("#vaultMsg"); if (e) e.textContent = t; else note(t); }
+async function exportHer() {
+  const data = herJson();
+  try { await saveFile("dummy-her.json", data); vmsg("Exported."); } catch (e) { vmsg(e && e.code === "declined" ? "Cancelled." : "Could not save the file here."); }
 }
 async function importHer(file) {
   try {
@@ -1103,8 +1150,8 @@ async function importHer(file) {
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
     for (const f of (j.facts || [])) if (f.fact && !kf.has(f.fact.toLowerCase())) await Store.addFact({ fact: f.fact, date: f.date || "" });
     for (const d of (j.diary || [])) if (d.text && !kd.has(d.ts)) await Store.addDiary({ text: d.text, ts: d.ts || Date.now(), mins: d.mins });
-    await saveCfg(); await saveHist(); renderAll(); $("#vaultMsg").textContent = "Imported. She is back.";
-  } catch (e) { $("#vaultMsg").textContent = "That is not a D.U.M.M.Y export file."; }
+    await saveCfg(); await saveHist(); renderAll(); vmsg("Memory restored. She is back.");
+  } catch (e) { vmsg("That is not a D.U.M.M.Y backup file."); }
 }
 
 /* files */
@@ -1181,6 +1228,9 @@ async function boot() {
   Store.watchFacts(l => { state.facts = l.sort((a, b) => String(a.date).localeCompare(String(b.date))); renderVault(); });
   Store.watchDiary(l => { state.diary = l.sort((a, b) => b.ts - a.ts); renderVault(); });
   renderAll();
+  setTimeout(() => {
+    try { if (window.DummyApp && DummyApp.woke) DummyApp.woke(!state.history.length && !state.facts.length && !state.diary.length); } catch (e) {}
+  }, 1500);
 }
 boot();
 </script>
