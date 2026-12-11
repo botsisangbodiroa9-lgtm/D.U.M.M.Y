@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,6 +22,7 @@ jobs:
           cp themes.xml app/src/main/res/values/themes.xml
           cp ic_launcher.xml app/src/main/res/drawable/ic_launcher.xml
           cp app-build.gradle.kts app/build.gradle.kts
+          cp dummy.keystore app/dummy.keystore
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,3 +36,11 @@ jobs:
         with:
           name: DUMMY-app
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish the app to one fixed download link
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk DUMMY.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest DUMMY.apk --title "D.U.M.M.Y latest" --notes "Newest build. Tap DUMMY.apk to install."

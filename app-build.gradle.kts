@@ -14,6 +14,15 @@ android {
         versionCode = 1
         versionName = "0.1"
     }
+    // one fixed key, so every new build installs over the old app and keeps her memory
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("dummy.keystore")
+            storePassword = "dummy123"
+            keyAlias = "dummy"
+            keyPassword = "dummy123"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
