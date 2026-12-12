@@ -206,6 +206,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
   .core{flex:1;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="view"]{display:none!important}
 </style>
 
 <canvas id="stars"></canvas>
@@ -1225,9 +1226,7 @@ function trimLog() {
   while (live.length > 2) { const old = live.shift(); old.classList.add("fade"); setTimeout(() => old.remove(), 500); }
 }
 // when the app is behind another app, the Android side floats her text over it
-function floatReply(text) {
-  try { if (window.DummyApp && DummyApp.say) DummyApp.say(String(text).slice(0, 400), getComputedStyle(document.documentElement).getPropertyValue("--mood").trim()); } catch (e) {}
-}
+function floatReply(text) { /* no floating text: only the orb shows while she talks */ }
 // called by the Android side when you tap her floating text
 window.dummyReplyFromOverlay = function (text) {
   try { openWin(WIN.view); setReply({ content: String(text) }); } catch (e) {}
@@ -1573,6 +1572,7 @@ function parseReminder(raw, nowD) {
   return mk(options[0]);
 }
 
+if (window.DummyApp) document.body.classList.add("app");   // in the app she has no typing bar: you talk to her
 let busySince = 0;
 setInterval(() => { if (busy && Date.now() - busySince > 100000) { if (ctl) { try { ctl.abort(); } catch (e) {} } else busy = false; } }, 10000);
 const PH = () => (window.DummyApp && DummyApp.addAlarm) ? DummyApp : null;
@@ -1695,8 +1695,8 @@ function scheduleBrief() {
 
 /* ---- calls from the phone side ---- */
 function phWhenFree(fn, tries) { if (!busy || (tries || 0) > 25) fn(); else setTimeout(() => phWhenFree(fn, (tries || 0) + 1), 1500); }
-window.dummyAlert = function (text) { phWhenFree(() => { Act.add("said: " + String(text).slice(0, 80)); herSay(String(text)); }); };
-window.dummyNotif = function (line) { phWhenFree(() => herSay(String(line), { keep: false })); };
+window.dummyAlert = function (text) { Act.add("alert: " + String(text).slice(0, 80)); if (earWaiting) phWhenFree(() => herSay(String(text))); };   // resting: the notification is enough
+window.dummyNotif = function (line) { if (earWaiting) phWhenFree(() => herSay(String(line), { keep: false })); };
 window.dummyAnswered = async function (reason) {
   try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
   Act.add("you answered her call");
@@ -1866,7 +1866,7 @@ const Pulse = {
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!say || busy || (todo !== "notify" && todo !== "ring")) { Act.add("thought about reaching out, stayed quiet"); return; }
     if (todo === "ring") { DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
-    else { DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (!document.hidden) herSay(say); else herSay(say, { speak: false }); }
+    else { DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
   }
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { Pulse.start(); try { renderPowers(); } catch (e) {} } });

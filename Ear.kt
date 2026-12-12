@@ -55,7 +55,7 @@ class Ear(
             "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
             "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
         private val STARTERS = setOf("tell", "show", "give", "ask", "help", "remind", "explain")
-        private val WAKE = Regex("^(dumm?(y|ie|ies|i|e|ey)|dummy's|dumb(y|ie|i)?|dum|dami|dammy|dumi|dhumi|tummy|tommy|tumi|dumpy|dummi|thummy|dommy)$")
+        private val WAKE = Regex("^(dumm?(y|ie|ies|i|ey)|dummy's|dumi|dhumi|tummy|tommy|tumi|thummy)$")
         private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a", "oh", "uh", "um")
         // Whisper sometimes invents these out of noise
         private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "thanks for watching", "thank you for watching", "the end", "uh", "um", "hmm", "mm")
@@ -283,7 +283,7 @@ class Ear(
                     if (mode == "rest" && !wakeSeen) {
                         val j = if (wakeRec.acceptWaveForm(chunk, n)) wakeRec.result else wakeRec.partialResult
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
-                        if (t.split(" ").any { WAKE.matches(it) }) { wakeSeen = true; main.post { say("hear", "") } }   // her orb appears at once
+                        if (t.split(" ").any { WAKE.matches(it) }) wakeSeen = true      // no orb yet: it shows only when Whisper confirms her name
                     }
                     if (quiet >= END_CHUNKS || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
@@ -310,7 +310,7 @@ class Ear(
         if (mode == "rest" && !heardName) return                // not for her: never sent anywhere
         val keys = keyList()
         if (keys.isEmpty()) { say("error", "Put your Groq key in Personality first, so she can hear you clearly."); return }
-        say("process", "")
+        if (mode != "rest") say("process", "")
         main.removeCallbacks(flushTask)
         val wasRest = mode == "rest"
         whisperPool.execute {
@@ -384,7 +384,6 @@ class Ear(
         for (i in 0 until minOf(4, w.size)) {
             if (WAKE.matches(w[i]) && w.subList(0, i).all { it in FILLER }) {
                 var cut = i + 1
-                if (cut < w.size && w[i] in setOf("dumb", "dum") && w[cut] == "me") cut++
                 return w.drop(cut)
             }
         }

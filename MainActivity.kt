@@ -170,6 +170,7 @@ class MainActivity : Activity() {
                 // her orb floats over other apps while you talk to her
                 if (!visible) when (state) {
                     "hear", "partial" -> OverlayService.instance?.orb("listening")
+                    "awake" -> OverlayService.instance?.orb("listening")
                     "ignored" -> OverlayService.instance?.cancelListening()
                     "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
