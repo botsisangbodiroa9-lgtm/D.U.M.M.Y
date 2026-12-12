@@ -25,6 +25,11 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 .letters{margin:5px 0 0;font:9.5px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .letters b{color:var(--cyan);font-weight:500}
 .time{text-align:right;font:14px/1.4 var(--mono);color:var(--ice);white-space:nowrap}
+.energy{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#07182099;cursor:pointer;color:var(--dim)}
+.ebar{display:block;width:84px;height:6px;border-radius:6px;background:#0d2a37;overflow:hidden}
+.ebar i{display:block;height:100%;width:100%;border-radius:6px;background:var(--cyan);transition:width .6s,background .4s}
+.energy.mid .ebar i{background:#f0c35a}.energy.low .ebar i{background:#ff6b6b}.energy.low{animation:ePulse 1.6s infinite}
+@keyframes ePulse{50%{box-shadow:0 0 10px #ff6b6b66}}
 .tiny{font:10px/1.6 var(--mono);color:var(--dim);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 
 .layout{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:24px 0;min-height:0}
@@ -224,6 +229,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div class="core-wrap" role="img" aria-label="D.U.M.M.Y's glowing particle orb"><div class="cross"></div><div class="cross v"></div><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o3"></div><canvas id="field"></canvas></div>
       <div id="modeLabel">thinking...</div>
       <div class="tiny" id="feeling">waking up…</div>
+      <button class="energy" id="energy" type="button" aria-label="Her energy"><span class="ebar"><i id="eFill"></i></span><span class="tiny" id="eText">energy …</span></button>
     </section>
   </div>
   <footer class="footer"></footer>
@@ -254,6 +260,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
       <div id="conn" hidden><label class="l" for="key">Connection: Groq key</label><input type="password" id="key" placeholder="gsk_…" autocomplete="off"><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
+      <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <div id="voiceRow" hidden><label class="l">Her voice</label>
         <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button></div>
         <select id="voicePick" aria-label="Choose her voice" style="margin-top:8px;width:100%"></select>
@@ -301,6 +308,67 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 const HAS_CLAUDE = typeof claude !== "undefined" && claude && typeof claude.use === "function";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
+/* =====================================================================
+   Her energy = what is left of the Groq free limits (rolling 24 hours)
+   ===================================================================== */
+const Energy = {
+  LIM: { rpd: 1000, tpd: 200000, tpm: 8000 },   // free plan; headers and refusals correct these
+  log: [], hdr: null, restUntil: 0,
+  load() { try { const o = JSON.parse(localStorage.getItem("dummy:energy") || "{}"); this.log = o.log || []; this.restUntil = o.rest || 0; if (o.lim) this.LIM = { ...this.LIM, ...o.lim }; } catch (e) {} this.prune(); },
+  save() { try { localStorage.setItem("dummy:energy", JSON.stringify({ log: this.log, rest: this.restUntil, lim: this.LIM })); } catch (e) {} },
+  prune() { const cut = Date.now() - 86400000; this.log = this.log.filter(x => x.t > cut); },
+  add(tokens) { this.prune(); this.log.push({ t: Date.now(), tok: Math.max(0, Math.round(tokens || 0)) }); this.save(); this.render(); },
+  fromHeaders(res) {
+    try {
+      const n = k => { const v = res.headers.get(k); return v == null ? NaN : +v; };
+      const lr = n("x-ratelimit-limit-requests"), rr = n("x-ratelimit-remaining-requests"), lt = n("x-ratelimit-limit-tokens"), rt = n("x-ratelimit-remaining-tokens");
+      if (lr > 0 && rr >= 0) { this.LIM.rpd = lr; this.hdr = { ...(this.hdr || {}), rpdLeft: rr, at: Date.now() }; }
+      if (lt > 0) { this.LIM.tpm = lt; if (rt >= 0) this.hdr = { ...(this.hdr || {}), tpmLeft: rt, at: Date.now() }; }
+    } catch (e) {}
+  },
+  // read a "rate limit reached" refusal: learn the real numbers and how long she must rest
+  refused(res, text) {
+    let wait = +(res.headers && res.headers.get("retry-after")) || 0, msg = text || "";
+    try { msg = (JSON.parse(text).error || {}).message || text; } catch (e) {}
+    const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i.exec(msg);
+    if (m) wait = Math.max(wait, (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0));
+    const kind = /tokens per day/i.test(msg) ? "tpd" : /requests per day/i.test(msg) ? "rpd" : /per minute/i.test(msg) ? "tpm" : "";
+    const lu = /Limit (\d+), Used (\d+)/i.exec(msg);
+    if (lu && kind === "tpd") { this.LIM.tpd = +lu[1]; this.prune(); const have = this.log.reduce((a, x) => a + x.tok, 0); if (+lu[2] > have) this.log.push({ t: Date.now(), tok: +lu[2] - have }); }
+    if (lu && kind === "rpd") { this.LIM.rpd = +lu[1]; this.prune(); if (this.log.length < +lu[2]) while (this.log.length < +lu[2]) this.log.push({ t: Date.now(), tok: 0 }); }
+    this.restUntil = Date.now() + Math.max(5, wait || 30) * 1000; this.rest = kind;
+    this.save(); this.render();
+  },
+  used() { this.prune(); return { req: this.log.length, tok: this.log.reduce((a, x) => a + x.tok, 0) }; },
+  pct() {
+    const u = this.used();
+    const rpd = this.hdr && this.hdr.rpdLeft != null && Date.now() - this.hdr.at < 3600000 ? this.hdr.rpdLeft / this.LIM.rpd : 1 - u.req / this.LIM.rpd;
+    const tpd = 1 - u.tok / this.LIM.tpd;
+    return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, tpd))));
+  },
+  resting() { return Date.now() < this.restUntil; },
+  restText() { const s = Math.max(0, Math.ceil((this.restUntil - Date.now()) / 1000)); return s >= 3600 ? Math.round(s / 360) / 10 + " h" : s >= 60 ? Math.ceil(s / 60) + " min" : s + " s"; },
+  messagesLeft() { const u = this.used(), per = u.req >= 4 ? Math.max(1500, u.tok / (u.req / 2)) : 3500; return Math.max(0, Math.floor(Math.min((this.LIM.tpd - u.tok) / per, (this.LIM.rpd - u.req) / 2))); },
+  detail() {
+    const u = this.used();
+    return "Energy " + this.pct() + "%. Used in the last 24 hours: " + u.req + " of " + this.LIM.rpd + " requests, about " + Math.round(u.tok / 1000) + "K of " + Math.round(this.LIM.tpd / 1000) + "K tokens. About " + this.messagesLeft() + " messages left." + (this.resting() ? " She is resting for " + this.restText() + "." : "");
+  },
+  prompt() {
+    const p = this.pct();
+    return "\n\nYOUR ENERGY: " + p + "% (about " + this.messagesLeft() + " messages left today). " + (p < 10 ? "You are nearly out: keep replies very short and say plainly that you may need to rest soon." : p < 25 ? "You are getting tired: keep replies short and mention it once, lightly." : "You feel fine; do not mention energy unless asked.");
+  },
+  render() {
+    const b = $("#energy"); if (!b) return;
+    try { b.hidden = Mind.name !== "groq"; } catch (e) {}
+    const p = this.pct(), rest = this.resting();
+    $("#eFill").style.width = (rest ? 0 : p) + "%";
+    b.className = "energy " + (rest || p < 15 ? "low" : p < 40 ? "mid" : "");
+    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "%";
+  }
+};
+Energy.load();
+
+
 function parseJson(t) {
   t = String(t || "");
   try { return JSON.parse(t); } catch (e) {}
@@ -332,25 +400,44 @@ const GroqMind = {
   setKey(k) { try { localStorage.setItem("dummy:groqkey", k.trim()); } catch (e) {} },
   hasKey() { return !!this.key(); },
   async init() { return true; },
-  async call(messages, tier, signal, onText) {
+  async call(messages, tier, signal, onText, extra) {
     const key = this.key(); if (!key) throw { code: "no_key" };
+    if (Energy.resting()) throw { code: "resting", message: Energy.restText() };
     const model = tier === "quick" ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b";
-    const body = { model, messages, stream: !!onText, temperature: 0.5, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium" };
+    const body = { model, messages, stream: !!onText, temperature: 0.5, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
     catch (e) { if (e && e.name === "AbortError") throw { code: "cancelled" }; throw { code: "network", message: String(e) }; }
-    if (!res.ok) throw { code: res.status === 401 ? "bad_key" : res.status === 429 ? "rate_limited" : "upstream_error", message: await res.text().catch(() => "") };
-    if (!onText) { const j = await res.json(); return (j.choices && j.choices[0] && j.choices[0].message.content) || ""; }
-    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "", text = "";
+    Energy.fromHeaders(res);
+    const sent = JSON.stringify(messages).length / 4;
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      if (res.status === 429) Energy.refused(res, t);
+      throw { code: res.status === 401 ? "bad_key" : res.status === 429 ? "rate_limited" : "upstream_error", message: t };
+    }
+    if (!onText) { const j = await res.json(); const out = (j.choices && j.choices[0] && j.choices[0].message.content) || ""; Energy.add(j.usage && j.usage.total_tokens || sent + out.length / 4); return out; }
+    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", used = 0;
     for (;;) {
       const { done, value } = await reader.read(); if (done) break;
       buf += dec.decode(value, { stream: true }); const lines = buf.split("\n"); buf = lines.pop();
       for (const ln of lines) {
         const s = ln.trim(); if (!s.startsWith("data:")) continue; const d = s.slice(5).trim(); if (d === "[DONE]") continue;
-        try { const c = JSON.parse(d).choices[0].delta.content; if (c) { text += c; onText({ text }); } } catch (e) {}
+        try { const o = JSON.parse(d); const u = (o.x_groq && o.x_groq.usage) || o.usage; if (u && u.total_tokens) used = u.total_tokens; const c = o.choices[0].delta.content; if (c) { text += c; onText({ text }); } } catch (e) {}
       }
     }
+    Energy.add(used || sent + text.length / 4);
     return text;
+  },
+  // looks something up on the internet (Groq's built-in browser search) and returns plain facts
+  async web(question, signal) {
+    const msgs = [
+      { role: "system", content: "You research for an assistant. Today is " + fmtDate(new Date()) + ". Search the web for what is asked. Reply with only the facts you found: at most 8 short plain lines, each ending with the site name in brackets, with dates when known. If nothing reliable is found, reply exactly: NOTHING FOUND." },
+      { role: "user", content: String(question).slice(0, 1500) }
+    ];
+    const out = await this.call(msgs, "quick", signal, null, { tools: [{ type: "browser_search" }], tool_choice: "required", temperature: 0.2 });
+    const clean = String(out).replace(/【[^】]*】/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 2500);
+    if (!clean || /^NOTHING FOUND/i.test(clean)) throw { code: "no_web_result" };
+    return clean;
   },
   async ask({ system, turns, tier, signal, onText }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {})); },
   async json({ prompt, signal }) { return parseJson(await this.call([{ role: "user", content: prompt }], "quick", signal, null)); }
@@ -561,12 +648,19 @@ const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and 
 - When a date appears, decide whether it is past, today or coming, and by how much. Use the CHECKED DATE FACTS when they are given.
 - If something does not add up, say so plainly and ask one short question. Never guess, never play along with a mistake.
 - Do not invent facts, events or memories. Check what a word really means before you answer it.`;
+
+/* the internet: she decides when she needs it; you can switch it off */
+const WEB_ASK = /\b(search( the)? (web|internet|online)?|look (it |this |that )?up|google|check online|on the (web|internet)|find out online)\b/i;
+const Net = {
+  on() { try { return localStorage.getItem("dummy:web") !== "off"; } catch (e) { return true; } },
+  set(v) { try { localStorage.setItem("dummy:web", v ? "on" : "off"); } catch (e) {} }
+};
 function identity() {
   const diary = state.diary.slice(0, 5).map(d => "- " + d.text).join("\n") || "(empty)";
   return state.soul + "\n\nPERSONALITY DIALS\n" + traitText() + "\n\nHOW YOU WORK\n" + state.reasoning
     + "\n\n" + COMMON_SENSE
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
-    + "\nTODAY (exact date): " + fmtDate(new Date())
+    + "\nTODAY (exact date): " + fmtDate(new Date()) + Energy.prompt()
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
     + "\n\nWHAT YOU KNOW ABOUT THE PERSON:\n" + factsText()
     + "\n\nYOUR DIARY (latest first):\n" + diary;
@@ -995,6 +1089,13 @@ window.dummyTalk = function (on) {
     setTimeout(() => { msg.textContent = DummyApp.voiceNote() || "Voice saved."; }, 5000);
   };
 })();
+/* energy bar and internet switch */
+$("#energy").onclick = () => note(Energy.detail());
+Energy.render(); setInterval(() => Energy.render(), 20000);
+(function () {
+  const t = $("#webTog"), paint = () => { t.textContent = "Internet: " + (Net.on() ? "on" : "off"); };
+  paint(); t.onclick = () => { Net.set(!Net.on()); paint(); };
+})();
 /* automatic memory backup: a file in Downloads, saved a moment after she learns or talks */
 let backupTimer = 0;
 function autoBackup() {
@@ -1075,7 +1176,7 @@ const ERR = {
   network: "Could not reach the internet.",
   invalid_json: "She answered in a form I could not read. Try again."
 };
-const errText = e => ERR[e && e.code] || "Something went wrong on the way. Try again.";
+const errText = e => (e && (e.code === "rate_limited" || e.code === "resting")) ? "She is out of energy and is resting. She will be back in about " + Energy.restText() + "." : ERR[e && e.code] || "Something went wrong on the way. Try again.";
 async function forget(id) { try { await Store.delFact(id); } catch (e) { note("Could not forget that."); } }
 async function saveCfg() { try { await Store.saveCfg(cfgObj()); } catch (e) { note("Could not save her settings."); } }
 async function saveHist() {
@@ -1091,7 +1192,7 @@ async function think(um, signal, hasImage) {
     + "\n\n" + COMMON_SENSE + "\nTODAY (exact date): " + fmtDate(new Date()) + dateFactsBlock(turnText(um))
     + "\n\nHOW SHE FEELS NOW (0 to 100): " + moodText() + "\n\nWHAT SHE KNOWS ABOUT THE PERSON:\n" + factsText()
     + "\n\nRECENT CHAT:\n" + recent + "\n\nTHE PERSON JUST SAID:\n" + turnText(um).slice(0, 6000) + (hasImage ? "\n(An image is attached.)" : "")
-    + '\n\nThink as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","inner":"what she privately feels, first person, her own words","feel":{"gratitude":60}}. '
+    + '\n\nThink as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","web":"yes only if answering needs fresh or outside facts she cannot know (news, prices, weather, scores, recent events, who holds a role now, a fact she is unsure of), otherwise no","inner":"what she privately feels, first person, her own words","feel":{"gratitude":60}}. '
     + "Each text field is one short plain sentence. In feel, include only the emotions this moment changed, chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25.";
   return Mind.json({ prompt, signal });
 }
@@ -1140,8 +1241,16 @@ async function send(text) {
   try {
     try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
+    let webNote = "";
+    const wantWeb = Mind.web && Net.on() && ((!th.error && /^\s*y/i.test(String(th.web || ""))) || WEB_ASK.test(text));
+    if (wantWeb) {
+      stageEl.textContent = "searching the web…";
+      const before = state.history.slice(-3, -1).map(m => m.content.slice(0, 200)).join(" | ");
+      try { webNote = "\n\nJUST LOOKED UP ON THE INTERNET (" + fmtDate(new Date()) + "). Use these facts, name the site lightly, and say so if they disagree or are unclear:\n" + await Mind.web((before ? "Context: " + before + "\n" : "") + "Question: " + turnText(um), ctl.signal); }
+      catch (e) { if (e && e.code === "cancelled") throw e; webNote = "\n\nYou tried to look this up on the internet but it did not work. Say so plainly and do not guess."; }
+    }
     stageEl.textContent = "writing…";
-    const brainNote = !th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "";
+    const brainNote = webNote + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.slice(-20).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
