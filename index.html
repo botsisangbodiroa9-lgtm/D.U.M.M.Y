@@ -414,7 +414,7 @@ const GroqMind = {
     const key = this.key(); if (!key) throw { code: "no_key" };
     const model = tier === "quick" ? QUICK_MODEL : MAIN_MODEL;
     if (Energy.resting(model)) throw { code: "resting", message: Energy.restText(model) };
-    const body = { model, messages, stream: !!onText, temperature: 0.35, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
+    const body = { model, messages, stream: !!onText, include_reasoning: false, temperature: 0.35, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
     catch (e) { if (e && e.name === "AbortError") throw { code: "cancelled" }; throw { code: "network", message: String(e) }; }
@@ -651,6 +651,20 @@ function dateFactsBlock(text) {
     return "- " + s.trim();
   });
   return "\n\nCHECKED DATE FACTS (exact, worked out by code from the person's message; trust these over your own date maths):\n" + lines.join("\n");
+}
+// safety net: if the model's scratchpad ever leaks into a reply ("We need to respond…"), cut it out
+function stripThoughts(t) {
+  let s = String(t || "");
+  const st = s.search(/We need to (respond|answer|reply)|The user (asks|asked|says|said|wants|is asking)/);
+  if (st >= 0) {
+    const tail = s.slice(st);
+    let end = st + tail.length, m, last = -1;
+    const re = /Keep (it )?short\.?|Provide [^.]*\./gi;
+    while ((m = re.exec(tail))) last = m.index + m[0].length;
+    if (last >= 0) end = st + last;
+    s = s.slice(0, st) + " " + s.slice(end);
+  }
+  return s.replace(/\s+/g, " ").trim();
 }
 const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and style):
 - Be right before you are charming. Think it through first: what was actually said, what is true today, and what follows logically.
@@ -1312,12 +1326,13 @@ async function send(text) {
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
       turns, tier: state.tier, signal: ctl.signal, images,
-      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } rich(bubble, text); }
+      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } rich(bubble, stripThoughts(text)); }
     });
   } catch (e) {
     if (e && e.text && e.code !== "refused") reply = e.text;
     if (!e || e.code !== "cancelled") note(errText(e));
   }
+  reply = stripThoughts(reply);
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); replyOut(reply);
