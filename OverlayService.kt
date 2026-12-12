@@ -1,6 +1,5 @@
 package com.dummy.home
 
-import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,12 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -24,7 +19,12 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.LinearInterpolator
+import android.view.MotionEvent
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -50,8 +50,11 @@ class OverlayService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
     private var box: LinearLayout? = null
-    private var orb: OrbView? = null
+    private var web: WebView? = null
     private var label: TextView? = null
+    private var attached = false
+    private var pageReady = false
+    private var curMode = "idle"
     private val hideTask = Runnable { hide() }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -101,96 +104,115 @@ class OverlayService : Service() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    // show her newest text. An older one is replaced, never stacked.
+    // her orb, the same one as in the app. mode: listening | thinking | talking | rest
+    fun orb(mode: String) {
+        main.post {
+            if (!canDraw(this)) return@post
+            ensure()
+            if (!attached) attach()
+            if (mode == "rest") {
+                // finished speaking: keep listening for the follow-up, then go away
+                setMode("listening"); arm(12_000)
+            } else {
+                setMode(mode)
+                arm(if (mode == "listening") 14_000 else 60_000)
+            }
+        }
+    }
+
+    // show her newest text under the orb. An older one is replaced, never stacked.
     fun show(text: String, moodHex: String) {
         main.post {
             if (!canDraw(this)) return@post
+            ensure()
             val mood = try { Color.parseColor(moodHex) } catch (e: Exception) { 0xFF7FD8FF.toInt() }
-            if (box == null) build()
             label!!.text = text
+            label!!.visibility = View.VISIBLE
             (label!!.background as GradientDrawable).setStroke(dp(2), mood)
-            orb!!.setMood(mood)
-            main.removeCallbacks(hideTask)
-            main.postDelayed(hideTask, HIDE_AFTER_MS)
+            if (!attached) attach()
+            if (curMode != "talking" && curMode != "thinking") arm(20_000)
         }
     }
 
     fun hide() {
         main.post {
             main.removeCallbacks(hideTask)
-            box?.let { try { wm.removeView(it) } catch (e: Exception) {} }
-            orb?.stop()
-            box = null; orb = null; label = null
+            if (attached) { try { wm.removeView(box) } catch (e: Exception) {} }
+            attached = false
+            label?.visibility = View.GONE
+            curMode = "idle"
         }
     }
 
-    private fun build() {
-        val bg = GradientDrawable().apply {
-            setColor(0xEE0A1E29.toInt())
-            cornerRadius = dp(18).toFloat()
-        }
-        val t = TextView(this).apply {
-            setTextColor(0xFFDDF4FF.toInt())
-            textSize = 15f
-            maxLines = 6
-            maxWidth = dp(260)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = bg
-        }
-        val o = OrbView(this)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(o, LinearLayout.LayoutParams(dp(44), dp(44)))
-            addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
-            setOnClickListener {
-                val said = label?.text?.toString() ?: ""
-                hide()
-                startActivity(
-                    Intent(this@OverlayService, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        .putExtra("reply", said)
-                )
-            }
-        }
+    private fun arm(ms: Long) { main.removeCallbacks(hideTask); main.postDelayed(hideTask, ms) }
+
+    private fun setMode(m: String) {
+        curMode = m
+        if (pageReady) web?.evaluateJavascript("window.setOrb&&setOrb('$m')", null)
+    }
+
+    private fun attach() {
+        val root = box ?: return
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(90) }
-        wm.addView(row, lp)
-        box = row; orb = o; label = t
-        o.start()
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(50) }
+        try { wm.addView(root, lp); attached = true } catch (e: Exception) { }
+    }
+
+    private fun openApp() {
+        val said = label?.text?.toString() ?: ""
+        hide()
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("reply", said)
+        )
+    }
+
+    // builds the floating view once: the orb on top, her text in a full-width bar below
+    @android.annotation.SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+    private fun ensure() {
+        if (box != null) return
+        val dm = resources.displayMetrics
+        val barW = dm.widthPixels - dp(16)
+        val w = WebView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@OverlayService)).build()
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+                override fun onPageFinished(view: WebView?, url: String?) { pageReady = true; setMode(curMode) }
+            }
+            setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_UP) openApp(); true }
+            loadUrl("https://appassets.androidplatform.net/assets/orb.html")
+        }
+        val bg = GradientDrawable().apply { setColor(0xEE0A1E29.toInt()); cornerRadius = dp(18).toFloat() }
+        val t = TextView(this).apply {
+            setTextColor(0xFFDDF4FF.toInt())
+            textSize = 15f
+            maxLines = 6
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = bg
+            visibility = View.GONE
+            setOnClickListener { openApp() }
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(w, LinearLayout.LayoutParams(dp(190), dp(210)))
+            addView(t, LinearLayout.LayoutParams(barW, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        box = col; web = w; label = t
     }
 
     override fun onDestroy() {
         hide()
+        try { web?.destroy() } catch (e: Exception) { }
         instance = null
         super.onDestroy()
-    }
-}
-
-// A small glowing orb that breathes while she is speaking.
-class OrbView(ctx: Context) : View(ctx) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var mood = 0xFF7FD8FF.toInt()
-    private var pulse = 0f
-    private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1400; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE
-        interpolator = LinearInterpolator()
-        addUpdateListener { pulse = it.animatedValue as Float; invalidate() }
-    }
-
-    fun setMood(c: Int) { mood = c; invalidate() }
-    fun start() { if (!anim.isStarted) anim.start() }
-    fun stop() { anim.cancel() }
-
-    override fun onDraw(c: Canvas) {
-        val r = width / 2f
-        val rad = r * (0.7f + 0.3f * pulse)
-        paint.shader = RadialGradient(r, r, rad, intArrayOf(Color.WHITE, mood, Color.TRANSPARENT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(r, r, rad, paint)
     }
 }

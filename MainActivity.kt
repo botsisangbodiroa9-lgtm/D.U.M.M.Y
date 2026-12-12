@@ -109,12 +109,19 @@ class MainActivity : Activity() {
         speaker = Speaker(this) { talking ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyTalk&&dummyTalk(" + talking + ")", null)
+                if (!visible) OverlayService.instance?.orb(if (talking) "talking" else "rest")
                 if (::ear.isInitialized) { if (talking) ear.onSpeakStart() else ear.onSpeakEnd() }
             }
         }
         ear = Ear(
             this, speaker,
-            { state, detail -> runOnUiThread { web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
+            { state, detail -> runOnUiThread {
+                // her orb floats over other apps while you talk to her
+                if (!visible) when (state) {
+                    "hear", "partial" -> OverlayService.instance?.orb("listening")
+                    "heard" -> OverlayService.instance?.orb("thinking")
+                }
+                web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
             { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + ")", null) } }
         )
         web.addJavascriptInterface(Bridge(), "DummyApp")

@@ -1,0 +1,109 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>
+:root{--mono:ui-monospace,monospace;--body:system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.core-wrap{position:relative;width:min(100%,62vh,560px);aspect-ratio:1;display:grid;place-items:center}
+.core-wrap>*{position:absolute}
+.orbit{border-radius:50%;aspect-ratio:1;pointer-events:none}
+.o1{width:92%;border:1px dashed #50d0e055;animation:spin 35s linear infinite}
+.o2{width:78%;border:1px solid #76e6f466;box-shadow:0 0 24px #1ca9c823,inset 0 0 22px #1ca9c823}
+.o2:before,.o2:after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:#99f5ff;border-bottom-color:#47b8cc;animation:spin 10s linear infinite}
+.o2:after{inset:15px;border-width:1px;border-left-color:#91f5ff;border-right-color:#4bc6d7;border-top-color:transparent;border-bottom-color:transparent;animation:spin 8s linear infinite reverse}
+.o3{width:58%;background:repeating-conic-gradient(from 0deg,#61d2e5 0deg 1deg,transparent 1deg 12deg);mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);-webkit-mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);animation:spin 28s linear infinite reverse}
+#field{inset:0;width:100%;height:100%}
+.cross{width:100%;height:1px;background:linear-gradient(90deg,transparent,#5bd4e522,transparent);pointer-events:none}
+.cross.v{width:1px;height:100%;background:linear-gradient(transparent,#5bd4e522,transparent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{to{background-position:200% center}}
+@keyframes pulseGlow{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes sweepText{0%{background-position:100% 0}100%{background-position:-200% 0}}
+#modeLabel{margin-top:6px;padding-left:.35em;font:600 12px/1 var(--body);letter-spacing:.35em;text-transform:uppercase;text-align:center;background:linear-gradient(90deg,#7fd8ff,#c9a6ff,#7fd8ff);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3s linear infinite,pulseGlow 2.4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(130,190,255,.35))}
+#modeLabel.speaking{background:linear-gradient(90deg,rgba(200,230,255,.3) 0%,#fff 12%,rgba(200,230,255,.3) 24%,rgba(200,230,255,.3) 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:sweepText 5.5s linear infinite}
+#modeLabel.listening{background:linear-gradient(90deg,#9affc9,#7fd8ff,#9affc9);background-size:200% auto;-webkit-background-clip:text;background-clip:text;animation:shimmer 2.2s linear infinite,pulseGlow 1.8s ease-in-out infinite}
+#modeLabel.idle{opacity:.4;animation:none}
+</style></head><body>
+<div class="wrap"><div class="core-wrap"><div class="cross"></div><div class="cross v"></div><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o3"></div><canvas id="field"></canvas></div><div id="modeLabel" class="idle">resting...</div></div>
+<script>
+// D.U.M.M.Y's orb, the same one as in the app, for floating over other apps.
+const Orb = (function () {
+  const TAU = Math.PI * 2, Q = Math.min(2, devicePixelRatio || 1);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  let step = 1; const ks = a => 1 - Math.pow(1 - a, step);
+  let mode = "idle", lastInt = 0, time = 0;
+  const label = document.getElementById("modeLabel");
+  const LBL = { thinking: "thinking...", listening: "listening...", talking: "speaking", idle: "resting..." };
+  const CLS = { thinking: "", listening: "listening", talking: "speaking", idle: "idle" };
+  function set(s) { if (!LBL[s]) return; mode = s; label.textContent = LBL[s]; label.className = CLS[s]; }
+  const cv = document.getElementById("field"), ctx = cv.getContext("2d");
+  const COUNT = 1400; let w, h, R, ps = [], beams = [], nextCh = 0, activeN = 1400;
+  let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
+  const STOPS = [[127, 216, 255], [166, 201, 255], [201, 166, 255], [255, 179, 217], [154, 255, 201], [127, 216, 255]];
+  function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), t = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  const TBL = []; for (let ti = 0; ti < 96; ti++) { const tc = siri(ti / 96); TBL.push("rgb(" + (tc[0] | 0) + "," + (tc[1] | 0) + "," + (tc[2] | 0) + ")"); }
+  function shape(a, t) { const v = .24 * Math.sin(a * 3 + t * .45) + .17 * Math.cos(a * 5 - t * .33) + .13 * Math.sin(a * 2 + t * .21) + .1 * Math.cos(a * 7 + t * .52) + .07 * Math.sin(a * 4 - t * .38); return Math.max(.35, 1 - Math.abs(v) * .7); }
+  function resize() {
+    w = cv.clientWidth; h = cv.clientHeight; R = Math.min(w, h);
+    cv.width = Math.round(w * Q); cv.height = Math.round(h * Q); ctx.setTransform(Q, 0, 0, Q, 0, 0); ps = [];
+    for (let i = 0; i < COUNT; i++) { const a = rnd(0, TAU), f = Math.sqrt(Math.random());
+      ps.push({ x: w / 2 + Math.cos(a) * f * R * .25, y: h / 2 + Math.sin(a) * f * R * .25, vx: 0, vy: 0, a, f, ph: rnd(0, TAU), s: rnd(.18, .62), al: rnd(.2, .43), m: Math.random() > .3 ? rnd(.5, 1.1) : rnd(.04, .15), light: 0 }); }
+    beams = []; for (let j = 0; j < 3; j++) { const an = rnd(0, TAU); beams.push({ x: rnd(0, w), y: rnd(0, h), ang: an, c: Math.cos(an), s: Math.sin(an), sp: rnd(1.5, 3.5), wd: rnd(30, 75) * R / 560 + 12, st: rnd(.7, 1), turn: rnd(0, TAU) }); }
+  }
+  new ResizeObserver(resize).observe(cv); resize();
+  function updateBeams(dt) {
+    if (time > nextCh) { nextCh = time + rnd(.3, 1.05); const b = beams[Math.floor(Math.random() * beams.length)]; b.turn = rnd(-1, 1) * rnd(.7, 2.8); b.sp = rnd(1.7, 4.1); }
+    for (const b2 of beams) { b2.ang += b2.turn * dt; const s = b2.sp * dt; b2.x += Math.cos(b2.ang) * s * w * .65; b2.y += Math.sin(b2.ang) * s * h * .65;
+      if (b2.x < -80 || b2.x > w + 80 || b2.y < -80 || b2.y > h + 80) { b2.x = rnd(w * .2, w * .8); b2.y = rnd(h * .2, h * .8); b2.ang = rnd(0, TAU); }
+      b2.c = Math.cos(b2.ang); b2.s = Math.sin(b2.ang); }
+  }
+  function lit(p) { let v = 0; for (const b of beams) { const dx = p.x - b.x, dy = p.y - b.y, al = dx * b.c + dy * b.s, ac = -dx * b.s + dy * b.c;
+    v += Math.exp(-(ac * ac) / (2 * b.wd * b.wd)) * (1 / (1 + Math.exp(-al / 13))) * Math.exp(-Math.max(0, al) * .00075) * b.st; } return Math.min(1, v); }
+  function drawCore() {
+    ctx.clearRect(0, 0, w, h);
+    const cloud = R * .25, baseBall = R * .155, breath = .5 + .5 * Math.sin(time * .8);
+    const mod = breath * .06 + tW * (sLevel * .3) + lW * (lLevel * (.1 + lIn * .08));
+    const ballR = baseBall * (1 + mod * gather), rot = (1 / 7) * (1 + tW * 3.7 + lW * 1.7), dim = 1 - iW * .4;
+    const kS = ks(.026), dmp = Math.pow(.93, step), kUp = ks(.32), kDn = ks(.075), n = Math.min(activeN, ps.length);
+    for (let i = 0; i < n; i++) {
+      const p = ps[i], m = p.m, nx = (p.x - w / 2) / w, ny = (p.y - h / 2) / h;
+      const fx = Math.sin(ny * 18 + time * .25 + p.ph) * .7 + Math.cos(nx * 14 - time * .19) * .5;
+      const fy = Math.cos(nx * 17 + time * .21 + p.ph) * .65 + Math.sin(ny * 13 - time * .18) * .55;
+      const sh = shape(p.a, time), cx = w / 2 + Math.cos(p.a) * p.f * cloud * sh, cy = h / 2 + Math.sin(p.a) * p.f * cloud * sh;
+      const jw = 1 + lW * lIn * (.16 * Math.sin(p.a * 2 + time * 1.1) + .11 * Math.sin(p.a * 3 - time * .8) + .08 * Math.sin(p.a + time * .55));
+      const bx = w / 2 + Math.cos(p.a) * p.f * ballR * jw, by = h / 2 + Math.sin(p.a) * p.f * ballR * jw;
+      const ox = cx + (bx - cx) * gather, oy = cy + (by - cy) * gather, settle = (1 - gather) * (1 - iW * .4);
+      const tx = ox + fx * 11 * m * settle + Math.sin(time * .3 + p.ph) * 4 * m * settle, ty = oy + fy * 11 * m * settle + Math.cos(time * .25 + p.ph) * 4 * m * settle;
+      p.vx += (tx - p.x) * kS; p.vy += (ty - p.y) * kS; p.vx *= dmp; p.vy *= dmp; p.x += p.vx * step; p.y += p.vy * step;
+      const tg = lit(p); p.light += (tg - p.light) * (tg > p.light ? kUp : kDn);
+      const lf = p.light * (1 - gather), alpha = Math.min(.98, (p.al + lf * .77 + gather * .18) * dim), size = (p.s + lf * .32) * (1 + gather * .35);
+      let hf = p.a / TAU + time * rot; hf -= Math.floor(hf);
+      ctx.fillStyle = TBL[(hf * 96) | 0]; ctx.globalAlpha = alpha;
+      const snap = Math.max(0, Math.min(1, (gather - .45) / .55)), jit = gather * (1.6 + sLevel * 3 * tW);
+      const dx = p.x + (bx - p.x) * snap + Math.sin(time * 3 + p.ph * 2.1) * jit, dy = p.y + (by - p.y) * snap + Math.cos(time * 2.6 + p.ph * 1.7) * jit;
+      ctx.fillRect(dx - size, dy - size, size * 2, size * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  let last = 0, fc = 0, ema = .0167, slowT = 0;
+  function animate(now) {
+    if (document.hidden) { last = now; requestAnimationFrame(animate); return; }
+    const dt = Math.min((now - last) / 1000 || .016, .05); last = now; time += dt; step = 1; fc++;
+    ema += (dt - ema) * .05;
+    if (ema > .022) { slowT += dt; if (slowT > 1.5 && activeN > 700) { activeN = Math.floor(activeN * .85); slowT = 0; } } else slowT = 0;
+    const active = mode === "talking" || mode === "listening", tg = active ? 1 : 0;
+    gT += (tg > gT ? 1 : -1) * (tg > gT ? 1 / .4 : 1 / .5) * dt; gT = Math.max(0, Math.min(1, gT)); gather = gT * gT * (3 - 2 * gT);
+    if (mode === "talking") { if (time > nextSp) { sTarget = Math.random() < .4 ? rnd(.6, 1) : rnd(0, .15); sRate = rnd(.4, .9); nextSp = time + rnd(.05, .14); } sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? sRate : sRate * .6); }
+    else { sTarget = 0; sLevel += (0 - sLevel) * ks(.16); }
+    if (mode === "listening") { lLevel += (1 - lLevel) * ks(.1); if (time > nextL) { lTarget = rnd(.3, 1); nextL = time + rnd(.18, .4); } }
+    else { lLevel += (0 - lLevel) * ks(.12); lTarget = 0; }
+    const force = (lTarget - lIn) * 55 - lVel * 7.5; lVel += force * dt; lIn += lVel * dt;
+    const tt = mode === "talking" ? 1 : 0; tW += (tt - tW) * ks(tt > tW ? .16 : .12);
+    const lt = mode === "listening" ? 1 : 0; lW += (lt - lW) * ks(lt > lW ? .1 : .08);
+    const it = mode === "idle" ? 1 : 0; iW += (it - iW) * ks(it > iW ? .05 : .1);
+    updateBeams(dt); drawCore(); requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+  return { set };
+})();
+window.setOrb = Orb.set;
+</script></body></html>

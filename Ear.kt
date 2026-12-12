@@ -34,6 +34,14 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val FOLLOW_UP_MS = 10_000L
+        private const val QUIET_MS = 1500L        // normal pause before she answers
+        private const val SHORT_MS = 2200L        // one or two words: maybe more is coming
+        private const val HANGING_MS = 3500L      // sentence ends on "about", "the"...: she waits longer
+        private val HANGING = setOf("about", "the", "a", "an", "and", "or", "but", "to", "of", "in", "on", "at", "for",
+            "with", "from", "by", "which", "who", "whom", "whose", "my", "your", "his", "her", "their", "our", "some",
+            "any", "if", "because", "so", "than", "as", "like", "is", "are", "was", "were", "into", "onto", "over",
+            "under", "between", "through", "that", "this", "these", "those", "what", "when", "where", "why", "how",
+            "i", "i'm", "you", "we", "they", "it", "its", "me", "can", "could", "would", "should", "will", "do", "does", "did")
         private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a")
         private val WAKE = Regex("^(dumm?(y|ie|ies|i|e)|dummy's|dumb(y|ie)?|dum|dami|dammy)$")
     }
@@ -54,6 +62,9 @@ class Ear(
     @Volatile private var accepting = false
     private var followUntil = 0L
     private var lastPartial = ""
+    private val pending = ArrayList<String>()   // finished pieces of what you are saying
+    private var hearingSent = false
+    private val commitTask = Runnable { commitNow() }
     private var afterPermission: (() -> Unit)? = null
     private val busyTimeout = Runnable { goWaiting(false) }
 
@@ -183,6 +194,8 @@ class Ear(
         try { svc?.shutdown() } catch (e: Exception) { }
         try { vrec?.close() } catch (e: Exception) { }
         svc = null; vrec = null
+        main.removeCallbacks(commitTask)
+        pending.clear(); hearingSent = false
     }
 
     // ---- what she hears -------------------------------------------------------
@@ -193,13 +206,21 @@ class Ear(
         return t.lowercase().split(" ").filter { it.isNotEmpty() }
     }
 
-    // live view of what she is hearing, so you can see her ears working
+    // live view of what she is hearing. While you are still talking, she never answers.
     private fun partial(json: String?) {
         if (!accepting) return
         val w = words(json, "partial")
         if (w.isEmpty()) return
         val t = w.joinToString(" ")
-        if (t != lastPartial) { lastPartial = t; main.post { if (state == "wake") say("partial", t) } }
+        if (t == lastPartial) return
+        lastPartial = t
+        main.post {
+            if (state != "wake") return@post
+            main.removeCallbacks(commitTask)          // you are still speaking: keep waiting
+            val mine = pending.isNotEmpty() || withoutWake(w) != null || System.currentTimeMillis() < followUntil
+            if (mine && !hearingSent) { hearingSent = true; say("hear", t) }   // orb wakes up at once
+            say("partial", t)
+        }
     }
 
     // finds the wake word and returns what is left; null if it was not said
@@ -219,7 +240,40 @@ class Ear(
         if (!accepting) return
         val w = words(json, "text")
         if (w.isEmpty()) return
-        main.post { if (state == "wake") decide(w) }
+        main.post { if (state == "wake") collect(w) }
+    }
+
+    // pieces of your sentence are collected here until you have really finished
+    private fun collect(w: List<String>) {
+        val mine = pending.isNotEmpty() || withoutWake(w) != null || System.currentTimeMillis() < followUntil
+        if (!mine) { say("ignored", w.joinToString(" ")); return }
+        pending.addAll(w)
+        if (!hearingSent) { hearingSent = true; say("hear", pending.joinToString(" ")) }
+        say("partial", pending.joinToString(" "))
+        main.removeCallbacks(commitTask)
+        main.postDelayed(commitTask, patience())
+    }
+
+    // how long to stay quiet before answering
+    private fun patience(): Long {
+        val all = pending.toList()
+        val rest = withoutWake(all) ?: all
+        if (rest.isEmpty()) return QUIET_MS                 // only her name
+        val last = rest.last()
+        val first = rest.first()
+        return when {
+            last in HANGING -> HANGING_MS
+            rest.size >= 2 && first in setOf("tell", "show", "give", "ask", "help", "remind", "explain") && rest.size < 4 -> HANGING_MS
+            rest.size < 3 -> SHORT_MS
+            else -> QUIET_MS
+        }
+    }
+
+    private fun commitNow() {
+        if (state != "wake" || pending.isEmpty()) { pending.clear(); return }
+        val w = pending.toList()
+        pending.clear(); hearingSent = false
+        decide(w)
     }
 
     private fun decide(w: List<String>) {

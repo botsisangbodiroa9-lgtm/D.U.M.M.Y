@@ -79,7 +79,7 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 .panel:before,.panel:after{content:'';position:absolute;width:12px;height:12px;pointer-events:none}
 .panel:before{left:-1px;top:-1px;border-left:2px solid var(--cyan);border-top:2px solid var(--cyan)}
 .panel:after{right:-1px;bottom:-1px;border-right:2px solid var(--cyan);border-bottom:2px solid var(--cyan)}
-.win{position:absolute;left:0;top:0;width:min(430px,calc(100vw - 16px));display:flex;flex-direction:column;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s .22s;box-shadow:0 8px 30px #000a}
+.win{position:absolute;left:0;top:0;width:min(720px,calc(100vw - 16px));display:flex;flex-direction:column;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s .22s;box-shadow:0 8px 30px #000a}
 .win.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s ease,visibility 0s;animation:winIn .38s cubic-bezier(.2,.8,.2,1)}
 @keyframes winIn{from{opacity:0;transform:translateY(16px) scale(.95)}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
@@ -181,10 +181,10 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 .soulSmoke i:nth-child(3){animation-duration:11s;opacity:.35;left:-10%;top:20%}
 @keyframes soulDrift{0%{transform:translate(-10%,10%) scale(.9)}50%{transform:translate(30%,-10%) scale(1.15)}100%{transform:translate(-10%,10%) scale(.9)}}
 
-#bubbleLog{transition:top .25s ease;position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(92vw,440px);pointer-events:none}
-#bubbleLog .msg{position:relative;pointer-events:auto;align-self:center;cursor:pointer}
+#bubbleLog{transition:top .25s ease;position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(calc(100vw - 16px),720px);pointer-events:none}
+#bubbleLog .msg{position:relative;pointer-events:auto;align-self:stretch;max-width:100%;cursor:pointer}
 #bubbleLog .msg:not(.me){border-color:var(--mood);box-shadow:0 0 16px var(--mood),0 8px 20px #000a}
-#bubbleLog .msg.me{align-self:flex-end}
+#bubbleLog .msg.me{align-self:flex-end;max-width:88%}
 #bubbleLog .msg.fade{animation:bubbleFade .5s ease forwards}
 @keyframes bubbleFade{to{opacity:0;transform:translateY(-8px) scale(.96)}}
 
@@ -414,7 +414,7 @@ const GroqMind = {
     const key = this.key(); if (!key) throw { code: "no_key" };
     const model = tier === "quick" ? QUICK_MODEL : MAIN_MODEL;
     if (Energy.resting(model)) throw { code: "resting", message: Energy.restText(model) };
-    const body = { model, messages, stream: !!onText, temperature: 0.5, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
+    const body = { model, messages, stream: !!onText, temperature: 0.35, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
     catch (e) { if (e && e.name === "AbortError") throw { code: "cancelled" }; throw { code: "network", message: String(e) }; }
@@ -441,7 +441,7 @@ const GroqMind = {
   // looks something up on the internet (Groq's built-in browser search) and returns plain facts
   async web(question, signal) {
     const msgs = [
-      { role: "system", content: "You research for an assistant. Today is " + fmtDate(new Date()) + ". Search the web for what is asked. Reply with only the facts you found: at most 8 short plain lines, each ending with the site name in brackets, with dates when known. If nothing reliable is found, reply exactly: NOTHING FOUND." },
+      { role: "system", content: "You research for an assistant. Today is " + fmtDate(new Date()) + ". Search the web for exactly what is asked. Reply with only facts that are written in the pages you found: at most 6 short plain lines, each ending with the site name in brackets, with the date of the page when shown. Never fill gaps from memory, never guess names, scores or dates, and never mix facts from different matches or seasons. If the pages do not clearly answer the question, or the question is unclear, reply exactly: NOTHING FOUND." },
       { role: "user", content: String(question).slice(0, 1500) }
     ];
     const out = await this.call(msgs, "quick", signal, null, { tools: [{ type: "browser_search" }], tool_choice: "required", temperature: 0.2 });
@@ -657,7 +657,10 @@ const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and 
 - Check every reaction against the facts. Say "happy birthday" only when today is the birthday. Congratulate only good news, sympathise only with bad news.
 - When a date appears, decide whether it is past, today or coming, and by how much. Use the CHECKED DATE FACTS when they are given.
 - If something does not add up, say so plainly and ask one short question. Never guess, never play along with a mistake.
-- Do not invent facts, events or memories. Check what a word really means before you answer it.`;
+- Do not invent facts, events or memories. Check what a word really means before you answer it.
+- Answer exactly what was asked, nothing else. If the message looks cut off, unclear, or has no topic ("tell me about"), do not guess a topic: ask one short question like "About what?".
+- Never state names, scores, dates, squads or numbers unless the person told you, you remember them, or they are in the INTERNET facts. If you are not sure, say "I'm not sure". Facts from the internet can be wrong: if they are impossible (a player at the wrong club, a date that does not fit today), say they look unreliable instead of repeating them.
+- You are spoken out loud: plain sentences only. No markdown, no bullet points, no headings, no emoji. One to three short sentences unless the person asks for detail. No filler, no repeating what they said, no cheering ("Glad you found it interesting!").`;
 
 /* the internet: she decides when she needs it; you can switch it off */
 const WEB_ASK = /\b(search( the)? (web|internet|online)?|look (it |this |that )?up|google|check online|on the (web|internet)|find out online)\b/i;
@@ -1079,9 +1082,12 @@ function speakOut(text) {
 }
 function replyOut(text) { floatReply(text); speakOut(text); }
 // the Android side tells the orb when she starts and stops speaking
+let earWaiting = false;
+// where the orb sits when nothing is happening: listening if her ears are open, else resting
+function restOrb() { try { Orb.set(earWaiting ? "listening" : "idle"); } catch (e) {} }
 window.dummyTalk = function (on) {
   speaking = !!on;
-  try { if (on) Orb.set("talking"); else if (Orb.mode() === "talking") Orb.set("thinking"); } catch (e) {}
+  try { if (on) Orb.set("talking"); else if (Orb.mode() === "talking" && !busy) restOrb(); } catch (e) {}
 };
 (function () {
   if (!(window.DummyApp && DummyApp.speak)) return;
@@ -1104,9 +1110,14 @@ window.dummyHeard = function (text) { try { openWin(WIN.view); } catch (e) {} se
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
-  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
+  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", hear: "hearing you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
   line.textContent = text; line.hidden = !text;
-  if (st === "partial") Orb.set("listening"); else if (Orb.mode() === "listening") Orb.set("thinking");
+  if (st === "wake") earWaiting = true; else if (st === "off" || st === "error") earWaiting = false;
+  try {
+    if (st === "hear" || st === "partial") { if (!busy && !speaking) Orb.set("listening"); }   // you are talking: she listens, she does not think
+    else if (st === "heard") Orb.set("thinking");
+    else if (!busy && !speaking && (st === "wake" || st === "ignored" || st === "off")) restOrb();
+  } catch (e) {}
   if (tog) try { tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); } catch (e) {}
 };
 (function () {
@@ -1241,7 +1252,24 @@ async function demoSend(text) {
   bubble.className = "msg static"; rich(bubble, reply);
   const am = { role: "assistant", content: reply, t: Date.now() }; state.history.push(am);
   wireBubble(bubble, am); pulseBar(); replyOut(reply);
-  busy = false; setTimeout(() => { if (!speaking) Orb.set("thinking"); }, 1200); updateLearn(); await saveHist();
+  busy = false; setTimeout(() => { if (!speaking) restOrb(); }, 1200); updateLearn(); await saveHist();
+}
+// a cut-off sentence ("tell me about") gets a quick question back, no thinking, no web, no guessing
+const HANG = /\b(about|the|a|an|and|or|but|to|of|in|on|at|for|with|from|by|which|who|whose|my|your|his|her|their|our|some|any|if|because|than|like|is|are|was|were|into|over|between|through)$/i;
+function isFragment(t) {
+  const s = String(t || "").trim().replace(/[.!…]+$/, "");
+  if (!s || /\?$/.test(s)) return false;
+  const n = s.split(/\s+/).length;
+  if (HANG.test(s)) return true;
+  if (n <= 3 && /^(tell|show|give|ask|help|remind|explain|what about|how about)( me)?$/i.test(s)) return true;
+  return false;
+}
+async function askBack() {
+  const reply = ["About what?", "Go on, about what?", "I'm listening. About what?"][Math.floor(Math.random() * 3)];
+  const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
+  const am = { role: "assistant", content: reply, t: Date.now() }; state.history.push(am);
+  rich(bubble, reply); wireBubble(bubble, am); pulseBar(); replyOut(reply);
+  earDone(false); await saveHist();
 }
 async function send(text) {
   if (busy || (!text.trim() && !picked)) return;
@@ -1260,6 +1288,7 @@ async function send(text) {
   const um = { role: "user", content: shown, t: Date.now() }; if (llm) um.llm = llm;
   state.history.push(um); addBubble(um, true); updateLearn();
   if (!f && SLEEP.test(text)) { earDone(true); await saveHist(); await endChat(); return; }
+  if (!f && isFragment(text)) { await askBack(); return; }
   appraise(text);
   busy = true; $("#send").disabled = true; Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
@@ -1294,7 +1323,7 @@ async function send(text) {
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); replyOut(reply);
   } else bubble.remove();
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
-  setTimeout(() => { if (Orb.mode() === "talking" && !speaking) Orb.set("thinking"); }, 1200);
+  setTimeout(() => { if (Orb.mode() === "talking" && !speaking) restOrb(); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();
   await saveHist(); await saveCfg();
   if (unlearned().length >= 4) endChat(true);
@@ -1395,7 +1424,7 @@ async function boot() {
         const mic = $("#mic"); mic.hidden = false; let base = "", on = false;
         dict.onPartial(({ text }) => { $("#msg").value = base + text; });
         dict.onFinal(({ text }) => { base += text; $("#msg").value = base; });
-        dict.onState(({ state: s }) => { on = s === "listening" || s === "starting"; mic.classList.toggle("live", on); mic.textContent = on ? "Stop" : "Mic"; if (on) Orb.set("listening"); else if (Orb.mode() === "listening") Orb.set("thinking"); });
+        dict.onState(({ state: s }) => { on = s === "listening" || s === "starting"; mic.classList.toggle("live", on); mic.textContent = on ? "Stop" : "Mic"; if (on) Orb.set("listening"); else if (Orb.mode() === "listening") restOrb(); });
         mic.onclick = () => { if (on) dict.stop(); else { base = $("#msg").value.trimEnd(); dict.start().catch(() => {}); } };
       }
     } catch (e) {}
