@@ -308,13 +308,13 @@ class Ear(
     private fun onSentence(audio: ByteArray, heardName: Boolean) {
         if (mode == "off") return
         if (mode == "rest" && !heardName) return                // not for her: never sent anywhere
-        val key = prefs.getString("groqKey", "") ?: ""
-        if (key.isBlank()) { say("error", "Put your Groq key in Personality first, so she can hear you clearly."); return }
+        val keys = keyList()
+        if (keys.isEmpty()) { say("error", "Put your Groq key in Personality first, so she can hear you clearly."); return }
         say("process", "")
         main.removeCallbacks(flushTask)
         val wasRest = mode == "rest"
         whisperPool.execute {
-            val text = try { whisper(key, audio) } catch (e: Exception) { null }
+            val text = try { whisper(keys, audio) } catch (e: Exception) { null }
             main.post { gotText(text, wasRest) }
         }
     }
@@ -329,19 +329,36 @@ class Ear(
         return o.toByteArray()
     }
 
+    // one or two Groq keys (the second one is used when the first has run out of energy)
+    private fun keyList(): List<String> {
+        val raw = (prefs.getString("groqKey", "") ?: "").trim()
+        if (raw.isEmpty()) return emptyList()
+        if (!raw.startsWith("[")) return listOf(raw)
+        return try { val a = org.json.JSONArray(raw); (0 until a.length()).map { a.getString(it).trim() }.filter { it.isNotEmpty() } } catch (x: Exception) { emptyList() }
+    }
+
+    private val RETRY = "\u0000retry"
+
+    private fun whisper(keys: List<String>, pcm: ByteArray): String? {
+        val sound = wav(pcm)
+        for (k in keys) { val r = whisperOnce(k, sound); if (r != RETRY) return r }
+        return null
+    }
+
     // Groq Whisper writes down exactly what was said. "" means it was only noise; null means it failed.
-    private fun whisper(key: String, pcm: ByteArray): String? {
+    private fun whisperOnce(key: String, sound: ByteArray): String? {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("model", "whisper-large-v3-turbo")
             .addFormDataPart("language", "en")
             .addFormDataPart("temperature", "0")
             .addFormDataPart("response_format", "verbose_json")
             .addFormDataPart("prompt", "Hey Dummy, what's on my calendar today? What time is it? Take five.")
-            .addFormDataPart("file", "speech.wav", wav(pcm).toRequestBody("audio/wav".toMediaType()))
+            .addFormDataPart("file", "speech.wav", sound.toRequestBody("audio/wav".toMediaType()))
             .build()
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
             .header("Authorization", "Bearer $key").post(body).build()
         http.newCall(req).execute().use { res ->
+            if (res.code == 429 || res.code == 401) return RETRY
             if (!res.isSuccessful) return null
             val j = JSONObject(res.body?.string() ?: return null)
             val text = j.optString("text", "").trim()
@@ -401,6 +418,7 @@ class Ear(
             if (after != null) w = after
             if (w.isEmpty()) { speaker.speak("Yes?", force = true); return }
         }
+        if (isSleep(w)) { goToSleep(); return }
         val all = carry + w
         carry = emptyList()
         val unfinished = !text.trimEnd().let { it.endsWith(".") || it.endsWith("?") || it.endsWith("!") } && all.size >= 3
@@ -411,6 +429,21 @@ class Ear(
             return
         }
         send(all.joinToString(" "))
+    }
+
+    private val SLEEP = Regex("^(ok(ay)? )?(please )?(dummy )?(take (5|five)|go to sleep|sleep now|sleep|stop listening|good ?night|goodbye|bye( bye)?|that'?s all|rest now|go to rest|pause)( now| please| dummy| for now)?$")
+    private fun isSleep(w: List<String>): Boolean = w.size <= 6 && SLEEP.matches(w.joinToString(" "))
+
+    // "take five": she says goodbye and really rests until you say her name again
+    private fun goToSleep() {
+        main.removeCallbacks(flushTask); main.removeCallbacks(idleTask)
+        carry = emptyList(); queued = null
+        turnBusy = true
+        main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 20_000)
+        say("heard", "take five")
+        heard("take five")                       // the page writes its diary note
+        speaker.speak("Okay, resting. Say dummy when you need me.", force = true)
+        mode = "rest"; say("wake", "")
     }
 
     private fun flushCarry() {
