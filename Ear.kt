@@ -46,9 +46,9 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
-        private const val END_CHUNKS = 8                     // 1 s of quiet ends a sentence
+        private const val END_CHUNKS = 13                    // 1.6 s of quiet ends what you said: she never cuts in on a pause
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
-        private const val MIN_PCM = 16000 * 2 * 6 / 10       // shortest sentence worth sending: 0.6 s
+        private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
         private const val CARRY_MS = 3_000L                  // wait this long after a hanging sentence
         private const val IDLE_SLEEP_MS = 60 * 60_000L        // awake but silent this long: go back to rest
         private val HANGING = setOf("about", "the", "a", "an", "and", "or", "but", "to", "of", "in", "on", "at", "for",
@@ -74,6 +74,8 @@ class Ear(
     private var downloading = false
     private var worker: Thread? = null
     @Volatile private var running = false
+    @Volatile private var speechOn = false          // you are talking right now: she waits
+    private var inflight = 0                        // sentences still being written down
     @Volatile private var paused = false           // she is talking: throw the sound away
     private var afterPermission: (() -> Unit)? = null
     private val whisperPool = Executors.newSingleThreadExecutor()
@@ -257,7 +259,7 @@ class Ear(
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
                 if (paused || mode == "off") {                // she is talking: forget everything
-                    inSeg = false; loudRun = 0; quiet = 0; seg.reset(); pre.clear(); wakeSeen = false
+                    inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); pre.clear(); wakeSeen = false
                     continue
                 }
                 val raw = buf.copyOf(n)
@@ -271,7 +273,7 @@ class Ear(
                     pre.addLast(chunk); while (pre.size > 5) pre.removeFirst()
                     if (loud) loudRun++ else loudRun = 0
                     if (loudRun >= 2) {
-                        inSeg = true; quiet = 0; wakeSeen = false
+                        inSeg = true; speechOn = true; quiet = 0; wakeSeen = false
                         seg.reset(); for (c in pre) seg.write(c)
                         if (mode == "rest") { wakeRec.reset(); for (c in pre) wakeRec.acceptWaveForm(c, c.size) }
                         pre.clear()
@@ -288,9 +290,9 @@ class Ear(
                     if (quiet >= END_CHUNKS || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
                         val heardName = wakeSeen
-                        inSeg = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false
+                        inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false
                         if (audio.size >= MIN_PCM) main.post { onSentence(audio, heardName) }
-                        else main.post { if (mode == "rest") say("ignored", "") }
+                        else main.post { if (mode == "rest") say("ignored", ""); kickCarry() }
                     }
                 }
             }
@@ -313,6 +315,7 @@ class Ear(
         if (mode != "rest") say("process", "")
         main.removeCallbacks(flushTask)
         val wasRest = mode == "rest"
+        inflight++
         whisperPool.execute {
             val text = try { whisper(keys, audio) } catch (e: Exception) { null }
             main.post { gotText(text, wasRest) }
@@ -398,11 +401,17 @@ class Ear(
         return w.size <= 2 && w.first() in STARTERS && (w.size == 1 || w.last() == "me")
     }
 
+    // words are waiting and you have gone quiet: send them soon
+    private fun kickCarry() {
+        if (carry.isNotEmpty() && !speechOn && inflight == 0 && mode == "awake") { main.removeCallbacks(flushTask); main.postDelayed(flushTask, 400) }
+    }
+
     private fun gotText(text: String?, wasRest: Boolean) {
+        inflight = maxOf(0, inflight - 1)
         if (mode == "off") return
-        if (text == null) { say("error", "I could not hear that clearly (check your internet)."); return }
+        if (text == null) { say("error", "I could not hear that clearly (check your internet)."); kickCarry(); return }
         var w = norm(text)
-        if (w.isEmpty() || w.joinToString(" ") in PHANTOM) { say("ignored", ""); return }
+        if (w.isEmpty() || w.joinToString(" ") in PHANTOM) { say("ignored", ""); kickCarry(); return }
         val shown = w.joinToString(" ")
         if (wasRest) {
             val after = withoutWake(w)
@@ -420,6 +429,7 @@ class Ear(
         if (isSleep(w)) { goToSleep(); return }
         val all = carry + w
         carry = emptyList()
+        if (speechOn || inflight > 0) { carry = all; main.removeCallbacks(flushTask); return }      // you are still talking: she waits for you to finish
         val fast = quick(all.joinToString(" "))                  // simple phone jobs are done here at once, no waiting for the brain
         if (fast != null) { main.removeCallbacks(flushTask); say("heard", all.joinToString(" ")); speaker.speak(fast, force = true); return }
         val unfinished = !text.trimEnd().let { it.endsWith(".") || it.endsWith("?") || it.endsWith("!") } && all.size >= 3
@@ -486,6 +496,7 @@ class Ear(
 
     private fun flushCarry() {
         if (carry.isEmpty()) return
+        if (speechOn || inflight > 0) return
         val c = carry.joinToString(" "); carry = emptyList()
         send(c)
     }
