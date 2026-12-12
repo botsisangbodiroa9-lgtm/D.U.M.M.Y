@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -64,6 +65,7 @@ class OverlayService : Service() {
         super.onCreate()
         instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        watchPhone()
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -100,6 +102,43 @@ class OverlayService : Service() {
 
     // called after the microphone is allowed, so she can listen while another app is open
     fun refreshType() { try { goForeground() } catch (e: Exception) { } }
+
+    // ---- she watches the phone for you: battery and endless scrolling ----
+    private var alerted15 = false
+    private var alerted5 = false
+    private val scrolled = HashMap<String, Long>()
+    private val batteryWatch = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (!Powers.flag(c, "battery", true)) return
+            val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / maxOf(1, i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100))
+            val st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+            val charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
+            if (charging || level > 20) { alerted15 = false; alerted5 = false; return }
+            if (level <= 5 && !alerted5) { alerted5 = true; alerted15 = true; Powers.alert(c, "Your battery is at $level percent. Please charge me, I am about to go dark.", "Battery very low") }
+            else if (level <= 15 && !alerted15) { alerted15 = true; Powers.alert(c, "Your battery is at $level percent. Put your phone on charge soon.", "Battery low") }
+        }
+    }
+    private val scrollTask = object : Runnable {
+        override fun run() {
+            try {
+                if (Powers.flag(this@OverlayService, "scroll", true) && Powers.hasUsage(this@OverlayService)) {
+                    val s = Powers.scrolling(this@OverlayService, 30)
+                    if (s != null) {
+                        val pkg = s.getString("pkg")
+                        if (System.currentTimeMillis() - (scrolled[pkg] ?: 0L) > 40 * 60_000L) {
+                            scrolled[pkg] = System.currentTimeMillis()
+                            Powers.alert(this@OverlayService, "You have been on " + s.getString("app") + " for about " + s.getLong("min") + " minutes. Maybe put the phone down for a bit?", "Time to stop scrolling")
+                        }
+                    }
+                }
+            } catch (e: Exception) { }
+            main.postDelayed(this, 3 * 60_000L)
+        }
+    }
+    private fun watchPhone() {
+        try { registerReceiver(batteryWatch, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } catch (e: Exception) { }
+        main.postDelayed(scrollTask, 60_000L)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
@@ -240,6 +279,8 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(scrollTask)
+        try { unregisterReceiver(batteryWatch) } catch (e: Exception) { }
         hide()
         try { web?.destroy() } catch (e: Exception) { }
         instance = null

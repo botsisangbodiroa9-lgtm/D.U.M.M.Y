@@ -480,6 +480,12 @@ class Ear(
         if (q != null) { queued = null; send(q) }
     }
 
+    // a call was answered: she is awake and listening at once
+    fun wakeUp() {
+        if (!wakeOn || mode == "off") return
+        if (mode == "rest") { mode = "awake"; say("awake", ""); scheduleIdle() }
+    }
+
     // she must not hear herself: the microphone stays open but the sound is thrown away
     fun onSpeakStart() { paused = true }
     fun onSpeakEnd() { main.postDelayed({ if (!speaker.busy) paused = false }, 700) }

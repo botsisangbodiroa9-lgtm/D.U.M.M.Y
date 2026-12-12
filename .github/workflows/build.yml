@@ -25,6 +25,11 @@ jobs:
           cp EdgeTts.kt app/src/main/java/com/dummy/home/EdgeTts.kt
           cp Gec.java app/src/main/java/com/dummy/home/Gec.java
           cp Ear.kt app/src/main/java/com/dummy/home/Ear.kt
+          cp Powers.kt app/src/main/java/com/dummy/home/Powers.kt
+          cp AlarmReceiver.kt app/src/main/java/com/dummy/home/AlarmReceiver.kt
+          cp BootReceiver.kt app/src/main/java/com/dummy/home/BootReceiver.kt
+          cp RingActivity.kt app/src/main/java/com/dummy/home/RingActivity.kt
+          cp NotifListener.kt app/src/main/java/com/dummy/home/NotifListener.kt
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp themes.xml app/src/main/res/values/themes.xml
           cp ic_launcher.xml app/src/main/res/drawable/ic_launcher.xml

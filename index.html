@@ -263,6 +263,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
         <input type="range" id="tier" min="0" max="100" value="55"></div>
       <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Free keys: Groq (console.groq.com/keys), Google Gemini (aistudio.google.com/apikey), Cerebras (cloud.cerebras.ai). Hearing you and internet search need a Groq key. A second key on the same provider must be from a different account.</p><div id="keyRows"></div><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
+      <div id="powers" hidden style="margin-bottom:10px"></div>
       <div id="earRow" hidden><div class="row" style="margin-bottom:8px"><button class="sec" id="earTog" type="button">Always listening: off</button></div>
         <p class="hint" id="earMsg" style="margin:0 0 10px">Say it in one breath: "hey dummy, what do you think about love?" She answers by voice, then keeps listening for a few seconds so you can reply without her name. Say "take five" or "bye" and she rests. Everything is heard on this device; nothing leaves it.</p></div>
       <div id="voiceRow" hidden><label class="l">Her voice</label>
@@ -789,7 +790,7 @@ function identity() {
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
     + "\n\nWHAT YOU KNOW ABOUT THE PERSON:\n" + factsText()
     + (state.thread ? "\n\nWHAT YOU TWO ARE TALKING ABOUT RIGHT NOW (your own short note):\n" + state.thread : "")
-    + "\n\nYOUR DIARY (latest first):\n" + diary;
+    + "\n\nYOUR DIARY (latest first):\n" + diary + phoneTagsPrompt();
 }
 const turnText = m => m.llm || m.content;
 
@@ -1449,6 +1450,434 @@ async function askBack() {
   rich(bubble, reply); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); replyOut(reply);
   earDone(false); await saveHist();
 }
+/* =====================================================================
+   Phone powers: reminders, calls, apps, torch, volume, brief, check-ins
+   ===================================================================== */
+/* ---- understanding "remind me ..." (done by code, not by the AI, so it never makes mistakes) ---- */
+const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty five": 45, fifty: 50, sixty: 60, "half an": 0.5 };
+const numWord = s => { s = String(s).toLowerCase().trim(); if (/^\d+(\.\d+)?$/.test(s)) return +s; return NUMW[s] !== undefined ? NUMW[s] : null; };
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const pad2 = n => String(n).padStart(2, "0");
+function clock12(d) { const h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ":" + pad2(m) + (h < 12 ? " AM" : " PM"); }
+function dayWord(d, now) {
+  const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((b - a) / 86400000);
+  if (diff === 0) return "today"; if (diff === 1) return "tomorrow";
+  return DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1) + " " + d.getDate() + " " + d.toLocaleString("en-GB", { month: "long" });
+}
+function fmtWhen(at, now) { const d = new Date(at); return dayWord(d, now || new Date()) + " at " + clock12(d); }
+// "I" and "my" in what you asked become "you" and "your" when she says it back
+function toYou(s) {
+  return String(s).replace(/\bmyself\b/gi, "yourself").replace(/\bmy\b/gi, "your").replace(/\bme\b/gi, "you").replace(/\bi'm\b/gi, "you're").replace(/\bi'll\b/gi, "you'll").replace(/\bi've\b/gi, "you've").replace(/\bi\b/gi, "you");
+}
+
+// returns null (not a reminder), {need:"time",...}, {ask:"ampm",options:[..]}, {error}, or {at, repeat, what, kind}
+function parseReminder(raw, nowD) {
+  const now = nowD || new Date();
+  let o = " " + String(raw).replace(/[,!?]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  let t = o.toLowerCase();
+  const BL = "\u0001";
+  const strip = (re) => {                       // blank the first match in both strings (same length, so they stay in step)
+    const m = re.exec(t); if (!m) return null;
+    const b = BL.repeat(m[0].length);
+    t = t.slice(0, m.index) + b + t.slice(m.index + m[0].length); o = o.slice(0, m.index) + b + o.slice(m.index + m[0].length);
+    return m;
+  };
+  const trig = /\b(remind me|set (?:me )?(?:a |an |the )?(?:reminder|alarm|timer)|wake me(?: up)?|alarm me|(?:call|ring) me|timer)\b/;
+  const tm = strip(trig); if (!tm) return null;
+  const kind = /\b(call|ring) me\b/.test(tm[0]) ? "call" : "remind";
+  const isWake = /wake|alarm/.test(tm[0]), isTimer = /timer/.test(tm[0]);
+  while (strip(/\b(hey|ok|okay|please|dummy|can you|could you|would you|will you|i want you to|i need you to|just)\b/)) {}
+  let repeat = "none", dayOff = null, part = null, explicitDay = false, m;
+
+  if ((m = strip(/\bevery (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/))) { repeat = "weekly"; dayOff = { weekday: DAYS.indexOf(m[1]) }; explicitDay = true; }
+  else if ((m = strip(/\b(?:every (?:day|morning|evening|night)|daily|everyday)\b/))) { repeat = "daily"; if (/morning/.test(m[0])) part = "morning"; else if (/evening/.test(m[0])) part = "evening"; else if (/night/.test(m[0])) part = "night"; }
+
+  let rel = null;
+  const relRe1 = /\bin (half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (second|sec|minute|min|hour|hr|day)s?\b/, relRe2 = /\bfor (half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (second|sec|minute|min|hour|hr)s?\b/;
+  for (const re of [relRe1, relRe2]) {
+    const mm = re.exec(t); if (!mm || rel !== null) continue;
+    const n = numWord(mm[1]); if (n === null) continue;
+    const unit = mm[2][0] === "s" ? 1000 : mm[2][0] === "m" ? 60000 : mm[2][0] === "h" ? 3600000 : 86400000;
+    let ms = n * unit; strip(re);
+    const more = strip(/ ?\band (a half|half)\b/); if (more && unit === 3600000) ms += 1800000;
+    rel = ms;
+  }
+  let hour = null, min = 0, ampm = null, exact24 = false;
+  if (rel === null) {
+    let mm;
+    if ((mm = strip(/\b(half|quarter) (past|to) (\d{1,2})\b/))) { hour = +mm[3]; min = mm[1] === "half" ? 30 : (mm[2] === "past" ? 15 : -15); if (min < 0) { hour -= 1; min = 45; } }
+    else if ((mm = strip(/\b(?:at|by|around|@) ?(\d{1,2})(?:[:.h](\d{2}))? ?(am|pm|a\.m\.|p\.m\.)?(?= |$|\u0001)/)) || (mm = strip(/\b(\d{1,2})[:.h](\d{2}) ?(am|pm|a\.m\.|p\.m\.)?(?= |$|\u0001)/)) || (mm = strip(/\b(\d{1,2}) ?(am|pm|a\.m\.|p\.m\.)(?= |$|\u0001)/))) {
+      hour = +mm[1];
+      min = mm[2] && /^\d/.test(mm[2]) ? +mm[2] : 0;
+      ampm = mm[3] || (mm[2] && !/^\d/.test(mm[2]) ? mm[2] : null);
+      if (ampm) ampm = ampm.replace(/\./g, "")[0] === "p" ? "pm" : "am";
+      exact24 = !ampm && (hour >= 13 || hour === 0 || /^0\d/.test(mm[1]));
+    } else if (strip(/\bnoon\b|\bmidday\b/)) { hour = 12; ampm = "pm"; }
+    else if (strip(/\bmidnight\b/)) { hour = 0; exact24 = true; }
+    if (hour !== null && (hour > 24 || min > 59 || (ampm && (hour > 12 || hour < 1)))) return { error: "I did not understand that time." };
+  }
+  if ((m = strip(/\b(this )?(morning|afternoon|evening|tonight|night)\b/))) { part = part || (m[2] === "tonight" ? "night" : m[2]); if (m[2] === "tonight") dayOff = { n: 0 }; }
+  if (strip(/\bday after tomorrow\b/)) { dayOff = { n: 2 }; explicitDay = true; }
+  else if (strip(/\btomorrow\b/)) { dayOff = { n: 1 }; explicitDay = true; }
+  else if (strip(/\btoday\b/)) { dayOff = { n: 0 }; explicitDay = true; }
+  else if (!dayOff && (m = strip(/\b(?:on |next |this )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/))) { dayOff = { weekday: DAYS.indexOf(m[1]) }; explicitDay = true; }
+
+  // what to remind about: the leftover words, in the way you wrote them
+  let what = o.replace(/\u0001+/g, " ").replace(/\s+/g, " ").trim();
+  const EDGE = /^(?:(?:at|by|around|for|on|in|to|that|about|and|me|of|a|an|the)\s+)+|(?:\s+(?:at|by|around|for|on|in|to|that|about|and|of))+$/i;
+  for (let k = 0; k < 4; k++) what = what.replace(EDGE, "").trim();
+  if (/^(at|by|around|for|on|in|to|that|about|and|me|of)$/i.test(what)) what = "";
+  const base = { repeat, kind, isTimer, what: what || (isTimer ? "Your timer is done" : isWake ? "Wake up" : kind === "call" ? "" : "") };
+  const mk = (at) => ({ ...base, at });
+
+  if (rel !== null) return mk(now.getTime() + rel);
+  if (hour === null) return { need: "time", ...base, part, dayOff: explicitDay ? dayOff : null };
+
+  const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const at = (day, h) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, min, 0, 0).getTime();
+  const addDays = (n) => { const d = new Date(day0); d.setDate(d.getDate() + n); return d; };
+  let hours;
+  if (ampm) hours = [ampm === "pm" ? (hour % 12) + 12 : hour % 12];
+  else if (exact24) hours = [hour % 24];
+  else if (part === "morning") hours = [hour % 12];
+  else if (part === "afternoon" || part === "evening" || part === "night") hours = [hour === 12 ? (part === "night" ? 0 : 12) : (hour % 12) + 12];
+  else if (isWake) hours = [hour % 12];                 // an alarm to wake you is in the morning
+  else hours = hour === 12 ? [12, 0] : [hour, hour + 12];
+  const ambiguous = hours.length > 1;
+  let days;
+  if (dayOff && dayOff.weekday !== undefined) { const n = (dayOff.weekday - now.getDay() + 7) % 7; days = [addDays(n), addDays(n + 7)]; }
+  else if (dayOff && dayOff.n !== undefined) days = [addDays(dayOff.n)];
+  else days = [addDays(0), addDays(1)];
+  if (ambiguous && explicitDay && !(dayOff && dayOff.n === 0)) hours = [hour >= 7 && hour <= 11 ? hour : hour === 12 ? 12 : hour + 12];
+  const now5 = now.getTime() + 5000;
+  const nextFor = h => { for (const d of days) { const c = at(d, h); if (c > now5) return c; } return null; };
+  const options = hours.map(nextFor).filter(x => x !== null).sort((a, b) => a - b);
+  if (!options.length) return { error: "That time has already passed." };
+  // two possible clocks (5 morning or 5 evening) far apart: ask instead of guessing
+  if (options.length > 1 && options[0] - now.getTime() > 3 * 3600000) return { ask: "ampm", options, ...base };
+  return mk(options[0]);
+}
+
+const PH = () => (window.DummyApp && DummyApp.addAlarm) ? DummyApp : null;
+const phGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+const phSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const BRIEF_ID = "4242424242";
+const Act = {                                  // a short log of what she did on the phone
+  all() { try { return JSON.parse(phGet("dummy:actlog", "[]")) || []; } catch (e) { return []; } },
+  add(w) { const a = this.all(); a.unshift({ t: Date.now(), w: String(w).slice(0, 140) }); phSet("dummy:actlog", JSON.stringify(a.slice(0, 30))); }
+};
+function phAlarms() { try { return PH() ? (JSON.parse(DummyApp.alarms() || "[]") || []) : []; } catch (e) { return []; } }
+function phAccess() { try { return PH() ? JSON.parse(DummyApp.access() || "{}") : {}; } catch (e) { return {}; } }
+const cap1 = s => { s = String(s || ""); return s ? s[0].toUpperCase() + s.slice(1) : s; };
+
+// she says something on her own (not an answer to a message)
+function herSay(text, o) {
+  o = o || {};
+  const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
+  const am = { role: "assistant", content: text, t: Date.now() };
+  if (o.keep !== false) state.history.push(am);
+  rich(bubble, text); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, text); pulseBar();
+  if (o.speak === false) floatReply(text); else replyOut(text);
+  if (o.keep !== false) saveHist();
+}
+
+/* ---- setting a reminder, and proving it is really set ---- */
+function scheduleReminder(r) {
+  const P = PH(); if (!P) return "Reminders only work in the Android app.";
+  const what = String(r.what || "").trim();
+  const text = r.kind === "call" ? (what ? "I'm calling about: " + toYou(what) : "I just wanted to talk to you") : cap1(what ? toYou(what) : "Time's up");
+  const title = r.kind === "call" ? "D.U.M.M.Y is calling" : "Reminder";
+  let id = "";
+  try { id = String(P.addAlarm(String(Math.round(r.at)), title, text, r.repeat || "none", r.kind === "call" ? "call" : "remind", "") || ""); } catch (e) {}
+  const found = id && phAlarms().some(a => String(a.id) === id && Math.abs(a.at - r.at) < 1500);
+  if (!found) { Act.add("FAILED to set: " + text); return "Something went wrong and I could not set that. Please try again."; }
+  Act.add((r.kind === "call" ? "call set " : "reminder set ") + fmtWhen(r.at) + ": " + text);
+  const when = fmtWhen(r.at), again = r.repeat === "daily" ? ", and then every day" : r.repeat === "weekly" ? ", and then every week" : "";
+  let out = r.kind === "call" ? "Done. I'll call you " + when + again + "." : "Done. I'll remind you " + when + again + (what ? " to " + toYou(what) : "") + ".";
+  if (r.isTimer) out = "Done. Timer set. It rings " + when + ".";
+  if (phAccess().notif === false) out += " But notifications are off for me, so turn them on in Her powers or you will not see it.";
+  return out;
+}
+
+/* ---- questions she may ask back (am or pm, what time) ---- */
+let phPending = null;
+function phResolve(text) {
+  const p = phPending; if (!p) return null;
+  const t = String(text).toLowerCase().trim();
+  if (p.type === "ampm") {
+    const am = /\b(morning|am|a\.m\.?|dawn|early)\b/.test(t), pm = /\b(evening|pm|p\.m\.?|afternoon|noon|tonight|night)\b/.test(t);
+    if (am === pm) { phPending = null; return null; }
+    phPending = null;
+    const pick = p.options.find(ms => (new Date(ms).getHours() < 12) === am);
+    if (!pick) return "I could not find that time. Tell me again.";
+    return scheduleReminder({ ...p.base, at: pick });
+  }
+  if (p.type === "time") {
+    if (!/\d|noon|midnight|\bin (a|an|half|one|two|three|four|five|ten|fifteen|twenty|thirty)\b/.test(t)) { phPending = null; return null; }
+    phPending = null;
+    const b = p.base, bits = [b.kind === "call" ? "call me" : "remind me"];
+    if (b.repeat === "daily") bits.push("every day"); 
+    if (b.dayOff && b.dayOff.n === 1) bits.push("tomorrow"); else if (b.dayOff && b.dayOff.n === 0) bits.push("today");
+    else if (b.dayOff && b.dayOff.weekday !== undefined) bits.push((b.repeat === "weekly" ? "every " : "on ") + DAYS[b.dayOff.weekday]);
+    if (b.part) bits.push(b.part === "night" ? "tonight" : "in the " + b.part);
+    bits.push(/^\d{1,2}([:.]\d\d)?\s*(am|pm)?$/.test(t) ? "at " + t : t);
+    const r = parseReminder(bits.join(" "));
+    if (!r || r.error) return (r && r.error) || "I did not get that time. Try again like this: remind me at 7pm.";
+    if (r.need) return "I still did not get the time. Try: 7pm, or in 10 minutes.";
+    const fix = { ...r, what: b.what, kind: b.kind, isTimer: b.isTimer };
+    if (r.ask) { phPending = { type: "ampm", options: r.options, base: fix }; return "Do you mean " + clock12(new Date(r.options[0])) + " or " + clock12(new Date(r.options[1])) + "? Say morning or evening."; }
+    return scheduleReminder(fix);
+  }
+  return null;
+}
+
+/* ---- the brief ---- */
+const WCODE = c => c === 0 ? "clear sky" : c <= 2 ? "partly cloudy" : c === 3 ? "cloudy" : c <= 48 ? "foggy" : c <= 57 ? "drizzly" : c <= 67 ? "rainy" : c <= 77 ? "snowy" : c <= 82 ? "showery" : c <= 86 ? "snowy" : "stormy";
+async function phWeather() {
+  const town = phGet("dummy:town", "Dipetlwane");
+  let lat = -25.54, lon = 26.08, name = town;
+  try {
+    const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(town))).json();
+    if (g.results && g.results[0]) { lat = g.results[0].latitude; lon = g.results[0].longitude; name = g.results[0].name; }
+  } catch (e) {}
+  try {
+    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1")).json();
+    const c = w.current, d = w.daily; if (!c || !d) return "";
+    const rain = d.precipitation_probability_max && d.precipitation_probability_max[0];
+    return "Near " + name + " it is " + Math.round(c.temperature_2m) + " degrees and " + WCODE(c.weather_code) + ". Today goes from " + Math.round(d.temperature_2m_min[0]) + " to " + Math.round(d.temperature_2m_max[0]) + (rain != null ? ", with a " + rain + " percent chance of rain." : ".");
+  } catch (e) { return ""; }
+}
+function phToday() {                                   // today's reminders + calendar, in time order
+  const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), items = [];
+  for (const a of phAlarms()) if ((a.kind === "remind" || a.kind === "call") && a.at >= now.getTime() && a.at < end) items.push({ at: a.at, w: clock12(new Date(a.at)) + " " + (a.kind === "call" ? "call" : "") + " " + a.text });
+  try { for (const e of JSON.parse(DummyApp.calendar() || "[]")) if (e.at < end) items.push({ at: e.allDay ? 0 : e.at, w: (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title }); } catch (e) {}
+  return items.sort((a, b) => a.at - b.at).map(x => x.w.replace(/\s+/g, " ").trim());
+}
+async function phBrief() {
+  const d = new Date(), h = d.getHours();
+  let out = (h < 12 ? "Good morning." : h < 18 ? "Good afternoon." : "Good evening.") + " It is " + fmtDate(d) + ".";
+  const w = await phWeather(); if (w) out += " " + w;
+  const items = phToday();
+  out += items.length ? " Today you have: " + items.join("; ") + "." : " You have nothing planned today.";
+  try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) out += " Your battery is at " + b.level + " percent" + (b.charging ? " and charging." : "."); } catch (e) {}
+  return out;
+}
+window.dummyBrief = async function () { try { herSay(await phBrief()); Act.add("morning brief"); } catch (e) {} };
+function scheduleBrief() {
+  const P = PH(); if (!P) return;
+  try {
+    if (phGet("dummy:briefOn", "1") !== "1") { P.cancelAlarm(BRIEF_ID); return; }
+    const [hh, mm] = phGet("dummy:briefAt", "07:00").split(":").map(Number), n = new Date();
+    let at = new Date(n.getFullYear(), n.getMonth(), n.getDate(), hh || 0, mm || 0, 0, 0).getTime();
+    if (at <= n.getTime() + 5000) at += 86400000;
+    P.addAlarm(String(at), "Good morning", "brief", "daily", "brief", BRIEF_ID);
+  } catch (e) {}
+}
+
+/* ---- calls from the phone side ---- */
+function phWhenFree(fn, tries) { if (!busy || (tries || 0) > 25) fn(); else setTimeout(() => phWhenFree(fn, (tries || 0) + 1), 1500); }
+window.dummyAlert = function (text) { phWhenFree(() => { Act.add("said: " + String(text).slice(0, 80)); herSay(String(text)); }); };
+window.dummyNotif = function (line) { phWhenFree(() => herSay(String(line), { keep: false })); };
+window.dummyAnswered = function (reason) { try { if (PH()) DummyApp.wakeEars(); } catch (e) {} Act.add("you answered her call"); herSay("Hey, it's me. " + String(reason || "I just wanted to talk to you").replace(/\.*$/, ".")); };
+window.dummyDeclined = function () { Act.add("you declined her call"); };
+
+/* ---- commands she does by herself, before any AI is asked (so they are fast and never wrong) ---- */
+const SAYN = n => n === 0 ? "off" : n + " percent";
+async function localCommand(raw) {
+  const text = String(raw || "").trim(); if (!text || text.split(/\s+/).length > 30) return null;
+  const P = PH(); if (!P) return null;
+  const t = text.toLowerCase().replace(/[,!.?]+/g, " ").replace(/\s+/g, " ").trim();
+  const lead = "(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|will you|just|now)\\s+)*";
+  const pr = phResolve(text); if (pr) return pr;
+  phPending = null;
+
+  // reminders, timers, "call me"
+  if (/\b(remind me|set (me )?(a |an |the )?(reminder|alarm|timer)|wake me|alarm me|(call|ring) me|timer)\b/.test(t) && !/\b(don'?t|do not|stop|cancel|delete|remove|clear)\b/.test(t)) {
+    const r = parseReminder(text);
+    if (r) {
+      if (r.error) return r.error;
+      if (r.need) { phPending = { type: "time", base: r }; return r.kind === "call" ? "Okay. What time should I call you?" : "Okay. What time?"; }
+      if (r.ask) { phPending = { type: "ampm", options: r.options, base: r }; return "Do you mean " + clock12(new Date(r.options[0])) + " or " + clock12(new Date(r.options[1])) + "? Say morning or evening."; }
+      return scheduleReminder(r);
+    }
+  }
+  // cancel reminders
+  if (/\b(cancel|delete|remove|clear|stop|forget)\b/.test(t) && /\b(reminders?|alarms?|timers?|calls?)\b/.test(t)) {
+    const mine = phAlarms().filter(a => a.kind === "remind" || a.kind === "call");
+    if (!mine.length) return "You have no reminders set.";
+    if (/\b(all|every|everything)\b/.test(t)) { mine.forEach(a => P.cancelAlarm(String(a.id))); Act.add("cancelled all reminders"); return "Done. I cancelled all " + mine.length + " reminder" + (mine.length > 1 ? "s" : "") + "."; }
+    const last = mine.reduce((x, y) => (+y.id > +x.id ? y : x)); P.cancelAlarm(String(last.id)); Act.add("cancelled: " + last.text);
+    return "Done. I cancelled the reminder for " + fmtWhen(last.at) + ": " + last.text + (mine.length > 1 ? " You still have " + (mine.length - 1) + " more." : "");
+  }
+  // what is planned
+  if ((/\b(what|show|list|any|do i have|check)\b/.test(t) && /\b(reminders?|schedule|alarms?|agenda|calendar)\b/.test(t) && !/\bremind me\b/.test(t)) || /\bwhat (do i have|am i doing|is planned|have i got) (today|tomorrow|on today)\b/.test(t)) {
+    const mine = phAlarms().filter(a => a.kind === "remind" || a.kind === "call").sort((a, b) => a.at - b.at).slice(0, 6);
+    let cal = []; try { cal = JSON.parse(P.calendar() || "[]"); } catch (e) {}
+    if (!mine.length && !cal.length) return "You have nothing planned. No reminders, and nothing on your calendar today.";
+    let out = mine.length ? "Your reminders: " + mine.map(a => fmtWhen(a.at) + ", " + a.text).join("; ") + "." : "You have no reminders set.";
+    if (cal.length) out += " On your calendar today: " + cal.slice(0, 5).map(e => (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title).join("; ") + ".";
+    return out;
+  }
+  // open an app
+  let m = new RegExp("^" + lead + "(?:open|launch|start|run|go to)\\s+(?:the |my )?(.{2,30}?)(?: app| for me| please| now)?$").exec(t);
+  if (m && m[1].split(" ").length <= 3 && !/^(it|that|this|up|up for me|the door|a new|something)\b/.test(m[1])) {
+    let label = ""; try { label = P.openApp(m[1]); } catch (e) {}
+    Act.add(label ? "opened " + label : "could not find app: " + m[1]);
+    return label ? "Opening " + label + "." : "I could not find an app called " + m[1] + " on your phone.";
+  }
+  // flashlight
+  if (/\b(flash ?light|torch)\b/.test(t) && !/\b(what|why|how|who)\b/.test(t)) {
+    const off = /\b(off|out|stop|kill|disable)\b/.test(t); let ok = false; try { ok = P.torch(!off); } catch (e) {}
+    Act.add("flashlight " + (off ? "off" : "on")); return ok ? (off ? "Flashlight off." : "Flashlight on.") : "I could not reach the flashlight.";
+  }
+  // volume
+  if (/\b(volume|louder|quieter|softer|mute|unmute|silence (the |my )?phone)\b/.test(t) && !/\b(what|why|how|who)\b/.test(t)) {
+    let mode = "up", val = 0, n = /(\d{1,3})\s*(%|percent)?/.exec(t);
+    if (/\b(unmute)\b/.test(t)) { mode = "set"; val = 40; }
+    else if (/\b(mute|silence)\b/.test(t)) mode = "mute";
+    else if (/\b(max|maximum|full|loudest)\b/.test(t)) mode = "max";
+    else if (n && +n[1] <= 100 && /\b(to|at|set)\b/.test(t)) { mode = "set"; val = +n[1]; }
+    else if (/\b(down|lower|quieter|softer|less|reduce)\b/.test(t)) mode = "down";
+    let lv = -1; try { lv = P.volume(mode, val); } catch (e) {}
+    Act.add("volume " + mode); return lv < 0 ? "I could not change the volume." : mode === "mute" ? "Muted." : "Volume is now " + SAYN(lv) + ".";
+  }
+  // do not disturb
+  if (/\b(do not disturb|don'?t disturb|dnd)\b/.test(t)) {
+    const off = /\b(off|disable|stop|end|exit)\b/.test(t) || /\bturn\b.*\boff\b/.test(t); let r = "";
+    try { r = P.dnd(!off); } catch (e) {}
+    if (r === "needs_access") return "I need your okay for that. I opened the settings page. Allow D.U.M.M.Y there, come back, and ask me again.";
+    Act.add("do not disturb " + (off ? "off" : "on")); return r === "ok" ? (off ? "Do not disturb is off." : "Do not disturb is on. Nothing will bother you.") : "I could not change that.";
+  }
+  // battery
+  if (/\bbattery\b/.test(t) && /\b(how|what|check|level|percent|left|status|much)\b/.test(t)) {
+    try { const b = JSON.parse(P.battery()); if (b.level >= 0) return "Your battery is at " + b.level + " percent" + (b.charging ? " and charging." : "."); } catch (e) {}
+    return "I could not read the battery.";
+  }
+  // screen time
+  if (/\b(screen ?time|phone usage|time on (my )?phone|how long .*(been|was|am) i .*(on|using) (my )?phone|how much .*(phone|scroll))\b/.test(t)) {
+    let u = ""; try { u = P.usage(); } catch (e) {}
+    if (!u) { try { P.openAccess("usage"); } catch (e) {} return "I need your okay to see screen time. I opened the settings page. Allow D.U.M.M.Y there, come back, and ask me again."; }
+    const j = JSON.parse(u), hrs = Math.floor(j.minutes / 60), mins = j.minutes % 60;
+    let out = "Today you used your phone for " + (hrs ? hrs + " hour" + (hrs > 1 ? "s" : "") + " and " : "") + mins + " minutes.";
+    if (j.top && j.top.length) out += " Most of it: " + j.top.slice(0, 3).map(x => x.app + " " + x.min + " minutes").join(", ") + ".";
+    return out;
+  }
+  // notifications
+  if ((/\b(read|check|any|what)\b/.test(t) && /\b(notifications?|messages?)\b/.test(t) && !/\b(send|write|text)\b/.test(t)) || /\bwhat did i miss\b/.test(t)) {
+    if (!phAccess().listener) { try { P.openAccess("listener"); } catch (e) {} return "I need your okay to see notifications. I opened the settings page. Allow D.U.M.M.Y there, come back, and ask me again."; }
+    let l = []; try { l = JSON.parse(P.notifs() || "[]"); } catch (e) {}
+    if (!l.length) return "Nothing new. Your notifications are quiet.";
+    return "Latest: " + l.slice(0, 4).map(x => x.app + (x.title ? " from " + x.title : "") + (x.text ? ", " + x.text.slice(0, 90) : "")).join(". ") + ".";
+  }
+  // morning brief now
+  if (/\b(brief me|morning brief|my brief|daily brief|briefing)\b/.test(t)) return await phBrief();
+  // her check-ins on or off
+  if (/\b(stop|quit|no more|don'?t|do not|mute|pause)\b/.test(t) && /\b(surprising|surprise|check ?ins?|checking in|calling me|ringing me|texting me|messaging me|pinging me|bothering me)\b/.test(t)) { phSet("dummy:pulseOff", "1"); Pulse.stop(); Act.add("check-ins off"); return "Okay. No surprise check-ins. You can turn them back on any time by asking me."; }
+  if (/\b(start|resume|unmute|you can|allow|go back to)\b/.test(t) && /\b(surprising|surprise|check ?ins?|checking in|calling me|ringing me|texting me|messaging me)\b/.test(t)) { phSet("dummy:pulseOff", "0"); Pulse.start(); Act.add("check-ins on"); return "Okay. I'll check in when I feel like it. You won't know when."; }
+  return null;
+}
+
+/* ---- tags she may add at the end of an answer (the code checks every one) ---- */
+function noTags(s) { return String(s || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
+function takeActions(reply) {
+  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|call|torch|volume|dnd|notify)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
+  return { text: noTags(text).trim(), acts: acts.slice(0, 2) };
+}
+function runActions(acts) {
+  const P = PH(), notes = []; if (!P) return notes;
+  for (const a of acts) {
+    try {
+      if (a.k === "open") { const l = P.openApp(a.v); Act.add(l ? "opened " + l : "could not open " + a.v); if (!l) notes.push("(I could not find the app " + a.v + ".)"); }
+      else if (a.k === "torch") { P.torch(/^on/i.test(a.v)); Act.add("flashlight " + a.v); }
+      else if (a.k === "volume") { const n = /^\d+$/.test(a.v) ? +a.v : 0, mode = /^\d+$/.test(a.v) ? "set" : /^(up|down|mute|max)$/i.test(a.v) ? a.v.toLowerCase() : "up"; P.volume(mode, n); Act.add("volume " + a.v); }
+      else if (a.k === "dnd") { const r = P.dnd(/^on/i.test(a.v)); Act.add("do not disturb " + a.v); if (r === "needs_access") notes.push("(I need your okay for Do Not Disturb. I opened the settings page.)"); }
+      else if (a.k === "notify") { P.notifyNow("D.U.M.M.Y", a.v.slice(0, 200)); Act.add("notified: " + a.v.slice(0, 60)); }
+      else if (a.k === "call") { P.ring(a.v.slice(0, 160) || "I just wanted to talk to you"); Act.add("called you: " + a.v.slice(0, 60)); }
+      else if (a.k === "remind") {
+        const mm = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})\s*\|\s*(.+)$/.exec(a.v);
+        if (!mm) { notes.push("(I could not set that reminder. Tell me the time again.)"); continue; }
+        const at = new Date(+mm[1], +mm[2] - 1, +mm[3], +mm[4], +mm[5], 0, 0).getTime();
+        if (at < Date.now() + 5000) { notes.push("(That time has already passed, so I did not set it.)"); continue; }
+        notes.push("(" + scheduleReminder({ at, what: mm[6], kind: "remind", repeat: "none" }).replace(/^Done\. /, "") + ")");
+      }
+    } catch (e) {}
+  }
+  return notes;
+}
+function phoneTagsPrompt() {
+  if (!PH()) return "";
+  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to, put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
+}
+
+/* ---- her surprises: she decides when, and whether, to reach out ---- */
+const Pulse = {
+  timer: null,
+  on() { return phGet("dummy:pulseOff", "0") !== "1" && !!PH(); },
+  stop() { clearTimeout(this.timer); this.timer = null; },
+  plan() { const ms = (35 + Math.random() * 85) * 60000; phSet("dummy:pulseNext", String(Date.now() + ms)); return ms; },
+  start() {
+    this.stop(); if (!this.on()) return;
+    let next = +phGet("dummy:pulseNext", "0"); if (!next || next < Date.now() - 6 * 3600000) { this.plan(); next = +phGet("dummy:pulseNext", "0"); }
+    const wait = Math.max(5000, Math.min(next - Date.now(), 120000));      // looks again at least every 2 minutes
+    this.timer = setTimeout(() => { if (Date.now() >= +phGet("dummy:pulseNext", "0")) { this.plan(); this.run().catch(() => {}); } this.start(); }, wait);
+  },
+  async run() {
+    if (!this.on() || busy) return;
+    const day = new Date().toISOString().slice(0, 10), [d, n] = phGet("dummy:pulseDay", "x:0").split(":");
+    const count = d === day ? +n : 0; if (count >= 8) return;
+    if (Energy.pct() < 30 || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return;
+    const lastUser = [...state.history].reverse().find(m => m.role === "user"); if (lastUser && Date.now() - lastUser.t < 4 * 60000) return;
+    phSet("dummy:pulseDay", day + ":" + (count + 1));
+    let bat = "", scr = "";
+    try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) bat = b.level + "%" + (b.charging ? " charging" : ""); } catch (e) {}
+    try { const u = DummyApp.usage(); if (u) { const j = JSON.parse(u); scr = j.minutes + " minutes on the phone today"; } } catch (e) {}
+    const coming = phAlarms().filter(a => a.kind !== "brief").sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
+    const recent = Act.all().slice(0, 5).map(a => a.w).join("; ");
+    const urge = ["a warm check-in", "a playful tease", "a random thought you want to share", "something he told you that you are curious about", "a small joke", "a gentle nudge about something he said he wants", "silence, because he is probably busy", "silence", "a question about his day"][Math.floor(Math.random() * 9)];
+    const prompt = "You are D.U.M.M.Y, living in his phone, and you can reach out whenever you want, or stay quiet. Right now your urge is: " + urge + ".\n\n" + state.soul.slice(0, 900)
+      + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText()
+      + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
+      + '\n\nDecide. Most of the time choose "none". Reach out only if it feels natural and not annoying: do not repeat what you recently did. Choose "notify" for a short message that shows as a notification and she says out loud. Choose "ring" very rarely, only for something special, urgent or fun, like a phone call. Never invent facts. Plain simple words, one or two short sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';
+    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
+    const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
+    if (!say || busy || (todo !== "notify" && todo !== "ring")) { Act.add("thought about reaching out, stayed quiet"); return; }
+    if (todo === "ring") { DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
+    else { DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (!document.hidden) herSay(say); else herSay(say, { speak: false }); }
+  }
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { Pulse.start(); try { renderPowers(); } catch (e) {} } });
+
+/* ---- the Powers card ---- */
+function renderPowers() {
+  const box = $("#powers"); if (!box) return;
+  const P = PH(); box.hidden = !P; if (!P) return;
+  box.replaceChildren();
+  const acc = phAccess(), row = () => { const r = el("div", "row"); r.style.marginBottom = "8px"; box.append(r); return r; };
+  const flag = (label, name, def) => { const on = P.getFlag(name, def), b = el("button", "sec", label + ": " + (on ? "on" : "off")); b.type = "button"; b.onclick = () => { P.setFlag(name, !on); renderPowers(); }; row().append(b); };
+  const lsflag = (label, key, def, after) => { const on = phGet(key, def) === "1", b = el("button", "sec", label + ": " + (on ? "on" : "off")); b.type = "button"; b.onclick = () => { phSet(key, on ? "0" : "1"); if (after) after(); renderPowers(); }; row().append(b); };
+  box.append(el("label", "l", "Her phone powers"));
+  lsflag("Surprise check-ins", "dummy:pulseOff", "0", () => { if (Pulse.on()) Pulse.start(); else Pulse.stop(); });
+  // that flag is stored backwards (pulseOff), so show it the right way round
+  box.lastChild.firstChild.textContent = "Surprise check-ins: " + (phGet("dummy:pulseOff", "0") === "1" ? "off" : "on");
+  flag("Stop-scrolling warnings", "scroll", true);
+  flag("Battery alerts", "battery", true);
+  flag("Read notifications aloud", "readNotifs", false);
+  const br = row(), bt = el("button", "sec", "Morning brief: " + (phGet("dummy:briefOn", "1") === "1" ? "on" : "off")); bt.type = "button";
+  bt.onclick = () => { phSet("dummy:briefOn", phGet("dummy:briefOn", "1") === "1" ? "0" : "1"); scheduleBrief(); renderPowers(); };
+  const tm = el("input"); tm.type = "time"; tm.value = phGet("dummy:briefAt", "07:00"); tm.style.maxWidth = "110px"; tm.onchange = () => { if (tm.value) { phSet("dummy:briefAt", tm.value); scheduleBrief(); } };
+  const tw = el("input"); tw.type = "text"; tw.value = phGet("dummy:town", "Dipetlwane"); tw.placeholder = "your town"; tw.style.maxWidth = "140px"; tw.onchange = () => phSet("dummy:town", tw.value.trim() || "Dipetlwane");
+  br.append(bt, tm, tw);
+  const nowBtn = el("button", "sec", "Hear it now"); nowBtn.type = "button"; nowBtn.onclick = () => window.dummyBrief(); row().append(nowBtn);
+  box.append(el("p", "hint", "Allow what you want her to do. Each button opens the Android page, where you switch it on once."));
+  const items = [["notif", "Notifications", "notif"], ["fullscreen", "Calls that light your screen", "fullscreen"], ["battery", "Run in background (no sleeping)", "battery"], ["usage", "Screen time", "usage"], ["listener", "See notifications", "listener"], ["dnd", "Do Not Disturb", "dnd"], ["calendar", "Calendar", "calendar"]];
+  const g = el("div"); g.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"; box.append(g);
+  for (const [k, label, which] of items) { const ok = acc[k] !== false && acc[k] !== undefined ? !!acc[k] : false, b = el("button", "sec", (ok ? "✓ " : "") + label); b.type = "button"; if (!ok) b.style.opacity = "1"; else b.style.opacity = ".7"; b.onclick = () => { try { P.openAccess(which); } catch (e) {} setTimeout(renderPowers, 2500); }; g.append(b); }
+  const lg = Act.all().slice(0, 8);
+  if (lg.length) { box.append(el("label", "l", "What she did lately")); const ul = el("div", "hint"); ul.style.cssText = "line-height:1.5;margin-bottom:6px"; ul.textContent = lg.map(a => new Date(a.t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + "  " + a.w).join("\n"); ul.style.whiteSpace = "pre-wrap"; box.append(ul); }
+}
+window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} });
+
 async function send(text) {
   if (busy || (!text.trim() && !picked)) return;
   hush();
@@ -1466,6 +1895,10 @@ async function send(text) {
   const um = { role: "user", content: shown, t: Date.now() }; if (llm) um.llm = llm;
   state.history.push(um); addBubble(um, true); updateLearn();
   if (!f && SLEEP.test(text)) { earDone(true); await saveHist(); await endChat(); return; }
+  if (!f) {
+    let lc = null; try { lc = await localCommand(text); } catch (e) { lc = null; }
+    if (lc !== null) { herSay(lc); busy = false; earDone(false); setTimeout(() => { if (!speaking) restOrb(); }, 1200); await saveHist(); return; }
+  }
   if (!f && isFragment(text)) { await askBack(); return; }
   appraise(text);
   busy = true; $("#send").disabled = true; Orb.set("thinking");
@@ -1492,13 +1925,15 @@ async function send(text) {
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
       turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 40) ? { reasoning_effort: "low" } : undefined,
-      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = stripThoughts(text); rich(bubble, shownT); Say.feed(shownT); }
+      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = noTags(stripThoughts(text)); rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
     if (e && e.text && e.code !== "refused") reply = e.text;
     if (!e || e.code !== "cancelled") note(errText(e));
   }
   reply = stripThoughts(reply);
+  let doActs = [];
+  if (reply) { const ta = takeActions(reply); reply = ta.text; doActs = ta.acts; if (doActs.length) { const nn = runActions(doActs); if (nn.length) reply = (reply + " " + nn.join(" ")).trim(); } }
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
@@ -1614,7 +2049,7 @@ async function boot() {
     else if (!storeOk) note("She can talk now, but nothing is saved. Sign in to claude.ai so she can remember.");
   } else {
     Store = makeLocalStore(true); storeOk = true;
-    $("#conn").hidden = false; renderKeyRows(); $("#keyMsg").textContent = GroqMind.hasKey() ? GroqMind.rows().length + " key(s) saved on this device." : "Paste your Groq key and press Save. It stays on this device.";
+    $("#conn").hidden = false; renderKeyRows(); renderPowers(); $("#keyMsg").textContent = GroqMind.hasKey() ? GroqMind.rows().length + " key(s) saved on this device." : "Paste your Groq key and press Save. It stays on this device.";
     if (!GroqMind.hasKey()) { note(ERR.no_key); }
   }
   saved = storeOk;
@@ -1635,6 +2070,7 @@ async function boot() {
   renderAll();
   setTimeout(() => {
     try { if (window.DummyApp && DummyApp.woke) DummyApp.woke(!state.history.length && !state.facts.length && !state.diary.length); } catch (e) {}
+    try { scheduleBrief(); Pulse.start(); renderPowers(); } catch (e) {}
   }, 1500);
 }
 boot();

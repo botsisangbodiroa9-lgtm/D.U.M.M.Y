@@ -38,7 +38,11 @@ class MainActivity : Activity() {
     companion object {
         // true while the app is on screen. Her text only floats when it is not.
         @Volatile var visible = false
+        // the running screen, so alarms, alerts and calls can talk to her page
+        @Volatile var instance: MainActivity? = null
     }
+
+    fun runJs(js: String) { runOnUiThread { if (pageReady) web.evaluateJavascript(js, null) } }
 
     // lets the page hand her newest text to the floating bubble
     inner class Bridge {
@@ -54,6 +58,27 @@ class MainActivity : Activity() {
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
         @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }
+        // ---- her phone powers ----
+        @JavascriptInterface fun addAlarm(at: String, title: String, text: String, repeat: String, kind: String, fixedId: String): String =
+            try { Powers.add(applicationContext, at.toLong(), title, text, repeat, kind, fixedId.toLongOrNull() ?: 0L).toString() } catch (e: Exception) { "" }
+        @JavascriptInterface fun cancelAlarm(id: String) { try { Powers.cancel(applicationContext, id.toLong()) } catch (e: Exception) { } }
+        @JavascriptInterface fun cancelAllAlarms() { Powers.cancelAll(applicationContext) }
+        @JavascriptInterface fun alarms(): String = Powers.list(applicationContext)
+        @JavascriptInterface fun notifyNow(title: String, text: String) { Powers.notify(applicationContext, (System.currentTimeMillis() % 100000).toInt() + 20000, title, text) }
+        @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
+        @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
+        @JavascriptInterface fun torch(on: Boolean): Boolean = Powers.torch(applicationContext, on)
+        @JavascriptInterface fun volume(mode: String, value: Int): Int = Powers.volume(applicationContext, mode, value)
+        @JavascriptInterface fun dnd(on: Boolean): String = Powers.dnd(applicationContext, on)
+        @JavascriptInterface fun battery(): String = Powers.battery(applicationContext).toString()
+        @JavascriptInterface fun usage(): String = if (Powers.hasUsage(applicationContext)) Powers.usageToday(applicationContext).toString() else ""
+        @JavascriptInterface fun calendar(): String = Powers.calendar(applicationContext).toString()
+        @JavascriptInterface fun notifs(): String = NotifListener.latest()
+        @JavascriptInterface fun access(): String = Powers.access(applicationContext).toString()
+        @JavascriptInterface fun openAccess(which: String) { runOnUiThread { Powers.openAccess(this@MainActivity, which) } }
+        @JavascriptInterface fun getFlag(name: String, def: Boolean): Boolean = Powers.flag(applicationContext, name, def)
+        @JavascriptInterface fun setFlag(name: String, on: Boolean) { Powers.setFlag(applicationContext, name, on) }
+        @JavascriptInterface fun wakeEars() { runOnUiThread { ear.wakeUp() } }
         // her ears
         @JavascriptInterface fun setWake(on: Boolean) { runOnUiThread { ear.setWake(on) } }
         @JavascriptInterface fun wakeOn(): Boolean = ear.wakeOn
@@ -110,6 +135,9 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        instance = this
+        Powers.channels(this)
+        Powers.rearm(this)
 
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -152,6 +180,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 pageReady = true
                 deliverReply()
+                pendingJs?.let { pendingJs = null; web.evaluateJavascript(it, null) }
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
@@ -177,6 +206,7 @@ class MainActivity : Activity() {
         }
 
         pendingReply = intent?.getStringExtra("reply")
+        handleExtras(intent)
 
         if (savedInstanceState == null) {
             web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
@@ -233,6 +263,17 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         pendingReply = intent.getStringExtra("reply")
         deliverReply()
+        handleExtras(intent)
+    }
+
+    // she called and you answered / a morning brief notification was tapped
+    private var pendingJs: String? = null
+    private fun handleExtras(i: Intent?) {
+        val a = i?.getStringExtra("answered")
+        if (a != null) { i.removeExtra("answered"); pendingJs = "window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(a) + ")" }
+        if (i?.hasExtra("brief") == true) { i.removeExtra("brief"); pendingJs = "window.dummyBrief&&dummyBrief()" }
+        val js = pendingJs
+        if (js != null && pageReady) { pendingJs = null; web.evaluateJavascript(js, null) }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -262,6 +303,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         ear.shutdown()
         speaker.shutdown()
         super.onDestroy()
