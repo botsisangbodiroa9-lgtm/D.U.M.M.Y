@@ -52,6 +52,7 @@ class MainActivity : Activity() {
         // her ears
         @JavascriptInterface fun setWake(on: Boolean) { runOnUiThread { ear.setWake(on) } }
         @JavascriptInterface fun wakeOn(): Boolean = ear.wakeOn
+        @JavascriptInterface fun setKey(k: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("groqKey", k).apply() }
         @JavascriptInterface fun turnDone(rest: Boolean) { runOnUiThread { ear.turnDone(rest) } }
 
         @JavascriptInterface fun voices(): String = speaker.listJson()
@@ -119,7 +120,7 @@ class MainActivity : Activity() {
                 // her orb floats over other apps while you talk to her
                 if (!visible) when (state) {
                     "hear", "partial" -> OverlayService.instance?.orb("listening")
-                    "heard" -> OverlayService.instance?.orb("thinking")
+                    "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
                 web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
             { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + ")", null) } }

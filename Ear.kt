@@ -3,13 +3,21 @@ package com.dummy.home
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.os.Handler
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.TimeUnit
 import android.os.Looper
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
-import org.vosk.android.RecognitionListener as VoskListener
-import org.vosk.android.SpeechService
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
@@ -34,6 +42,7 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val FOLLOW_UP_MS = 10_000L
+        private const val MAX_PCM = 16000 * 2 * 25
         private const val QUIET_MS = 1500L        // normal pause before she answers
         private const val SHORT_MS = 2200L        // one or two words: maybe more is coming
         private const val HANGING_MS = 3500L      // sentence ends on "about", "the"...: she waits longer
@@ -58,9 +67,16 @@ class Ear(
     private var model: Model? = null
     private var downloading = false
     private var vrec: Recognizer? = null
-    private var svc: SpeechService? = null
+    private var worker: Thread? = null
+    @Volatile private var running = false
     @Volatile private var accepting = false
-    private var followUntil = 0L
+    @Volatile private var followUntil = 0L
+    // raw sound of what you say, so Whisper can hear it properly
+    private val lock = Any()
+    private val pre = java.util.ArrayDeque<ByteArray>()      // last 3 s, only used by the sound thread
+    private val cap = ByteArrayOutputStream()
+    @Volatile private var capturing = false
+    private val http = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS).build()
     private var lastPartial = ""
     private val pending = ArrayList<String>()   // finished pieces of what you are saying
     private var hearingSent = false
@@ -166,36 +182,71 @@ class Ear(
 
     private fun beginVosk() {
         val m = model ?: return
-        if (!wakeOn || !hasMic() || svc != null) return
+        if (!wakeOn || !hasMic() || worker != null) return
         try {
             val r = Recognizer(m, 16000.0f)
-            val s = SpeechService(r, 16000.0f)
-            accepting = true
-            val ok = s.startListening(object : VoskListener {
-                override fun onPartialResult(hypothesis: String?) { partial(hypothesis) }
-                override fun onResult(hypothesis: String?) { onFinalText(hypothesis) }
-                override fun onFinalResult(hypothesis: String?) { }
-                override fun onError(exception: Exception?) {
-                    main.post { say("error", "Microphone problem: " + (exception?.message ?: "unknown")); stopVosk(); state = "off" }
-                }
-                override fun onTimeout() {}
-            })
-            if (!ok) { accepting = false; s.shutdown(); r.close(); say("error", "The microphone is being used by another app."); return }
-            vrec = r; svc = s; state = "wake"; lastPartial = ""
+            val minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            @Suppress("MissingPermission")
+            val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 16000))
+            rec.startRecording()
+            if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                rec.release(); r.close()
+                say("error", "The microphone is being used by another app."); return
+            }
+            accepting = true; running = true; capturing = false
+            synchronized(lock) { cap.reset() }
+            pre.clear()
+            vrec = r; state = "wake"; lastPartial = ""
+            val t = Thread { loop(r, rec) }
+            worker = t; t.start()
             say("wake", "")
         } catch (e: Exception) {
             say("error", "Could not start listening (" + (e.message ?: "unknown") + ").")
         }
     }
 
+    // the sound thread: feeds the offline ears (to catch her name) and keeps the raw sound
+    private fun loop(r: Recognizer, rec: AudioRecord) {
+        val buf = ByteArray(4000)
+        try {
+            while (running) {
+                val n = rec.read(buf, 0, buf.size)
+                if (n <= 0) continue
+                val chunk = buf.copyOf(n)
+                if (capturing) synchronized(lock) { if (cap.size() < MAX_PCM) cap.write(chunk) }
+                else { pre.addLast(chunk); while (pre.size > 24) pre.removeFirst() }
+                if (r.acceptWaveForm(chunk, n)) onFinalText(r.result) else partial(r.partialResult)
+            }
+        } catch (e: Exception) {
+            main.post { say("error", "Microphone problem: " + (e.message ?: "unknown")) }
+        } finally {
+            try { rec.stop() } catch (e: Exception) { }
+            try { rec.release() } catch (e: Exception) { }
+            try { r.close() } catch (e: Exception) { }
+        }
+    }
+
+    private fun startCapture() {
+        if (capturing) return
+        synchronized(lock) { cap.reset(); for (c in pre) cap.write(c) }
+        pre.clear()
+        capturing = true
+    }
+
+    private fun grab(): ByteArray {
+        capturing = false
+        return synchronized(lock) { val b = cap.toByteArray(); cap.reset(); b }
+    }
+
     private fun stopVosk() {
-        accepting = false
-        try { svc?.stop() } catch (e: Exception) { }
-        try { svc?.shutdown() } catch (e: Exception) { }
-        try { vrec?.close() } catch (e: Exception) { }
-        svc = null; vrec = null
+        accepting = false; running = false
+        val t = worker; worker = null
+        try { t?.join(600) } catch (e: Exception) { }
+        vrec = null
         main.removeCallbacks(commitTask)
         pending.clear(); hearingSent = false
+        capturing = false
     }
 
     // ---- what she hears -------------------------------------------------------
@@ -214,6 +265,7 @@ class Ear(
         val t = w.joinToString(" ")
         if (t == lastPartial) return
         lastPartial = t
+        if (!capturing && (withoutWake(w) != null || System.currentTimeMillis() < followUntil)) startCapture()
         main.post {
             if (state != "wake") return@post
             main.removeCallbacks(commitTask)          // you are still speaking: keep waiting
@@ -240,13 +292,14 @@ class Ear(
         if (!accepting) return
         val w = words(json, "text")
         if (w.isEmpty()) return
+        if (!capturing && (withoutWake(w) != null || System.currentTimeMillis() < followUntil)) startCapture()
         main.post { if (state == "wake") collect(w) }
     }
 
     // pieces of your sentence are collected here until you have really finished
     private fun collect(w: List<String>) {
         val mine = pending.isNotEmpty() || withoutWake(w) != null || System.currentTimeMillis() < followUntil
-        if (!mine) { say("ignored", w.joinToString(" ")); return }
+        if (!mine) { grab(); say("ignored", w.joinToString(" ")); return }
         pending.addAll(w)
         if (!hearingSent) { hearingSent = true; say("hear", pending.joinToString(" ")) }
         say("partial", pending.joinToString(" "))
@@ -271,18 +324,66 @@ class Ear(
 
     private fun commitNow() {
         if (state != "wake" || pending.isEmpty()) { pending.clear(); return }
-        val w = pending.toList()
+        val vw = pending.toList()
         pending.clear(); hearingSent = false
-        decide(w)
+        val pcm = grab()
+        val key = prefs.getString("groqKey", "") ?: ""
+        val inFollow = System.currentTimeMillis() < followUntil
+        if (key.isBlank() || pcm.size < 12_000) { decide(vw, null, inFollow); return }
+        // she has stopped hearing you; now Whisper writes down what you really said
+        stopVosk(); state = "busy"
+        say("process", "")
+        main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 90_000)
+        Thread {
+            val text = try { whisper(key, pcm) } catch (e: Exception) { null }
+            main.post { if (state == "busy") decide(vw, text, inFollow) }
+        }.start()
     }
 
-    private fun decide(w: List<String>) {
+    private fun wav(pcm: ByteArray): ByteArray {
+        val o = ByteArrayOutputStream()
+        fun i32(v: Int) { o.write(v and 255); o.write((v shr 8) and 255); o.write((v shr 16) and 255); o.write((v shr 24) and 255) }
+        fun i16(v: Int) { o.write(v and 255); o.write((v shr 8) and 255) }
+        o.write("RIFF".toByteArray()); i32(36 + pcm.size); o.write("WAVEfmt ".toByteArray())
+        i32(16); i16(1); i16(1); i32(16000); i32(32000); i16(2); i16(16)
+        o.write("data".toByteArray()); i32(pcm.size); o.write(pcm)
+        return o.toByteArray()
+    }
+
+    // Groq Whisper: writes down exactly what you said. Returns null if it could not.
+    private fun whisper(key: String, pcm: ByteArray): String? {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("model", "whisper-large-v3-turbo")
+            .addFormDataPart("language", "en")
+            .addFormDataPart("temperature", "0")
+            .addFormDataPart("response_format", "json")
+            .addFormDataPart("prompt", "Hey Dummy, a person speaking to their AI companion called Dummy. South African English.")
+            .addFormDataPart("file", "speech.wav", wav(pcm).toRequestBody("audio/wav".toMediaType()))
+            .build()
+        val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
+            .header("Authorization", "Bearer $key").post(body).build()
+        http.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) return null
+            return JSONObject(res.body?.string() ?: return null).optString("text", "").trim().ifEmpty { null }
+        }
+    }
+
+    private fun norm(t: String): List<String> =
+        t.lowercase().replace(Regex("[^a-z0-9' ]"), " ").split(" ").filter { it.isNotEmpty() }
+
+    // Whisper sometimes invents these from silence or noise
+    private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "thanks for watching", "thank you for watching", "okay", "the end")
+
+    private fun decide(vw: List<String>, wtext: String?, inFollowUp: Boolean) {
+        var wt = if (wtext != null) norm(wtext) else null
+        if (wt != null && (wt.isEmpty() || wt.joinToString(" ") in PHANTOM)) wt = null
+        val w = wt ?: vw
         val whole = w.joinToString(" ")
-        val after = withoutWake(w)
-        val inFollowUp = System.currentTimeMillis() < followUntil
+        var after = withoutWake(w)
+        // Whisper may drop her name; the offline ears did hear it, so the whole text is the message
+        if (after == null && wt != null && withoutWake(vw) != null) after = wt
         when {
             after != null && after.isEmpty() -> {
-                // only the name was said
                 say("heard", whole)
                 stopVosk(); state = "busy"
                 speaker.speak("Yes?", force = true)
@@ -290,14 +391,14 @@ class Ear(
             }
             after != null || inFollowUp -> {
                 val cmd = (after ?: w).joinToString(" ").trim()
-                if (cmd.length < 2) { say("ignored", whole); return }
+                if (cmd.length < 2) { say("ignored", whole); if (state == "busy") goWaiting(inFollowUp); return }
                 say("heard", cmd)
                 stopVosk(); state = "busy"
                 main.removeCallbacks(busyTimeout)
                 main.postDelayed(busyTimeout, 90_000)
                 heard(cmd)
             }
-            else -> say("ignored", whole)
+            else -> { say("ignored", whole); if (state == "busy") goWaiting(false) }
         }
     }
 

@@ -407,7 +407,7 @@ const ClaudeMind = {
 const GroqMind = {
   name: "groq", needsKey: true, images: false, ready: true,
   key() { try { return localStorage.getItem("dummy:groqkey") || ""; } catch (e) { return ""; } },
-  setKey(k) { try { localStorage.setItem("dummy:groqkey", k.trim()); } catch (e) {} },
+  setKey(k) { try { localStorage.setItem("dummy:groqkey", k.trim()); } catch (e) {} try { window.DummyApp && DummyApp.setKey && DummyApp.setKey(k.trim()); } catch (e) {} },
   hasKey() { return !!this.key(); },
   async init() { return true; },
   async call(messages, tier, signal, onText, extra) {
@@ -1124,12 +1124,12 @@ window.dummyHeard = function (text) { try { openWin(WIN.view); } catch (e) {} se
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
-  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", hear: "hearing you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
+  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
   line.textContent = text; line.hidden = !text;
   if (st === "wake") earWaiting = true; else if (st === "off" || st === "error") earWaiting = false;
   try {
     if (st === "hear" || st === "partial") { if (!busy && !speaking) Orb.set("listening"); }   // you are talking: she listens, she does not think
-    else if (st === "heard") Orb.set("thinking");
+    else if (st === "heard" || st === "process") Orb.set("thinking");
     else if (!busy && !speaking && (st === "wake" || st === "ignored" || st === "off")) restOrb();
   } catch (e) {}
   if (tog) try { tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); } catch (e) {}
@@ -1141,6 +1141,7 @@ window.dummyEar = function (st, detail) {
   tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off");
   tog.onclick = () => { DummyApp.setWake(!DummyApp.wakeOn()); tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); };
 })();
+try { if (window.DummyApp && DummyApp.setKey) DummyApp.setKey(GroqMind.key() || ""); } catch (e) {}
 function earDone(rest) { try { if (window.DummyApp && DummyApp.turnDone) DummyApp.turnDone(!!rest); } catch (e) {} }
 /* energy bar and internet switch */
 $("#energy").onclick = () => note(Energy.detail());
