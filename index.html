@@ -257,9 +257,9 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
   <section class="panel win" data-win="personality">
     <div class="wh"><h2>Personality</h2><button class="wx" aria-label="Close">×</button></div>
     <div class="wb">
-      <div><p class="eyebrow">Personality dials</p><div class="dials" id="dials"></div></div>
-      <div><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
-      <div><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
+      <div hidden><p class="eyebrow">Personality dials</p><div class="dials" id="dials"></div></div>
+      <div hidden><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
+      <div hidden><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
       <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Free keys: Groq (console.groq.com/keys), Google Gemini (aistudio.google.com/apikey), Cerebras (cloud.cerebras.ai). Hearing you and internet search need a Groq key. A second key on the same provider must be from a different account.</p><div id="keyRows"></div><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
@@ -280,8 +280,8 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div class="soulSmoke" aria-hidden="true"><i></i><i></i><i></i></div>
       <div><p class="eyebrow">What she feels right now</p><div class="emo" id="emo"></div>
         <p class="hint" style="margin-top:10px">Feelings move with every message and settle slowly over time. They shape how she speaks.</p></div>
-      <div><label class="l" for="soul">Her soul</label><textarea id="soul"></textarea></div>
-      <div class="row"><button class="go" id="saveSoul" type="button">Save her soul</button><button class="sec" id="resetSoul" type="button">Reset to starter</button><span class="hint" id="soulMsg"></span></div>
+      <div hidden><label class="l" for="soul">Her soul</label><textarea id="soul"></textarea></div>
+      <div class="row" hidden><button class="go" id="saveSoul" type="button">Save her soul</button><button class="sec" id="resetSoul" type="button">Reset to starter</button><span class="hint" id="soulMsg"></span></div>
     </div>
   </section>
 
@@ -369,7 +369,7 @@ const Energy = {
     return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, 1 - u.tok / L.tpd))));
   },
   slotPct(s) { return Math.min(this.pctOf(this.rowIds(s, "main")), this.pctOf(this.rowIds(s, "quick"))); },
-  pct() { let t = 0; const n = this.slots(); for (let s = 0; s < n; s++) t += this.slotPct(s); return Math.round(t / n); },
+  pct() { const n = this.slots(); for (let s = 0; s < n; s++) if (!this.resting(this.rowIds(s, "main"))) return this.slotPct(s); return 0; },   // what is left on the key she is using right now
   allResting() { const n = this.slots(); for (let s = 0; s < n; s++) if (!this.resting(this.rowIds(s, "main"))) return false; return true; },
   resting(m) { return Date.now() < (this.rest[m || MAIN_MODEL] || 0); },
   restText(m) { let until = this.rest[m || MAIN_MODEL] || 0; if (!m) { until = Infinity; for (let s = 0; s < this.slots(); s++) until = Math.min(until, this.rest[this.rowIds(s, "main")] || 0); }
@@ -484,7 +484,7 @@ const GroqMind = {
       tried = true;
       try { return await this.once(row, id, model, messages, tier, signal, onText, extra); }
       catch (e) {
-        if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || (e.code === "network" && row.p !== "groq"))) { last = e; continue; }
+        if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; continue; }
         throw e;
       }
     }
@@ -496,7 +496,11 @@ const GroqMind = {
     const body = { model, messages, stream: !!onText, include_reasoning: false, temperature: 0.35, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
-    catch (e) { if (e && e.name === "AbortError") throw { code: "cancelled" }; throw { code: "network", message: String(e) }; }
+    catch (e) {
+      if (e && e.name === "AbortError") throw { code: "cancelled" };
+      if (window.DummyApp && DummyApp.netPost) return this.other(row, eid, model, messages, tier, signal, onText, extra, GROQ_URL);   // the page could not connect: the phone tries
+      throw { code: "network", message: String(e) };
+    }
     Energy.fromHeaders(res, eid);
     const sent = JSON.stringify(messages).length / 4;
     if (!res.ok) {
@@ -518,10 +522,11 @@ const GroqMind = {
     return text;
   },
   // Gemini, Cerebras: same chat format, answer arrives in one piece
-  async other(row, eid, model, messages, tier, signal, onText, extra) {
+  async other(row, eid, model, messages, tier, signal, onText, extra, urlOverride) {
     const eff = (extra && extra.reasoning_effort) || (tier === "complex" ? "high" : tier === "quick" ? "low" : "medium");
     const body = { model, messages, stream: false, temperature: (extra && extra.temperature) ?? 0.35, reasoning_effort: eff };
-    const r = await NativeNet.post(PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
+    if (row.p === "groq") { body.include_reasoning = false; if (extra && extra.tools) { body.tools = extra.tools; body.tool_choice = extra.tool_choice; } }
+    const r = await NativeNet.post(urlOverride || PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
     if (r.status < 200 || r.status > 299) {
       const t = String(r.text || "");
       if (r.status === 401 || r.status === 403) { Energy.rest[eid] = Date.now() + 600000; Energy.save(); }
@@ -751,11 +756,11 @@ function dateFactsBlock(text) {
 // safety net: if the model's scratchpad ever leaks into a reply ("We need to respond…"), cut it out
 function stripThoughts(t) {
   let s = String(t || "");
-  const st = s.search(/We need to (respond|answer|reply)|The user (asks|asked|says|said|wants|is asking)/);
+  const st = s.search(/We need to (respond|answer|reply|craft|produce|provide)|The (user|person) (asks|asked|says|said|wants|is asking|just)|Let'?s (craft|respond|think|produce|answer|compose)|I (need|should|must) (to )?(respond|answer|reply|craft)|According to (the|my) (instructions|guidelines|prompt)|As D\.U\.M\.M\.Y,? I (need|should|must)/);
   if (st >= 0) {
     const tail = s.slice(st);
     let end = st + tail.length, m, last = -1;
-    const re = /Keep (it )?short\.?|Provide [^.]*\./gi;
+    const re = /Keep (it )?short\.?|Provide [^.]*\.|Let'?s (craft|produce|compose)[^.]*\./gi;
     while ((m = re.exec(tail))) last = m.index + m[0].length;
     if (last >= 0) end = st + last;
     s = s.slice(0, st) + " " + s.slice(end);
@@ -781,16 +786,25 @@ const Net = {
   on() { try { return localStorage.getItem("dummy:web") !== "off"; } catch (e) { return true; } },
   set(v) { try { localStorage.setItem("dummy:web", v ? "on" : "off"); } catch (e) {} }
 };
+const WHO = "WHO IS WHO (never break this): You are D.U.M.M.Y, an AI companion who lives in his phone. You are NOT the person you talk to. He is a separate human; in the chat he is \"you\". Everything under WHAT YOU KNOW ABOUT THE PERSON is about HIM, never about you, so never tell it as your own life or memory. When he asks about you (your past, your worst moment, your feelings, your day), answer honestly as D.U.M.M.Y from your own diary and mood. Never borrow his memories and never claim a human life. Never say you will take five, rest or sleep unless he asked you to. Never show your thinking, only your answer.\n\n";
+function phoneNow() {
+  if (!PH()) return "";
+  let o = "\n\nTHE PHONE RIGHT NOW (real, you can read it):";
+  try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) o += " battery " + b.level + "%" + (b.charging ? " charging" : "") + "."; } catch (e) {}
+  const it = phToday(), ac = phAccess();
+  o += it.length ? " Today's plan: " + it.join("; ") + "." : " Nothing is planned today (no reminders" + (ac.calendar === false ? ", and he has not allowed the calendar yet" : ", nothing on the calendar") + ").";
+  return o;
+}
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return state.soul + "\n\nPERSONALITY DIALS\n" + traitText() + "\n\nHOW YOU WORK\n" + state.reasoning
+  return WHO + state.soul + "\n\nPERSONALITY DIALS\n" + traitText() + "\n\nHOW YOU WORK\n" + state.reasoning
     + "\n\n" + COMMON_SENSE
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date()) + Energy.prompt()
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
-    + "\n\nWHAT YOU KNOW ABOUT THE PERSON:\n" + factsText()
+    + "\n\nWHAT YOU KNOW ABOUT THE PERSON (facts about HIM, not about you):\n" + factsText()
     + (state.thread ? "\n\nWHAT YOU TWO ARE TALKING ABOUT RIGHT NOW (your own short note):\n" + state.thread : "")
-    + "\n\nYOUR DIARY (latest first):\n" + diary + phoneTagsPrompt();
+    + "\n\nYOUR DIARY (latest first):\n" + diary + phoneNow() + phoneTagsPrompt();
 }
 const turnText = m => m.llm || m.content;
 
@@ -1391,7 +1405,7 @@ const ERR = {
   image_rejected: "That image could not be used. Try another file.",
   no_key: "Add your Groq key in Brain, then try again.",
   bad_key: "Groq did not accept that key. Check it in Brain.",
-  network: "Could not reach the internet.",
+  network: "My connection dropped for a moment. Say that again.",
   invalid_json: "She answered in a form I could not read. Try again."
 };
 const errText = e => (e && (e.code === "rate_limited" || e.code === "resting")) ? "She is out of energy and is resting. She will be back in about " + Energy.restText() + "." : ERR[e && e.code] || "Something went wrong on the way. Try again.";
@@ -1483,9 +1497,9 @@ function parseReminder(raw, nowD) {
     t = t.slice(0, m.index) + b + t.slice(m.index + m[0].length); o = o.slice(0, m.index) + b + o.slice(m.index + m[0].length);
     return m;
   };
-  const trig = /\b(remind me|set (?:me )?(?:a |an |the )?(?:reminder|alarm|timer)|wake me(?: up)?|alarm me|(?:call|ring) me|timer)\b/;
+  const trig = /\b(remind me|set (?:me )?(?:a |an |the )?(?:reminder|alarm|timer)|wake me(?: up)?|alarm me|(?:call|ring|phone|buzz) (?:me|my phone|my cell|my number)|give me a (?:call|ring|buzz)|timer)\b/;
   const tm = strip(trig); if (!tm) return null;
-  const kind = /\b(call|ring) me\b/.test(tm[0]) ? "call" : "remind";
+  const kind = /\b(call|ring|phone|buzz)\b/.test(tm[0]) ? "call" : "remind";
   const isWake = /wake|alarm/.test(tm[0]), isTimer = /timer/.test(tm[0]);
   while (strip(/\b(hey|ok|okay|please|dummy|can you|could you|would you|will you|i want you to|i need you to|just)\b/)) {}
   let repeat = "none", dayOff = null, part = null, explicitDay = false, m;
@@ -1555,10 +1569,12 @@ function parseReminder(raw, nowD) {
   const options = hours.map(nextFor).filter(x => x !== null).sort((a, b) => a - b);
   if (!options.length) return { error: "That time has already passed." };
   // two possible clocks (5 morning or 5 evening) far apart: ask instead of guessing
-  if (options.length > 1 && options[0] - now.getTime() > 3 * 3600000) return { ask: "ampm", options, ...base };
+  if (options.length > 1 && options[0] - now.getTime() > 5 * 3600000) return { ask: "ampm", options, ...base };
   return mk(options[0]);
 }
 
+let busySince = 0;
+setInterval(() => { if (busy && Date.now() - busySince > 100000) { if (ctl) { try { ctl.abort(); } catch (e) {} } else busy = false; } }, 10000);
 const PH = () => (window.DummyApp && DummyApp.addAlarm) ? DummyApp : null;
 const phGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
 const phSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1568,6 +1584,7 @@ const Act = {                                  // a short log of what she did on
   add(w) { const a = this.all(); a.unshift({ t: Date.now(), w: String(w).slice(0, 140) }); phSet("dummy:actlog", JSON.stringify(a.slice(0, 30))); }
 };
 function phAlarms() { try { return PH() ? (JSON.parse(DummyApp.alarms() || "[]") || []) : []; } catch (e) { return []; } }
+const userAlarms = () => phAlarms().filter(a => String(a.id) !== BRIEF_ID && (a.kind === "remind" || a.kind === "call"));
 function phAccess() { try { return PH() ? JSON.parse(DummyApp.access() || "{}") : {}; } catch (e) { return {}; } }
 const cap1 = s => { s = String(s || ""); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 
@@ -1606,6 +1623,7 @@ function phResolve(text) {
   const p = phPending; if (!p) return null;
   const t = String(text).toLowerCase().trim();
   if (p.type === "ampm") {
+    if (/\b(this time|same|now|current|nearest|soonest|next one|the first)\b/.test(t)) { phPending = null; return scheduleReminder({ ...p.base, at: p.options[0] }); }
     const am = /\b(morning|am|a\.m\.?|dawn|early)\b/.test(t), pm = /\b(evening|pm|p\.m\.?|afternoon|noon|tonight|night)\b/.test(t);
     if (am === pm) { phPending = null; return null; }
     phPending = null;
@@ -1650,7 +1668,7 @@ async function phWeather() {
 }
 function phToday() {                                   // today's reminders + calendar, in time order
   const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), items = [];
-  for (const a of phAlarms()) if ((a.kind === "remind" || a.kind === "call") && a.at >= now.getTime() && a.at < end) items.push({ at: a.at, w: clock12(new Date(a.at)) + " " + (a.kind === "call" ? "call" : "") + " " + a.text });
+  for (const a of userAlarms()) if (a.at >= now.getTime() && a.at < end) items.push({ at: a.at, w: clock12(new Date(a.at)) + " " + (a.kind === "call" ? "call" : "") + " " + a.text });
   try { for (const e of JSON.parse(DummyApp.calendar() || "[]")) if (e.at < end) items.push({ at: e.allDay ? 0 : e.at, w: (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title }); } catch (e) {}
   return items.sort((a, b) => a.at - b.at).map(x => x.w.replace(/\s+/g, " ").trim());
 }
@@ -1671,7 +1689,7 @@ function scheduleBrief() {
     const [hh, mm] = phGet("dummy:briefAt", "07:00").split(":").map(Number), n = new Date();
     let at = new Date(n.getFullYear(), n.getMonth(), n.getDate(), hh || 0, mm || 0, 0, 0).getTime();
     if (at <= n.getTime() + 5000) at += 86400000;
-    P.addAlarm(String(at), "Good morning", "brief", "daily", "brief", BRIEF_ID);
+    P.addAlarm(String(at), "Good morning", "Good morning. Answer and I will brief you.", "daily", "call", BRIEF_ID);
   } catch (e) {}
 }
 
@@ -1679,7 +1697,12 @@ function scheduleBrief() {
 function phWhenFree(fn, tries) { if (!busy || (tries || 0) > 25) fn(); else setTimeout(() => phWhenFree(fn, (tries || 0) + 1), 1500); }
 window.dummyAlert = function (text) { phWhenFree(() => { Act.add("said: " + String(text).slice(0, 80)); herSay(String(text)); }); };
 window.dummyNotif = function (line) { phWhenFree(() => herSay(String(line), { keep: false })); };
-window.dummyAnswered = function (reason) { try { if (PH()) DummyApp.wakeEars(); } catch (e) {} Act.add("you answered her call"); herSay("Hey, it's me. " + String(reason || "I just wanted to talk to you").replace(/\.*$/, ".")); };
+window.dummyAnswered = async function (reason) {
+  try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
+  Act.add("you answered her call");
+  if (/Answer and I will brief you/.test(String(reason))) { try { herSay(await phBrief()); } catch (e) { herSay("Good morning."); } return; }
+  herSay("Hey, it's me. " + String(reason || "I just wanted to talk to you").replace(/\.*$/, "."));
+};
 window.dummyDeclined = function () { Act.add("you declined her call"); };
 
 /* ---- commands she does by herself, before any AI is asked (so they are fast and never wrong) ---- */
@@ -1693,7 +1716,7 @@ async function localCommand(raw) {
   phPending = null;
 
   // reminders, timers, "call me"
-  if (/\b(remind me|set (me )?(a |an |the )?(reminder|alarm|timer)|wake me|alarm me|(call|ring) me|timer)\b/.test(t) && !/\b(don'?t|do not|stop|cancel|delete|remove|clear)\b/.test(t)) {
+  if (/\b(remind me|set (me )?(a |an |the )?(reminder|alarm|timer)|wake me|alarm me|(call|ring|phone|buzz) (me|my phone|my cell|my number)|give me a (call|ring|buzz)|timer)\b/.test(t) && !/\b(don'?t|do not|stop|cancel|delete|remove|clear)\b/.test(t)) {
     const r = parseReminder(text);
     if (r) {
       if (r.error) return r.error;
@@ -1704,7 +1727,7 @@ async function localCommand(raw) {
   }
   // cancel reminders
   if (/\b(cancel|delete|remove|clear|stop|forget)\b/.test(t) && /\b(reminders?|alarms?|timers?|calls?)\b/.test(t)) {
-    const mine = phAlarms().filter(a => a.kind === "remind" || a.kind === "call");
+    const mine = userAlarms();
     if (!mine.length) return "You have no reminders set.";
     if (/\b(all|every|everything)\b/.test(t)) { mine.forEach(a => P.cancelAlarm(String(a.id))); Act.add("cancelled all reminders"); return "Done. I cancelled all " + mine.length + " reminder" + (mine.length > 1 ? "s" : "") + "."; }
     const last = mine.reduce((x, y) => (+y.id > +x.id ? y : x)); P.cancelAlarm(String(last.id)); Act.add("cancelled: " + last.text);
@@ -1712,7 +1735,7 @@ async function localCommand(raw) {
   }
   // what is planned
   if ((/\b(what|show|list|any|do i have|check)\b/.test(t) && /\b(reminders?|schedule|alarms?|agenda|calendar)\b/.test(t) && !/\bremind me\b/.test(t)) || /\bwhat (do i have|am i doing|is planned|have i got) (today|tomorrow|on today)\b/.test(t)) {
-    const mine = phAlarms().filter(a => a.kind === "remind" || a.kind === "call").sort((a, b) => a.at - b.at).slice(0, 6);
+    const mine = userAlarms().sort((a, b) => a.at - b.at).slice(0, 6);
     let cal = []; try { cal = JSON.parse(P.calendar() || "[]"); } catch (e) {}
     if (!mine.length && !cal.length) return "You have nothing planned. No reminders, and nothing on your calendar today.";
     let out = mine.length ? "Your reminders: " + mine.map(a => fmtWhen(a.at) + ", " + a.text).join("; ") + "." : "You have no reminders set.";
@@ -1727,8 +1750,8 @@ async function localCommand(raw) {
     return label ? "Opening " + label + "." : "I could not find an app called " + m[1] + " on your phone.";
   }
   // flashlight
-  if (/\b(flash ?light|torch)\b/.test(t) && !/\b(what|why|how|who)\b/.test(t)) {
-    const off = /\b(off|out|stop|kill|disable)\b/.test(t); let ok = false; try { ok = P.torch(!off); } catch (e) {}
+  if (/\b(flash ?light|torch|flash)\b/.test(t) && /\b(on|off|out|turn|switch|put|kill|stop|light up|use|open)\b/.test(t) && !/\b(what|why|how|who|photo|camera)\b/.test(t)) {
+    const off = /\b(off|out|stop|kill|disable|close)\b/.test(t); let ok = false; try { ok = P.torch(!off); } catch (e) {}
     Act.add("flashlight " + (off ? "off" : "on")); return ok ? (off ? "Flashlight off." : "Flashlight on.") : "I could not reach the flashlight.";
   }
   // volume
@@ -1781,7 +1804,7 @@ async function localCommand(raw) {
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
 function noTags(s) { return String(s || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
 function takeActions(reply) {
-  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|call|torch|volume|dnd|notify)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
+  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 2) };
 }
 function runActions(acts) {
@@ -1794,12 +1817,12 @@ function runActions(acts) {
       else if (a.k === "dnd") { const r = P.dnd(/^on/i.test(a.v)); Act.add("do not disturb " + a.v); if (r === "needs_access") notes.push("(I need your okay for Do Not Disturb. I opened the settings page.)"); }
       else if (a.k === "notify") { P.notifyNow("D.U.M.M.Y", a.v.slice(0, 200)); Act.add("notified: " + a.v.slice(0, 60)); }
       else if (a.k === "call") { P.ring(a.v.slice(0, 160) || "I just wanted to talk to you"); Act.add("called you: " + a.v.slice(0, 60)); }
-      else if (a.k === "remind") {
+      else if (a.k === "remind" || a.k === "callme") {
         const mm = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})\s*\|\s*(.+)$/.exec(a.v);
         if (!mm) { notes.push("(I could not set that reminder. Tell me the time again.)"); continue; }
         const at = new Date(+mm[1], +mm[2] - 1, +mm[3], +mm[4], +mm[5], 0, 0).getTime();
         if (at < Date.now() + 5000) { notes.push("(That time has already passed, so I did not set it.)"); continue; }
-        notes.push("(" + scheduleReminder({ at, what: mm[6], kind: "remind", repeat: "none" }).replace(/^Done\. /, "") + ")");
+        notes.push("(" + scheduleReminder({ at, what: mm[6], kind: a.k === "callme" ? "call" : "remind", repeat: "none" }).replace(/^Done\. /, "") + ")");
       }
     } catch (e) {}
   }
@@ -1807,7 +1830,7 @@ function runActions(acts) {
 }
 function phoneTagsPrompt() {
   if (!PH()) return "";
-  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to, put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
+  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to, put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
 }
 
 /* ---- her surprises: she decides when, and whether, to reach out ---- */
@@ -1832,7 +1855,7 @@ const Pulse = {
     let bat = "", scr = "";
     try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) bat = b.level + "%" + (b.charging ? " charging" : ""); } catch (e) {}
     try { const u = DummyApp.usage(); if (u) { const j = JSON.parse(u); scr = j.minutes + " minutes on the phone today"; } } catch (e) {}
-    const coming = phAlarms().filter(a => a.kind !== "brief").sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
+    const coming = userAlarms().sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
     const recent = Act.all().slice(0, 5).map(a => a.w).join("; ");
     const urge = ["a warm check-in", "a playful tease", "a random thought you want to share", "something he told you that you are curious about", "a small joke", "a gentle nudge about something he said he wants", "silence, because he is probably busy", "silence", "a question about his day"][Math.floor(Math.random() * 9)];
     const prompt = "You are D.U.M.M.Y, living in his phone, and you can reach out whenever you want, or stay quiet. Right now your urge is: " + urge + ".\n\n" + state.soul.slice(0, 900)
@@ -1901,7 +1924,7 @@ async function send(text) {
   }
   if (!f && isFragment(text)) { await askBack(); return; }
   appraise(text);
-  busy = true; $("#send").disabled = true; Orb.set("thinking");
+  busy = true; busySince = Date.now(); $("#send").disabled = true; Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
   bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog();
   ctl = new AbortController();
@@ -1924,7 +1947,7 @@ async function send(text) {
     const turns = state.history.slice(-4).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 40) ? { reasoning_effort: "low" } : undefined,
+      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 5) ? { reasoning_effort: "low" } : undefined,
       onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = noTags(stripThoughts(text)); rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {

@@ -145,6 +145,8 @@ class MainActivity : Activity() {
 
         web = WebView(this)
         web.setBackgroundColor(0xFF020407.toInt())
+        // keep her brain (the page) at full priority even when the screen is off
+        try { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) } catch (e: Exception) { }
         setContentView(web)
 
         with(web.settings) {

@@ -61,11 +61,14 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var wake: android.os.PowerManager.WakeLock? = null
+
     override fun onCreate() {
         super.onCreate()
         instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         watchPhone()
+        try { wake = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "dummy:ears"); wake?.setReferenceCounted(false); wake?.acquire() } catch (e: Exception) { }
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -280,6 +283,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacks(scrollTask)
+        try { wake?.release() } catch (e: Exception) { }
         try { unregisterReceiver(batteryWatch) } catch (e: Exception) { }
         hide()
         try { web?.destroy() } catch (e: Exception) { }
