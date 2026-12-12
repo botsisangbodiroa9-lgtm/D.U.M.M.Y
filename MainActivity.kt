@@ -50,7 +50,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
         @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }
         // her ears
-        @JavascriptInterface fun listenOnce() { runOnUiThread { ear.listenOnce() } }
         @JavascriptInterface fun setWake(on: Boolean) { runOnUiThread { ear.setWake(on) } }
         @JavascriptInterface fun wakeOn(): Boolean = ear.wakeOn
         @JavascriptInterface fun turnDone(rest: Boolean) { runOnUiThread { ear.turnDone(rest) } }
@@ -168,6 +167,11 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 11)
             return
         }
+        if (ear.wakeOn && !ear.hasMic() && !prefs.getBoolean("askedMic", false)) {
+            prefs.edit().putBoolean("askedMic", true).apply()
+            ear.askMic()
+            return
+        }
         if (!OverlayService.canDraw(this) && !prefs.getBoolean("askedOverlay", false)) {
             prefs.edit().putBoolean("askedOverlay", true).apply()
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -204,8 +208,10 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == Ear.MIC_CODE) ear.onPermission(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        else askPermissions()
+        if (requestCode == Ear.MIC_CODE) {
+            ear.onPermission(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            askPermissions()
+        } else askPermissions()
     }
 
     @Deprecated("Deprecated in Java")

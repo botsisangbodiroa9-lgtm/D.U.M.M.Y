@@ -264,7 +264,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div id="conn" hidden><label class="l" for="key">Connection: Groq key</label><input type="password" id="key" placeholder="gsk_…" autocomplete="off"><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <div id="earRow" hidden><div class="row" style="margin-bottom:8px"><button class="sec" id="earTog" type="button">Always listening: off</button></div>
-        <p class="hint" id="earMsg" style="margin:0 0 10px">Say "dummy" or "hey dummy" and she answers by voice. Say "take five" or "bye" and she rests. The wake word is heard on this device; what you say after it is turned into text by Google's speech service.</p></div>
+        <p class="hint" id="earMsg" style="margin:0 0 10px">Say it in one breath: "hey dummy, what do you think about love?" She answers by voice, then keeps listening for a few seconds so you can reply without her name. Say "take five" or "bye" and she rests. Everything is heard on this device; nothing leaves it.</p></div>
       <div id="voiceRow" hidden><label class="l">Her voice</label>
         <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button></div>
         <select id="voicePick" aria-label="Choose her voice" style="margin-top:8px;width:100%"></select>
@@ -1102,18 +1102,17 @@ window.dummyTalk = function (on) {
 /* her ears: the Android side listens and calls these */
 window.dummyHeard = function (text) { try { openWin(WIN.view); } catch (e) {} send(text); };
 window.dummyEar = function (st, detail) {
-  const line = $("#earLine"), mic = $("#mic"), tog = $("#earTog");
-  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", command: "listening to you…", heard: "heard: " + (detail || "").slice(0, 60), busy: "", off: "", error: detail || "ear problem" }[st] || "";
+  const line = $("#earLine"), tog = $("#earTog");
+  const d = (detail || "").slice(0, 70);
+  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
   line.textContent = text; line.hidden = !text;
-  if (mic) { mic.classList.toggle("live", st === "command"); mic.textContent = st === "command" ? "Stop" : "Mic"; }
-  if (st === "command") Orb.set("listening"); else if (Orb.mode() === "listening") Orb.set("thinking");
+  if (st === "partial") Orb.set("listening"); else if (Orb.mode() === "listening") Orb.set("thinking");
   if (tog) try { tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); } catch (e) {}
 };
 (function () {
-  if (!(window.DummyApp && DummyApp.listenOnce)) return;
+  if (!(window.DummyApp && DummyApp.wakeOn)) return;
   $("#earRow").hidden = false;
-  const mic = $("#mic"), tog = $("#earTog");
-  mic.hidden = false; mic.onclick = () => DummyApp.listenOnce();
+  const tog = $("#earTog");
   tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off");
   tog.onclick = () => { DummyApp.setWake(!DummyApp.wakeOn()); tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); };
 })();

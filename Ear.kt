@@ -2,16 +2,9 @@ package com.dummy.home
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioManager
-import android.media.ToneGenerator
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.speech.RecognitionListener as SysListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -24,11 +17,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipInputStream
 
-// Her ears.
-//  1. Waiting: a small offline model (Vosk) listens only for "dummy" / "hey dummy". Nothing leaves the phone.
-//  2. After the wake word: Google's speech service turns what you say into text.
-//  3. She answers by voice, then listens once more for a follow-up.
-//  "take five" / "bye" sends her back to waiting.
+// Her ears. One small offline model (Vosk) hears everything, all on the phone.
+//  - You say "hey dummy, what do you think about love?" in one breath.
+//    She cuts off the wake word and sends the rest as your message.
+//  - If you only say "dummy", she answers "Yes?" and takes your next sentence.
+//  - After she answers, she keeps listening for a few seconds, so no wake word is needed.
+//  - "take five" or "bye" sends her back to waiting.
+//  - Sentences without the wake word (and outside that window) are ignored.
 class Ear(
     private val act: Activity,
     private val speaker: Speaker,
@@ -38,29 +33,33 @@ class Ear(
     companion object {
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
-        private val WAKE_WORD = Regex("^\\s*(?:(?:hey|hi|ok|okay)[ ,]+)?(?:dumm?(?:y|ie|i)|dumb(?:y|ie|me)|dami)\\b[ ,.!?]*", RegexOption.IGNORE_CASE)
+        private const val FOLLOW_UP_MS = 10_000L
+        private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a")
+        private val WAKE = Regex("^(dumm?(y|ie|ies|i|e)|dummy's|dumb(y|ie)?|dum|dami|dammy)$")
     }
 
     private val prefs = act.getSharedPreferences("dummy", android.content.Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
 
-    // off | wake | paused | command | busy
+    // off | wake | busy
     @Volatile var state = "off"
         private set
 
-    val wakeOn: Boolean get() = prefs.getBoolean("earWake", false)
+    val wakeOn: Boolean get() = prefs.getBoolean("earWake", true)
 
     private var model: Model? = null
     private var downloading = false
     private var vrec: Recognizer? = null
     private var svc: SpeechService? = null
-    private var sys: SpeechRecognizer? = null
+    @Volatile private var accepting = false
+    private var followUntil = 0L
+    private var lastPartial = ""
     private var afterPermission: (() -> Unit)? = null
-    private val busyTimeout = Runnable { afterIdle() }
+    private val busyTimeout = Runnable { goWaiting(false) }
 
-    private fun hasMic() = act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    fun hasMic() = act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private fun askMic(then: () -> Unit) {
+    fun askMic(then: (() -> Unit)? = null) {
         afterPermission = then
         act.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_CODE)
     }
@@ -70,11 +69,11 @@ class Ear(
         afterPermission = null
         if (granted) {
             OverlayService.instance?.refreshType()
-            next?.invoke()
+            if (next != null) next() else resumeIfWanted()
         } else {
             prefs.edit().putBoolean("earWake", false).apply()
             state = "off"
-            say("error", "She needs the microphone. Allow it in Android settings, then try again.")
+            say("error", "She needs the microphone. Allow it in Android settings, then switch Always listening on.")
         }
     }
 
@@ -82,24 +81,18 @@ class Ear(
 
     fun setWake(on: Boolean) {
         prefs.edit().putBoolean("earWake", on).apply()
-        if (on) startWake() else { stopVosk(); stopCommand(); state = "off"; say("off", "") }
+        if (on) startWake() else { stopVosk(); main.removeCallbacks(busyTimeout); state = "off"; say("off", "") }
     }
 
-    // called when the app opens: carry on listening if you asked her to
+    // called when the app opens: carry on listening
     fun resumeIfWanted() { if (wakeOn && state == "off" && hasMic()) startWake() }
 
-    fun listenOnce() {
-        if (!hasMic()) { askMic { listenOnce() }; return }
-        stopVosk()
-        startCommand(false)
-    }
-
-    // ---- waiting for the wake word -------------------------------------------
+    // ---- listening ------------------------------------------------------------
 
     private fun startWake() {
         if (!wakeOn) return
         if (!hasMic()) { askMic { startWake() }; return }
-        if (state == "wake" || state == "command" || state == "busy") return
+        if (state == "wake" || state == "busy") return
         ensureModel { beginVosk() }
     }
 
@@ -162,120 +155,111 @@ class Ear(
 
     private fun beginVosk() {
         val m = model ?: return
-        if (!wakeOn || !hasMic()) return
+        if (!wakeOn || !hasMic() || svc != null) return
         try {
-            val r = Recognizer(m, 16000.0f, "[\"hey dummy\", \"hi dummy\", \"okay dummy\", \"dummy\", \"[unk]\"]")
+            val r = Recognizer(m, 16000.0f)
             val s = SpeechService(r, 16000.0f)
+            accepting = true
             val ok = s.startListening(object : VoskListener {
-                override fun onPartialResult(hypothesis: String?) {}
-                override fun onResult(hypothesis: String?) { check(hypothesis) }
-                override fun onFinalResult(hypothesis: String?) { check(hypothesis) }
+                override fun onPartialResult(hypothesis: String?) { partial(hypothesis) }
+                override fun onResult(hypothesis: String?) { onFinalText(hypothesis) }
+                override fun onFinalResult(hypothesis: String?) { }
                 override fun onError(exception: Exception?) {
                     main.post { say("error", "Microphone problem: " + (exception?.message ?: "unknown")); stopVosk(); state = "off" }
                 }
                 override fun onTimeout() {}
             })
-            if (!ok) { s.shutdown(); r.close(); say("error", "The microphone is being used by another app."); return }
-            vrec = r; svc = s; state = "wake"; say("wake", "")
+            if (!ok) { accepting = false; s.shutdown(); r.close(); say("error", "The microphone is being used by another app."); return }
+            vrec = r; svc = s; state = "wake"; lastPartial = ""
+            say("wake", "")
         } catch (e: Exception) {
             say("error", "Could not start listening (" + (e.message ?: "unknown") + ").")
         }
     }
 
-    private fun check(json: String?) {
-        if (json == null) return
-        val text = try { JSONObject(json).optString("text", "") } catch (e: Exception) { "" }
-        if (text.contains("dummy", ignoreCase = true)) main.post { if (state == "wake") onWake() }
-    }
-
     private fun stopVosk() {
+        accepting = false
         try { svc?.stop() } catch (e: Exception) { }
         try { svc?.shutdown() } catch (e: Exception) { }
         try { vrec?.close() } catch (e: Exception) { }
         svc = null; vrec = null
-        if (state == "wake") state = "paused"
     }
 
-    private fun onWake() {
-        stopVosk()
-        try {
-            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 140)
-            main.postDelayed({ tone.release() }, 500)
-        } catch (e: Exception) { }
-        main.postDelayed({ startCommand(false) }, 280)
+    // ---- what she hears -------------------------------------------------------
+
+    private fun words(json: String?, key: String): List<String> {
+        if (json == null) return emptyList()
+        val t = try { JSONObject(json).optString(key, "") } catch (e: Exception) { "" }
+        return t.lowercase().split(" ").filter { it.isNotEmpty() }
     }
 
-    // ---- listening to what you say --------------------------------------------
+    // live view of what she is hearing, so you can see her ears working
+    private fun partial(json: String?) {
+        if (!accepting) return
+        val w = words(json, "partial")
+        if (w.isEmpty()) return
+        val t = w.joinToString(" ")
+        if (t != lastPartial) { lastPartial = t; main.post { if (state == "wake") say("partial", t) } }
+    }
 
-    private fun startCommand(followUp: Boolean) {
-        stopCommand()
-        if (!SpeechRecognizer.isRecognitionAvailable(act)) {
-            say("error", "Install Speech Services by Google so she can hear you.")
-            afterIdle(); return
-        }
-        state = "command"
-        say("command", "")
-        val r = SpeechRecognizer.createSpeechRecognizer(act)
-        sys = r
-        r.setRecognitionListener(object : SysListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onResults(results: Bundle?) {
-                val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                finishCommand(t, 0)
+    // finds the wake word and returns what is left; null if it was not said
+    private fun withoutWake(w: List<String>): List<String>? {
+        for (i in 0 until minOf(4, w.size)) {
+            if (WAKE.matches(w[i]) && w.subList(0, i).all { it in FILLER }) {
+                var cut = i + 1
+                if (cut < w.size && w[i] in setOf("dumb", "dum") && w[cut] == "me") cut++
+                return w.drop(cut)
             }
-            override fun onError(error: Int) { finishCommand("", error) }
-        })
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-ZA")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, act.packageName)
         }
-        r.startListening(i)
+        if (w.size >= 2 && WAKE.matches(w.last())) return w.dropLast(1)
+        return null
     }
 
-    private fun stopCommand() {
-        try { sys?.cancel() } catch (e: Exception) { }
-        try { sys?.destroy() } catch (e: Exception) { }
-        sys = null
+    private fun onFinalText(json: String?) {
+        if (!accepting) return
+        val w = words(json, "text")
+        if (w.isEmpty()) return
+        main.post { if (state == "wake") decide(w) }
     }
 
-    private fun finishCommand(textIn: String, error: Int) {
-        if (state != "command") return
-        stopCommand()
-        val text = textIn.replace(WAKE_WORD, "").trim()
-        if (text.isEmpty()) {
-            // nothing heard: 3 and 5 and 8 are network, client and busy problems; the rest is just silence
-            if (error == 2 || error == 1 || error == 4) say("error", "Her ears need internet to turn your words into text.")
-            afterIdle()
-            return
+    private fun decide(w: List<String>) {
+        val whole = w.joinToString(" ")
+        val after = withoutWake(w)
+        val inFollowUp = System.currentTimeMillis() < followUntil
+        when {
+            after != null && after.isEmpty() -> {
+                // only the name was said
+                say("heard", whole)
+                stopVosk(); state = "busy"
+                speaker.speak("Yes?", force = true)
+                resumeWhenQuiet(true)
+            }
+            after != null || inFollowUp -> {
+                val cmd = (after ?: w).joinToString(" ").trim()
+                if (cmd.length < 2) { say("ignored", whole); return }
+                say("heard", cmd)
+                stopVosk(); state = "busy"
+                main.removeCallbacks(busyTimeout)
+                main.postDelayed(busyTimeout, 90_000)
+                heard(cmd)
+            }
+            else -> say("ignored", whole)
         }
-        state = "busy"
-        say("heard", text)
-        main.removeCallbacks(busyTimeout)
-        main.postDelayed(busyTimeout, 90_000)
-        heard(text)
     }
 
     // ---- after she has answered ------------------------------------------------
 
-    // the page says the turn is over; once she has finished speaking, listen once more
+    // the page says the turn is over; when she has finished speaking, listen again
     fun turnDone(rest: Boolean) {
         if (state != "busy") return
         main.removeCallbacks(busyTimeout)
-        waitForSilence(0) {
-            if (rest || !wakeOn) afterIdle() else startCommand(true)
-        }
+        resumeWhenQuiet(!rest)
+    }
+
+    private fun resumeWhenQuiet(followUp: Boolean) {
+        main.removeCallbacks(busyTimeout)
+        main.postDelayed(busyTimeout, 90_000)
+        waitForSilence(0) { goWaiting(followUp) }
     }
 
     private fun waitForSilence(waited: Int, then: () -> Unit) {
@@ -283,22 +267,22 @@ class Ear(
         else main.postDelayed({ waitForSilence(waited + 300, then) }, 300)
     }
 
-    // go back to waiting for the wake word (or to off)
-    private fun afterIdle() {
+    private fun goWaiting(followUp: Boolean) {
         main.removeCallbacks(busyTimeout)
-        stopCommand()
+        stopVosk()
         state = "off"
+        followUntil = if (followUp) System.currentTimeMillis() + FOLLOW_UP_MS else 0L
         say("off", "")
         if (wakeOn) startWake()
     }
 
     // she must not hear herself
-    fun onSpeakStart() { if (state == "wake") { stopVosk(); say("off", "") } }
-    fun onSpeakEnd() { if (state == "paused" && wakeOn) { state = "off"; main.postDelayed({ startWake() }, 600) } }
+    fun onSpeakStart() { if (state == "wake") { stopVosk(); state = "off"; say("off", "") } }
+    fun onSpeakEnd() { if (state == "off" && wakeOn && model != null) main.postDelayed({ startWake() }, 600) }
 
     fun shutdown() {
         main.removeCallbacksAndMessages(null)
-        stopVosk(); stopCommand()
+        stopVosk()
         try { model?.close() } catch (e: Exception) { }
         model = null
     }
