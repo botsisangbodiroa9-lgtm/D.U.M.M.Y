@@ -75,12 +75,27 @@ class OverlayService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .build()
+        notification = note
+        goForeground()
+    }
+
+    private var notification: Notification? = null
+
+    private fun goForeground() {
+        val n = notification ?: return
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+            startForeground(1, n, type)
         } else {
-            startForeground(1, note)
+            startForeground(1, n)
         }
     }
+
+    // called after the microphone is allowed, so she can listen while another app is open
+    fun refreshType() { try { goForeground() } catch (e: Exception) { } }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 

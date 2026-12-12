@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private var pendingReply: String? = null
     private var pageReady = false
     private lateinit var speaker: Speaker
+    private lateinit var ear: Ear
     private var askedRestore = false
     private val restoreCode = 4712
 
@@ -48,6 +49,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
         @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }
+        // her ears
+        @JavascriptInterface fun listenOnce() { runOnUiThread { ear.listenOnce() } }
+        @JavascriptInterface fun setWake(on: Boolean) { runOnUiThread { ear.setWake(on) } }
+        @JavascriptInterface fun wakeOn(): Boolean = ear.wakeOn
+        @JavascriptInterface fun turnDone(rest: Boolean) { runOnUiThread { ear.turnDone(rest) } }
+
         @JavascriptInterface fun voices(): String = speaker.listJson()
         @JavascriptInterface fun voiceId(): String = speaker.voiceId
         @JavascriptInterface fun pickVoice(id: String) { speaker.pick(id) }
@@ -101,8 +108,16 @@ class MainActivity : Activity() {
         }
 
         speaker = Speaker(this) { talking ->
-            runOnUiThread { web.evaluateJavascript("window.dummyTalk&&dummyTalk(" + talking + ")", null) }
+            runOnUiThread {
+                web.evaluateJavascript("window.dummyTalk&&dummyTalk(" + talking + ")", null)
+                if (::ear.isInitialized) { if (talking) ear.onSpeakStart() else ear.onSpeakEnd() }
+            }
         }
+        ear = Ear(
+            this, speaker,
+            { state, detail -> runOnUiThread { web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
+            { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + ")", null) } }
+        )
         web.addJavascriptInterface(Bridge(), "DummyApp")
 
         web.webViewClient = object : WebViewClient() {
@@ -165,6 +180,7 @@ class MainActivity : Activity() {
         OverlayService.instance?.hide()
         askPermissions()
         if (OverlayService.canDraw(this)) OverlayService.start(this)
+        ear.resumeIfWanted()
     }
 
     override fun onStop() {
@@ -188,7 +204,8 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        askPermissions()
+        if (requestCode == Ear.MIC_CODE) ear.onPermission(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        else askPermissions()
     }
 
     @Deprecated("Deprecated in Java")
@@ -210,6 +227,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        ear.shutdown()
         speaker.shutdown()
         super.onDestroy()
     }

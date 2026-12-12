@@ -45,6 +45,10 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     private var ttsReady = false
     private var player: MediaPlayer? = null
     @Volatile private var gen = 0
+    @Volatile private var lastUtt = ""
+
+    // true from the moment she is asked to speak until the last sound ends
+    @Volatile var busy = false
 
     // what went wrong last time, shown under the voice picker
     @Volatile var note: String = ""
@@ -71,10 +75,10 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                 t.setSpeechRate(0.98f)
                 t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) { onTalk(true) }
-                    override fun onDone(utteranceId: String?) { onTalk(false) }
-                    override fun onStop(utteranceId: String?, interrupted: Boolean) { onTalk(false) }
+                    override fun onDone(utteranceId: String?) { if (utteranceId == lastUtt) { busy = false; onTalk(false) } }
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == lastUtt) { busy = false; onTalk(false) } }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { onTalk(false) }
+                    override fun onError(utteranceId: String?) { if (utteranceId == lastUtt) { busy = false; onTalk(false) } }
                 })
                 ttsReady = true
             }
@@ -97,6 +101,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     fun speak(text: String, force: Boolean = false) {
         if (!on && !force) return
         val mine = ++gen
+        busy = true
         stopSound()
         val id = voiceId
         if (id.startsWith("edge:")) {
@@ -128,8 +133,8 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                     .build()
             )
             mp.setDataSource(f.path)
-            mp.setOnCompletionListener { m -> m.release(); if (player === m) player = null; onTalk(false) }
-            mp.setOnErrorListener { m, _, _ -> m.release(); if (player === m) player = null; onTalk(false); true }
+            mp.setOnCompletionListener { m -> m.release(); if (player === m) player = null; if (mine == gen) busy = false; onTalk(false) }
+            mp.setOnErrorListener { m, _, _ -> m.release(); if (player === m) player = null; if (mine == gen) busy = false; onTalk(false); true }
             mp.prepare()
             player = mp
             mp.start()
@@ -141,10 +146,11 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     }
 
     private fun phoneSpeak(text: String) {
-        val t = tts ?: return
-        if (!ttsReady) return
+        val t = tts
+        if (t == null || !ttsReady) { busy = false; return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
-        t.speak(text.take(limit), TextToSpeech.QUEUE_FLUSH, null, "dummy-" + System.nanoTime())
+        lastUtt = "dummy-" + System.nanoTime()
+        t.speak(text.take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 
     private fun stopSound() {
@@ -157,6 +163,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     fun stop() {
         gen++
+        busy = false
         stopSound()
         onTalk(false)
     }

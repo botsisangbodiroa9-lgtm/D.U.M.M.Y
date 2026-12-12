@@ -25,6 +25,7 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 .letters{margin:5px 0 0;font:9.5px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .letters b{color:var(--cyan);font-weight:500}
 .time{text-align:right;font:14px/1.4 var(--mono);color:var(--ice);white-space:nowrap}
+#mic.live{border-color:#9affc9;color:#9affc9;box-shadow:0 0 10px #9affc966}
 .energy{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#07182099;cursor:pointer;color:var(--dim)}
 .ebar{display:block;width:84px;height:6px;border-radius:6px;background:#0d2a37;overflow:hidden}
 .ebar i{display:block;height:100%;width:100%;border-radius:6px;background:var(--cyan);transition:width .6s,background .4s}
@@ -230,6 +231,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div id="modeLabel">thinking...</div>
       <div class="tiny" id="feeling">waking up…</div>
       <button class="energy" id="energy" type="button" aria-label="Her energy"><span class="ebar"><i id="eFill"></i></span><span class="tiny" id="eText">energy …</span></button>
+      <div class="tiny" id="earLine" hidden></div>
     </section>
   </div>
   <footer class="footer"></footer>
@@ -261,6 +263,8 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
         <input type="range" id="tier" min="0" max="100" value="55"></div>
       <div id="conn" hidden><label class="l" for="key">Connection: Groq key</label><input type="password" id="key" placeholder="gsk_…" autocomplete="off"><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
+      <div id="earRow" hidden><div class="row" style="margin-bottom:8px"><button class="sec" id="earTog" type="button">Always listening: off</button></div>
+        <p class="hint" id="earMsg" style="margin:0 0 10px">Say "dummy" or "hey dummy" and she answers by voice. Say "take five" or "bye" and she rests. The wake word is heard on this device; what you say after it is turned into text by Google's speech service.</p></div>
       <div id="voiceRow" hidden><label class="l">Her voice</label>
         <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button></div>
         <select id="voicePick" aria-label="Choose her voice" style="margin-top:8px;width:100%"></select>
@@ -311,47 +315,53 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 /* =====================================================================
    Her energy = what is left of the Groq free limits (rolling 24 hours)
    ===================================================================== */
+const MAIN_MODEL = "openai/gpt-oss-120b", QUICK_MODEL = "openai/gpt-oss-20b";
 const Energy = {
-  LIM: { rpd: 1000, tpd: 200000, tpm: 8000 },   // free plan; headers and refusals correct these
-  log: [], hdr: null, restUntil: 0,
-  load() { try { const o = JSON.parse(localStorage.getItem("dummy:energy") || "{}"); this.log = o.log || []; this.restUntil = o.rest || 0; if (o.lim) this.LIM = { ...this.LIM, ...o.lim }; } catch (e) {} this.prune(); },
-  save() { try { localStorage.setItem("dummy:energy", JSON.stringify({ log: this.log, rest: this.restUntil, lim: this.LIM })); } catch (e) {} },
+  LIM: { rpd: 1000, tpd: 200000, tpm: 8000 },   // free plan, PER MODEL. Groq's headers and refusals correct these
+  log: [], hdr: {}, rest: {},
+  load() { try { const o = JSON.parse(localStorage.getItem("dummy:energy2") || "{}"); this.log = o.log || []; this.rest = o.rest || {}; if (o.lim) this.LIM = { ...this.LIM, ...o.lim }; } catch (e) {} this.prune(); },
+  save() { try { localStorage.setItem("dummy:energy2", JSON.stringify({ log: this.log, rest: this.rest, lim: this.LIM })); } catch (e) {} },
   prune() { const cut = Date.now() - 86400000; this.log = this.log.filter(x => x.t > cut); },
-  add(tokens) { this.prune(); this.log.push({ t: Date.now(), tok: Math.max(0, Math.round(tokens || 0)) }); this.save(); this.render(); },
-  fromHeaders(res) {
+  snapshot() { this.prune(); return { log: this.log, lim: this.LIM }; },
+  restore(o) { try { if (o && Array.isArray(o.log) && o.log.length > this.log.length) { this.log = o.log; this.save(); this.render(); } } catch (e) {} },
+  add(tokens, model) { this.prune(); this.log.push({ t: Date.now(), tok: Math.max(0, Math.round(tokens || 0)), m: model || MAIN_MODEL }); this.save(); this.render(); },
+  fromHeaders(res, model) {
     try {
       const n = k => { const v = res.headers.get(k); return v == null ? NaN : +v; };
       const lr = n("x-ratelimit-limit-requests"), rr = n("x-ratelimit-remaining-requests"), lt = n("x-ratelimit-limit-tokens"), rt = n("x-ratelimit-remaining-tokens");
-      if (lr > 0 && rr >= 0) { this.LIM.rpd = lr; this.hdr = { ...(this.hdr || {}), rpdLeft: rr, at: Date.now() }; }
-      if (lt > 0) { this.LIM.tpm = lt; if (rt >= 0) this.hdr = { ...(this.hdr || {}), tpmLeft: rt, at: Date.now() }; }
+      const h = this.hdr[model] || (this.hdr[model] = {});
+      if (lr > 0 && rr >= 0) { this.LIM.rpd = lr; h.rpdLeft = rr; h.at = Date.now(); }
+      if (lt > 0) { this.LIM.tpm = lt; if (rt >= 0) h.tpmLeft = rt; }
     } catch (e) {}
   },
   // read a "rate limit reached" refusal: learn the real numbers and how long she must rest
-  refused(res, text) {
+  refused(res, text, model) {
     let wait = +(res.headers && res.headers.get("retry-after")) || 0, msg = text || "";
     try { msg = (JSON.parse(text).error || {}).message || text; } catch (e) {}
     const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i.exec(msg);
     if (m) wait = Math.max(wait, (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0));
     const kind = /tokens per day/i.test(msg) ? "tpd" : /requests per day/i.test(msg) ? "rpd" : /per minute/i.test(msg) ? "tpm" : "";
     const lu = /Limit (\d+), Used (\d+)/i.exec(msg);
-    if (lu && kind === "tpd") { this.LIM.tpd = +lu[1]; this.prune(); const have = this.log.reduce((a, x) => a + x.tok, 0); if (+lu[2] > have) this.log.push({ t: Date.now(), tok: +lu[2] - have }); }
-    if (lu && kind === "rpd") { this.LIM.rpd = +lu[1]; this.prune(); if (this.log.length < +lu[2]) while (this.log.length < +lu[2]) this.log.push({ t: Date.now(), tok: 0 }); }
-    this.restUntil = Date.now() + Math.max(5, wait || 30) * 1000; this.rest = kind;
+    this.prune();
+    if (lu && kind === "tpd") { this.LIM.tpd = +lu[1]; const have = this.used(model).tok; if (+lu[2] > have) this.log.push({ t: Date.now(), tok: +lu[2] - have, m: model }); }
+    if (lu && kind === "rpd") { this.LIM.rpd = +lu[1]; let have = this.used(model).req; while (have < +lu[2]) { this.log.push({ t: Date.now(), tok: 0, m: model }); have++; } }
+    this.rest[model] = Date.now() + Math.max(5, wait || 30) * 1000;
     this.save(); this.render();
   },
-  used() { this.prune(); return { req: this.log.length, tok: this.log.reduce((a, x) => a + x.tok, 0) }; },
-  pct() {
-    const u = this.used();
-    const rpd = this.hdr && this.hdr.rpdLeft != null && Date.now() - this.hdr.at < 3600000 ? this.hdr.rpdLeft / this.LIM.rpd : 1 - u.req / this.LIM.rpd;
-    const tpd = 1 - u.tok / this.LIM.tpd;
-    return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, tpd))));
+  used(m) { this.prune(); const l = this.log.filter(x => (x.m || MAIN_MODEL) === m); return { req: l.length, tok: l.reduce((a, x) => a + x.tok, 0) }; },
+  pctOf(m) {
+    const u = this.used(m), h = this.hdr[m];
+    const rpd = h && h.rpdLeft != null && Date.now() - h.at < 3600000 ? h.rpdLeft / this.LIM.rpd : 1 - u.req / this.LIM.rpd;
+    return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, 1 - u.tok / this.LIM.tpd))));
   },
-  resting() { return Date.now() < this.restUntil; },
-  restText() { const s = Math.max(0, Math.ceil((this.restUntil - Date.now()) / 1000)); return s >= 3600 ? Math.round(s / 360) / 10 + " h" : s >= 60 ? Math.ceil(s / 60) + " min" : s + " s"; },
-  messagesLeft() { const u = this.used(), per = u.req >= 4 ? Math.max(1500, u.tok / (u.req / 2)) : 3500; return Math.max(0, Math.floor(Math.min((this.LIM.tpd - u.tok) / per, (this.LIM.rpd - u.req) / 2))); },
+  pct() { return Math.min(this.pctOf(MAIN_MODEL), this.pctOf(QUICK_MODEL)); },
+  resting(m) { return Date.now() < (this.rest[m || MAIN_MODEL] || 0); },
+  restText(m) { const s = Math.max(0, Math.ceil(((this.rest[m || MAIN_MODEL] || 0) - Date.now()) / 1000)); return s >= 3600 ? Math.round(s / 360) / 10 + " h" : s >= 60 ? Math.ceil(s / 60) + " min" : s + " s"; },
+  left(m, fallback) { const u = this.used(m), per = u.req >= 3 ? Math.max(1200, u.tok / u.req) : fallback; return Math.max(0, Math.floor(Math.min((this.LIM.tpd - u.tok) / per, this.LIM.rpd - u.req))); },
+  messagesLeft() { return Math.min(this.left(MAIN_MODEL, 4500), this.left(QUICK_MODEL, 3000)); },
   detail() {
-    const u = this.used();
-    return "Energy " + this.pct() + "%. Used in the last 24 hours: " + u.req + " of " + this.LIM.rpd + " requests, about " + Math.round(u.tok / 1000) + "K of " + Math.round(this.LIM.tpd / 1000) + "K tokens. About " + this.messagesLeft() + " messages left." + (this.resting() ? " She is resting for " + this.restText() + "." : "");
+    const k = n => Math.round(n / 1000) + "K", line = (name, m) => { const u = this.used(m), h = this.hdr[m]; return name + ": " + u.req + " of " + this.LIM.rpd + " requests, " + k(u.tok) + " of " + k(this.LIM.tpd) + " tokens used in the last 24 hours" + (h && h.rpdLeft != null ? " (Groq says " + h.rpdLeft + " requests left)" : "") + "."; };
+    return "Energy " + this.pct() + "%, about " + this.messagesLeft() + " messages left. " + line("Her voice of thought", MAIN_MODEL) + " " + line("Her quick mind", QUICK_MODEL) + " Counted from Groq's own token numbers; each model has its own limit." + (this.resting() ? " She is resting for " + this.restText() + "." : "");
   },
   prompt() {
     const p = this.pct();
@@ -402,20 +412,20 @@ const GroqMind = {
   async init() { return true; },
   async call(messages, tier, signal, onText, extra) {
     const key = this.key(); if (!key) throw { code: "no_key" };
-    if (Energy.resting()) throw { code: "resting", message: Energy.restText() };
-    const model = tier === "quick" ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b";
+    const model = tier === "quick" ? QUICK_MODEL : MAIN_MODEL;
+    if (Energy.resting(model)) throw { code: "resting", message: Energy.restText(model) };
     const body = { model, messages, stream: !!onText, temperature: 0.5, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
     catch (e) { if (e && e.name === "AbortError") throw { code: "cancelled" }; throw { code: "network", message: String(e) }; }
-    Energy.fromHeaders(res);
+    Energy.fromHeaders(res, model);
     const sent = JSON.stringify(messages).length / 4;
     if (!res.ok) {
       const t = await res.text().catch(() => "");
-      if (res.status === 429) Energy.refused(res, t);
+      if (res.status === 429) Energy.refused(res, t, model);
       throw { code: res.status === 401 ? "bad_key" : res.status === 429 ? "rate_limited" : "upstream_error", message: t };
     }
-    if (!onText) { const j = await res.json(); const out = (j.choices && j.choices[0] && j.choices[0].message.content) || ""; Energy.add(j.usage && j.usage.total_tokens || sent + out.length / 4); return out; }
+    if (!onText) { const j = await res.json(); const out = (j.choices && j.choices[0] && j.choices[0].message.content) || ""; Energy.add(j.usage && j.usage.total_tokens || sent + out.length / 4, model); return out; }
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", used = 0;
     for (;;) {
       const { done, value } = await reader.read(); if (done) break;
@@ -425,7 +435,7 @@ const GroqMind = {
         try { const o = JSON.parse(d); const u = (o.x_groq && o.x_groq.usage) || o.usage; if (u && u.total_tokens) used = u.total_tokens; const c = o.choices[0].delta.content; if (c) { text += c; onText({ text }); } } catch (e) {}
       }
     }
-    Energy.add(used || sent + text.length / 4);
+    Energy.add(used || sent + text.length / 4, model);
     return text;
   },
   // looks something up on the internet (Groq's built-in browser search) and returns plain facts
@@ -578,7 +588,7 @@ const REASON = `- Answer first. Length follows the Reply length dial below, neve
 - To build something (code, page, plan), put it in one fenced code block with its language and keep the notes short.
 - If a file is attached, read all of it first.`;
 
-const SLEEP = /^\s*(bye|goodbye|sleep|take 5|take five|rest)\s*[.!]*\s*$/i;
+const SLEEP = /^\s*(ok(ay)?,? )?(bye( bye)?|goodbye|good ?night|sleep|take 5|take five|rest)\s*[.!]*\s*$/i;
 const state = {
   soul: SOUL, reasoning: REASON, tier: "default", tierPct: 55, traits: {}, mood: { ...BASE }, moodAt: Date.now(),
   history: [], learnedAt: 0, facts: [], diary: [], pick: null, flash: {}
@@ -1089,6 +1099,25 @@ window.dummyTalk = function (on) {
     setTimeout(() => { msg.textContent = DummyApp.voiceNote() || "Voice saved."; }, 5000);
   };
 })();
+/* her ears: the Android side listens and calls these */
+window.dummyHeard = function (text) { try { openWin(WIN.view); } catch (e) {} send(text); };
+window.dummyEar = function (st, detail) {
+  const line = $("#earLine"), mic = $("#mic"), tog = $("#earTog");
+  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", command: "listening to you…", heard: "heard: " + (detail || "").slice(0, 60), busy: "", off: "", error: detail || "ear problem" }[st] || "";
+  line.textContent = text; line.hidden = !text;
+  if (mic) { mic.classList.toggle("live", st === "command"); mic.textContent = st === "command" ? "Stop" : "Mic"; }
+  if (st === "command") Orb.set("listening"); else if (Orb.mode() === "listening") Orb.set("thinking");
+  if (tog) try { tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); } catch (e) {}
+};
+(function () {
+  if (!(window.DummyApp && DummyApp.listenOnce)) return;
+  $("#earRow").hidden = false;
+  const mic = $("#mic"), tog = $("#earTog");
+  mic.hidden = false; mic.onclick = () => DummyApp.listenOnce();
+  tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off");
+  tog.onclick = () => { DummyApp.setWake(!DummyApp.wakeOn()); tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); };
+})();
+function earDone(rest) { try { if (window.DummyApp && DummyApp.turnDone) DummyApp.turnDone(!!rest); } catch (e) {} }
 /* energy bar and internet switch */
 $("#energy").onclick = () => note(Energy.detail());
 Energy.render(); setInterval(() => Energy.render(), 20000);
@@ -1231,7 +1260,7 @@ async function send(text) {
   if (replyTo) { llm = '(Replying to this earlier message: "' + replyTo + '")\n' + (llm || shown); clearReply(); }
   const um = { role: "user", content: shown, t: Date.now() }; if (llm) um.llm = llm;
   state.history.push(um); addBubble(um, true); updateLearn();
-  if (!f && SLEEP.test(text)) { await saveHist(); await endChat(); return; }
+  if (!f && SLEEP.test(text)) { earDone(true); await saveHist(); await endChat(); return; }
   appraise(text);
   busy = true; $("#send").disabled = true; Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
@@ -1265,7 +1294,7 @@ async function send(text) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); replyOut(reply);
   } else bubble.remove();
-  busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn();
+  busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
   setTimeout(() => { if (Orb.mode() === "talking" && !speaking) Orb.set("thinking"); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();
   await saveHist(); await saveCfg();
@@ -1299,7 +1328,7 @@ async function endChat(silent) {
 function herJson() {
   return JSON.stringify({ app: "dummy", version: 1, exportedAt: new Date().toISOString(), cfg: cfgObj(),
     hist: { messages: state.history.map(m => { const c = { ...m }; delete c.llm; return c; }), learnedAt: state.learnedAt },
-    facts: state.facts.map(f => ({ fact: f.fact, date: f.date })), diary: state.diary.map(d => ({ text: d.text, ts: d.ts, mins: d.mins })) }, null, 1);
+    facts: state.facts.map(f => ({ fact: f.fact, date: f.date })), diary: state.diary.map(d => ({ text: d.text, ts: d.ts, mins: d.mins })), energy: Energy.snapshot() }, null, 1);
 }
 function vmsg(t) { const e = $("#vaultMsg"); if (e) e.textContent = t; else note(t); }
 async function exportHer() {
@@ -1315,6 +1344,7 @@ async function importHer(file) {
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
     for (const f of (j.facts || [])) if (f.fact && !kf.has(f.fact.toLowerCase())) await Store.addFact({ fact: f.fact, date: f.date || "" });
     for (const d of (j.diary || [])) if (d.text && !kd.has(d.ts)) await Store.addDiary({ text: d.text, ts: d.ts || Date.now(), mins: d.mins });
+    Energy.restore(j.energy);
     await saveCfg(); await saveHist(); renderAll(); vmsg("Memory restored. She is back.");
   } catch (e) { vmsg("That is not a D.U.M.M.Y backup file."); }
 }
