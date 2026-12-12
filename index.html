@@ -622,7 +622,7 @@ const REASON = `- Answer first. Length follows the Reply length dial below, neve
 
 const SLEEP = /^\s*(ok(ay)?,? )?(please )?(dummy,? )?(bye( bye)?|goodbye|good ?night|(go to )?sleep( now)?|take 5|take five|rest( now)?|stop listening|pause)( now| please| dummy| for now)?\s*[.!]*\s*$/i;
 const state = {
-  soul: SOUL, reasoning: REASON, tier: "default", tierPct: 55, traits: {}, mood: { ...BASE }, moodAt: Date.now(),
+  soul: SOUL, reasoning: REASON, thread: "", tier: "default", tierPct: 55, traits: {}, mood: { ...BASE }, moodAt: Date.now(),
   history: [], learnedAt: 0, facts: [], diary: [], pick: null, flash: {}
 };
 DIALS.forEach(d => state.traits[d[0]] = d[2]);
@@ -632,7 +632,7 @@ const $ = s => document.querySelector(s);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function note(t) { const n = $("#note"); n.hidden = !t; n.textContent = t || ""; }
 function fmt(ts) { try { return new Date(ts).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
-const cfgObj = () => ({ soul: state.soul, reasoning: state.reasoning, tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
+const cfgObj = () => ({ soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
 
 function deltas() { return ALL.map(k => [k, state.mood[k] - BASE[k]]).sort((a, b) => b[1] - a[1]); }
 function traitText() {
@@ -718,13 +718,14 @@ const Net = {
   set(v) { try { localStorage.setItem("dummy:web", v ? "on" : "off"); } catch (e) {} }
 };
 function identity() {
-  const diary = state.diary.slice(0, 5).map(d => "- " + d.text).join("\n") || "(empty)";
+  const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
   return state.soul + "\n\nPERSONALITY DIALS\n" + traitText() + "\n\nHOW YOU WORK\n" + state.reasoning
     + "\n\n" + COMMON_SENSE
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date()) + Energy.prompt()
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
     + "\n\nWHAT YOU KNOW ABOUT THE PERSON:\n" + factsText()
+    + (state.thread ? "\n\nWHAT YOU TWO ARE TALKING ABOUT RIGHT NOW (your own short note):\n" + state.thread : "")
     + "\n\nYOUR DIARY (latest first):\n" + diary;
 }
 const turnText = m => m.llm || m.content;
@@ -1325,7 +1326,7 @@ async function saveHist() {
 }
 
 async function think(um, signal, hasImage) {
-  const recent = state.history.slice(-7, -1).map(m => (m.role === "user" ? "PERSON: " : "D.U.M.M.Y: ") + m.content.slice(0, 400)).join("\n") || "(start of the conversation)";
+  const recent = state.history.slice(-4, -1).map(m => (m.role === "user" ? "PERSON: " : "D.U.M.M.Y: ") + m.content.slice(0, 300)).join("\n") || "(start of the conversation)";
   const prompt = "You are the private mind of D.U.M.M.Y, thinking before she speaks.\n\n" + state.soul
     + "\n\n" + COMMON_SENSE + "\nTODAY (exact date): " + fmtDate(new Date()) + dateFactsBlock(turnText(um))
     + "\n\nHOW SHE FEELS NOW (0 to 100): " + moodText() + "\n\nWHAT SHE KNOWS ABOUT THE PERSON:\n" + factsText()
@@ -1409,10 +1410,10 @@ async function send(text) {
     }
     stageEl.textContent = "writing…";
     const brainNote = webNote + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
-    const turns = state.history.slice(-12).map(m => ({ role: m.role, content: turnText(m) }));
+    const turns = state.history.slice(-4).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 16) ? { reasoning_effort: "low" } : undefined,
+      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 40) ? { reasoning_effort: "low" } : undefined,
       onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = stripThoughts(text); rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
@@ -1441,13 +1442,14 @@ async function endChat(silent) {
   const mins = Math.max(1, Math.round((fresh[fresh.length - 1].t - fresh[0].t) / 60000));
   try {
     const out = await Mind.json({ prompt:
-      'Read this chat between a person and D.U.M.M.Y, their companion. Reply with only JSON: {"facts": [short, durable facts the PERSON stated about themselves, their plans or their preferences; plain words, one fact each; skip anything temporary, and skip health, money amounts and ID numbers], "diary": "two or three plain sentences in the first person from D.U.M.M.Y: what she learned about the person, how it felt for her, and how she can do better next time"}.\n\nFacts already known (do not repeat):\n'
+      'Read this chat between a person and D.U.M.M.Y, their companion. Reply with only JSON: {"facts": [short, durable facts the PERSON stated about themselves, their plans or their preferences; plain words, one fact each; skip anything temporary, and skip health, money amounts and ID numbers], "diary": "two or three plain sentences in the first person from D.U.M.M.Y: what she learned about the person, how it felt for her, and how she can do better next time", "thread": "one short plain sentence: what the two of them are talking about right now and anything still unfinished or promised, or empty if nothing"}.\n\nFacts already known (do not repeat):\n'
       + (state.facts.map(f => "- " + f.fact).join("\n") || "(none)") + "\n\nCHAT:\n" + chat });
     const known = new Set(state.facts.map(f => f.fact.toLowerCase())), today = new Date().toISOString().slice(0, 10);
     for (const f of (Array.isArray(out.facts) ? out.facts : [])) {
       if (typeof f === "string" && f.trim() && !known.has(f.trim().toLowerCase())) { known.add(f.trim().toLowerCase()); await Store.addFact({ fact: f.trim(), date: today }); }
     }
     await Store.addDiary({ text: String(out.diary || "").trim() || "We talked. Nothing new to note.", ts: Date.now(), mins });
+    if (typeof out.thread === "string") { state.thread = out.thread.trim().slice(0, 300); await saveCfg(); }
     state.learnedAt = fresh[fresh.length - 1].t; await saveHist(); updateLearn();
     if (!silent) Orb.set("idle");
   } catch (e) { if (!silent) note(errText(e)); }
@@ -1542,7 +1544,7 @@ async function boot() {
   try {
     const { cfg, hist } = await Store.load();
     if (cfg) {
-      state.soul = cfg.soul || state.soul; state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
+      state.thread = cfg.thread || ""; state.soul = cfg.soul || state.soul; state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
       state.tierPct = cfg.tierPct ?? state.tierPct;
       if (cfg.traits) Object.assign(state.traits, cfg.traits); if (cfg.mood) Object.assign(state.mood, cfg.mood);
       state.moodAt = cfg.moodAt || Date.now(); decayMood();
