@@ -1,5 +1,7 @@
 package com.dummy.home
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -55,6 +57,21 @@ class MainActivity : Activity() {
         // her ears
         @JavascriptInterface fun setWake(on: Boolean) { runOnUiThread { ear.setWake(on) } }
         @JavascriptInterface fun wakeOn(): Boolean = ear.wakeOn
+        // calls other AI providers from the phone itself (no browser limits). The answer comes back to dummyNet(id, status, text).
+        @JavascriptInterface fun netPost(id: Int, url: String, headers: String, body: String) {
+            Thread {
+                var status = 0; var text = ""
+                try {
+                    val h = org.json.JSONObject(headers)
+                    val rb = okhttp3.Request.Builder().url(url)
+                    for (key in h.keys()) rb.header(key, h.getString(key))
+                    val req = rb.post(body.toRequestBody("application/json".toMediaType())).build()
+                    val c = okhttp3.OkHttpClient.Builder().callTimeout(90, java.util.concurrent.TimeUnit.SECONDS).build()
+                    c.newCall(req).execute().use { res -> status = res.code; text = res.body?.string() ?: "" }
+                } catch (e: Exception) { status = 0; text = e.message ?: "network problem" }
+                runOnUiThread { web.evaluateJavascript("window.dummyNet&&dummyNet(" + id + "," + status + "," + org.json.JSONObject.quote(text) + ")", null) }
+            }.start()
+        }
         @JavascriptInterface fun setKey(k: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("groqKey", k).apply() }
         @JavascriptInterface fun turnDone(rest: Boolean) { runOnUiThread { ear.turnDone(rest) } }
 

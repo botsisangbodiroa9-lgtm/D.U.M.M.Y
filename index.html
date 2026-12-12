@@ -261,7 +261,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
       <div><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
-      <div id="conn" hidden><label class="l" for="key">Connection: Groq key</label><input type="password" id="key" placeholder="gsk_…" autocomplete="off"><label class="l" for="key2" style="margin-top:10px">Second key (optional). It must come from a different Groq account, then she gets double the energy.</label><input type="password" id="key2" placeholder="gsk_… second key" autocomplete="off"><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
+      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Free keys: Groq (console.groq.com/keys), Google Gemini (aistudio.google.com/apikey), Cerebras (cloud.cerebras.ai). Hearing you and internet search need a Groq key. A second key on the same provider must be from a different account.</p><div id="keyRows"></div><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <div id="earRow" hidden><div class="row" style="margin-bottom:8px"><button class="sec" id="earTog" type="button">Always listening: off</button></div>
         <p class="hint" id="earMsg" style="margin:0 0 10px">Say it in one breath: "hey dummy, what do you think about love?" She answers by voice, then keeps listening for a few seconds so you can reply without her name. Say "take five" or "bye" and she rests. Everything is heard on this device; nothing leaves it.</p></div>
@@ -320,7 +320,14 @@ const Energy = {
   LIM: { rpd: 1000, tpd: 200000, tpm: 8000 },   // free plan, PER MODEL. Groq's headers and refusals correct these
   log: [], hdr: {}, rest: {},
   eid(model, slot) { return slot ? model + "#" + slot : model; },
-  slots() { try { return Math.max(1, GroqMind.keys().length); } catch (e) { return 1; } },
+  rid(p, model, i) { return p === "groq" ? this.eid(model, i) : p + ":" + model + "#" + i; },
+  lim(id) {
+    if (String(id).startsWith("gemini:")) return /lite/.test(id) ? { rpd: 1000, tpd: 1e9, tpm: 250000 } : { rpd: 250, tpd: 1e9, tpm: 250000 };
+    if (String(id).startsWith("cerebras:")) return { rpd: 14400, tpd: 1000000, tpm: 60000 };
+    return this.LIM;
+  },
+  slots() { try { return Math.max(1, GroqMind.rows().length); } catch (e) { return 1; } },
+  rowIds(s, tier) { const rows = GroqMind.rows(), row = rows[s] || { p: "groq" }; return this.rid(row.p, PROV[row.p][tier], s); },
   load() { try { const o = JSON.parse(localStorage.getItem("dummy:energy2") || "{}"); this.log = o.log || []; this.rest = o.rest || {}; if (o.lim) this.LIM = { ...this.LIM, ...o.lim }; } catch (e) {} this.prune(); },
   save() { try { localStorage.setItem("dummy:energy2", JSON.stringify({ log: this.log, rest: this.rest, lim: this.LIM })); } catch (e) {} },
   prune() { const cut = Date.now() - 86400000; this.log = this.log.filter(x => x.t > cut); },
@@ -342,33 +349,39 @@ const Energy = {
     try { msg = (JSON.parse(text).error || {}).message || text; } catch (e) {}
     const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i.exec(msg);
     if (m) wait = Math.max(wait, (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0));
+    const rd = /retryDelay\W+(\d+(?:\.\d+)?)s|retry in (\d+(?:\.\d+)?)s/i.exec(msg); if (rd) wait = Math.max(wait, +(rd[1] || rd[2]));
+    if (String(model).includes(":") && /per ?day/i.test(msg)) wait = Math.max(wait, 3600);
     const kind = /tokens per day/i.test(msg) ? "tpd" : /requests per day/i.test(msg) ? "rpd" : /per minute/i.test(msg) ? "tpm" : "";
     const lu = /Limit (\d+), Used (\d+)/i.exec(msg);
     this.prune();
+    if (!String(model).includes(":")) {
     if (lu && kind === "tpd") { this.LIM.tpd = +lu[1]; const have = this.used(model).tok; if (+lu[2] > have) this.log.push({ t: Date.now(), tok: +lu[2] - have, m: model }); }
     if (lu && kind === "rpd") { this.LIM.rpd = +lu[1]; let have = this.used(model).req; while (have < +lu[2]) { this.log.push({ t: Date.now(), tok: 0, m: model }); have++; } }
+    }
     this.rest[model] = Date.now() + Math.max(5, wait || 30) * 1000;
     this.save(); this.render();
   },
   used(m) { this.prune(); const l = this.log.filter(x => (x.m || MAIN_MODEL) === m); return { req: l.length, tok: l.reduce((a, x) => a + x.tok, 0) }; },
   pctOf(m) {
     const u = this.used(m), h = this.hdr[m];
-    const rpd = h && h.rpdLeft != null && Date.now() - h.at < 3600000 ? h.rpdLeft / this.LIM.rpd : 1 - u.req / this.LIM.rpd;
-    return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, 1 - u.tok / this.LIM.tpd))));
+    const L = this.lim(m), rpd = h && h.rpdLeft != null && Date.now() - h.at < 3600000 ? h.rpdLeft / L.rpd : 1 - u.req / L.rpd;
+    return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, 1 - u.tok / L.tpd))));
   },
-  slotPct(s) { return Math.min(this.pctOf(this.eid(MAIN_MODEL, s)), this.pctOf(this.eid(QUICK_MODEL, s))); },
+  slotPct(s) { return Math.min(this.pctOf(this.rowIds(s, "main")), this.pctOf(this.rowIds(s, "quick"))); },
   pct() { let t = 0; const n = this.slots(); for (let s = 0; s < n; s++) t += this.slotPct(s); return Math.round(t / n); },
-  allResting() { const n = this.slots(); for (let s = 0; s < n; s++) if (!this.resting(this.eid(MAIN_MODEL, s))) return false; return true; },
+  allResting() { const n = this.slots(); for (let s = 0; s < n; s++) if (!this.resting(this.rowIds(s, "main"))) return false; return true; },
   resting(m) { return Date.now() < (this.rest[m || MAIN_MODEL] || 0); },
-  restText(m) { const s = Math.max(0, Math.ceil(((this.rest[m || MAIN_MODEL] || 0) - Date.now()) / 1000)); return s >= 3600 ? Math.round(s / 360) / 10 + " h" : s >= 60 ? Math.ceil(s / 60) + " min" : s + " s"; },
-  left(m, fallback) { const u = this.used(m), per = u.req >= 3 ? Math.max(1200, u.tok / u.req) : fallback; return Math.max(0, Math.floor(Math.min((this.LIM.tpd - u.tok) / per, this.LIM.rpd - u.req))); },
-  messagesLeft() { let t = 0; const n = this.slots(); for (let s = 0; s < n; s++) t += Math.min(this.left(this.eid(MAIN_MODEL, s), 4500), this.left(this.eid(QUICK_MODEL, s), 3000)); return t; },
+  restText(m) { let until = this.rest[m || MAIN_MODEL] || 0; if (!m) { until = Infinity; for (let s = 0; s < this.slots(); s++) until = Math.min(until, this.rest[this.rowIds(s, "main")] || 0); }
+    const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); return s >= 3600 ? Math.round(s / 360) / 10 + " h" : s >= 60 ? Math.ceil(s / 60) + " min" : s + " s"; },
+  left(m, fallback) { const L = this.lim(m), u = this.used(m), per = u.req >= 3 ? Math.max(1200, u.tok / u.req) : fallback; return Math.max(0, Math.floor(Math.min((L.tpd - u.tok) / per, L.rpd - u.req))); },
+  messagesLeft() { let t = 0; const n = this.slots(); for (let s = 0; s < n; s++) t += Math.min(this.left(this.rowIds(s, "main"), 4500), this.left(this.rowIds(s, "quick"), 3000)); return t; },
   detail() {
-    const k = n => Math.round(n / 1000) + "K";
-    const line = (name, id) => { const u = this.used(id), h = this.hdr[id]; return name + ": " + u.req + " requests, " + k(u.tok) + " of " + k(this.LIM.tpd) + " tokens used in the last 24 hours" + (u.req ? ", about " + Math.round(u.tok / u.req) + " tokens each" : "") + (h && h.rpdLeft != null ? " (Groq says " + h.rpdLeft + " requests left)" : "") + "."; };
+    const k = n => n >= 1e8 ? "no daily token limit" : Math.round(n / 1000) + "K";
+    const line = (name, id) => { const u = this.used(id), h = this.hdr[id], L = this.lim(id); return name + ": " + u.req + " of " + L.rpd + " requests" + (L.tpd < 1e8 ? ", " + Math.round(u.tok / 1000) + "K of " + k(L.tpd) + " tokens" : "") + " in the last 24 hours" + (u.req ? ", about " + Math.round(u.tok / u.req) + " tokens each" : "") + (h && h.rpdLeft != null ? " (Groq says " + h.rpdLeft + " requests left)" : "") + "."; };
     let out = "Energy " + this.pct() + "%, about " + this.messagesLeft() + " messages left. ";
-    for (let s = 0; s < this.slots(); s++) out += (this.slots() > 1 ? "Key " + (s + 1) + ", " : "") + line("main mind", this.eid(MAIN_MODEL, s)) + " " + line("quick mind", this.eid(QUICK_MODEL, s)) + " ";
-    return out + "Counted from the token numbers Groq reports. Hearing you (Whisper) has its own separate limit, and anything else using the same key (like Termux) also uses this energy." + (this.allResting() ? " She is resting for " + this.restText(this.eid(MAIN_MODEL, 0)) + "." : "");
+    const rows = GroqMind.rows();
+    for (let s = 0; s < Math.max(1, rows.length); s++) { const p = (rows[s] || { p: "groq" }).p; out += "Key " + (s + 1) + " (" + PROV[p].label + "): " + line("main", this.rowIds(s, "main")) + (PROV[p].quick !== PROV[p].main ? " " + line("quick", this.rowIds(s, "quick")) : "") + " "; }
+    return out + "Counted from the token numbers each provider reports. Hearing you (Whisper) has its own limit on Groq, and anything else using the same key (like Termux) also uses this energy." + (this.allResting() ? " She is resting for " + this.restText() + "." : "");
   },
   prompt() {
     const p = this.pct();
@@ -380,7 +393,7 @@ const Energy = {
     const p = this.pct(), rest = this.allResting();
     $("#eFill").style.width = (rest ? 0 : p) + "%";
     b.className = "energy " + (rest || p < 15 ? "low" : p < 40 ? "mid" : "");
-    $("#eText").textContent = rest ? "resting · " + this.restText(this.eid(MAIN_MODEL, 0)) : "energy " + p + "%";
+    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "%";
   }
 };
 Energy.load();
@@ -411,41 +424,74 @@ const ClaudeMind = {
   async json({ prompt, signal }) { return await this.sample.json(prompt, { modelTier: "quick", cache: false, signal }); }
 };
 
+/* the AI providers she can think with, in the order she tries them (your key rows, top to bottom) */
+const PROV = {
+  groq:     { label: "Groq", hint: "console.groq.com/keys", main: "openai/gpt-oss-120b", quick: "openai/gpt-oss-20b" },
+  gemini:   { label: "Google Gemini", hint: "aistudio.google.com/apikey", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", main: "gemini-flash-latest", quick: "gemini-flash-lite-latest" },
+  cerebras: { label: "Cerebras", hint: "cloud.cerebras.ai", url: "https://api.cerebras.ai/v1/chat/completions", main: "gpt-oss-120b", quick: "gpt-oss-120b" }
+};
+const PROV_ORDER = ["groq", "gemini", "cerebras", "groq"];
+
+// other providers are called from the phone's own network layer (no browser limits)
+const NativeNet = {
+  n: 0, wait: {},
+  post(url, headers, body, signal) {
+    return new Promise((resolve, reject) => {
+      if (!(window.DummyApp && DummyApp.netPost)) return reject({ code: "network", message: "needs the Android app" });
+      const id = ++this.n; this.wait[id] = resolve;
+      if (signal) signal.addEventListener("abort", () => { delete this.wait[id]; reject({ code: "cancelled" }); });
+      DummyApp.netPost(id, url, JSON.stringify(headers), body);
+    });
+  }
+};
+window.dummyNet = (id, status, text) => { const f = NativeNet.wait[id]; if (f) { delete NativeNet.wait[id]; f({ status, text }); } };
+
 const GroqMind = {
   name: "groq", needsKey: true, images: false, ready: true,
-  // up to two keys. The second one (from a different Groq account) takes over when the first runs out.
-  keys() {
+  // up to 4 key rows: {p: provider, k: key}. She uses them top to bottom and moves on when one is out of energy.
+  rows() {
     try {
-      const a = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null");
-      if (Array.isArray(a)) return a.filter(x => x && x.trim()).slice(0, 2);
-      const one = localStorage.getItem("dummy:groqkey"); return one ? [one] : [];
+      const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
+      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).slice(0, 4);
+      const old = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null") || (localStorage.getItem("dummy:groqkey") ? [localStorage.getItem("dummy:groqkey")] : []);
+      return old.filter(Boolean).slice(0, 2).map(k => ({ p: "groq", k }));
     } catch (e) { return []; }
   },
+  keys() { return this.rows().map(x => x.k); },
   key() { return this.keys()[0] || ""; },
-  setKeyAt(i, k) {
-    const a = this.keys(); k = (k || "").trim(); if (!k) return;
-    if (i > a.length) i = a.length; a[i] = k;
-    const clean = a.filter(Boolean).slice(0, 2);
-    try { localStorage.setItem("dummy:groqkeys", JSON.stringify(clean)); localStorage.setItem("dummy:groqkey", clean[0] || ""); } catch (e) {}
-    try { window.DummyApp && DummyApp.setKey && DummyApp.setKey(JSON.stringify(clean)); } catch (e) {}
-    Energy.render();
+  saveRows(a) {
+    const clean = a.filter(x => x && x.k && PROV[x.p]).slice(0, 4);
+    try { localStorage.setItem("dummy:aikeys", JSON.stringify(clean)); } catch (e) {}
+    this.syncEars(); Energy.render();
   },
+  setRow(i, p, k) { const a = this.rows(); a[i] = { p, k: String(k).trim() }; this.saveRows(a); },
+  clearRow(i) { const a = this.rows(); a.splice(i, 1); this.saveRows(a); },
+  setKeyAt(i, k) { this.setRow(i, (this.rows()[i] || {}).p || "groq", k); },
   setKey(k) { this.setKeyAt(0, k); },
-  hasKey() { return this.keys().length > 0; },
+  hasKey() { return this.rows().length > 0; },
+  // her ears (Whisper) only work with Groq keys
+  syncEars() { try { window.DummyApp && DummyApp.setKey && DummyApp.setKey(JSON.stringify(this.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {} },
   async init() { return true; },
   async call(messages, tier, signal, onText, extra) {
-    const keys = this.keys(); if (!keys.length) throw { code: "no_key" };
-    const model = tier === "quick" ? QUICK_MODEL : MAIN_MODEL;
-    let last = null;
-    for (let s = 0; s < keys.length; s++) {
-      const id = Energy.eid(model, s);
+    const rows = this.rows(); if (!rows.length) throw { code: "no_key" };
+    const webOnly = !!(extra && extra.tools);               // the internet search is a Groq feature
+    let last = null, tried = false;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]; if (webOnly && row.p !== "groq") continue;
+      const model = PROV[row.p][tier === "quick" ? "quick" : "main"], id = Energy.rid(row.p, model, i);
       if (Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
-      try { return await this.once(keys[s], id, model, messages, tier, signal, onText, extra); }
-      catch (e) { if (e && e.code === "rate_limited" && s < keys.length - 1) { last = e; continue; } throw e; }
+      tried = true;
+      try { return await this.once(row, id, model, messages, tier, signal, onText, extra); }
+      catch (e) {
+        if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || (e.code === "network" && row.p !== "groq"))) { last = e; continue; }
+        throw e;
+      }
     }
-    throw last || { code: "resting", message: Energy.restText(Energy.eid(model, 0)) };
+    throw last || (webOnly && !tried ? { code: "no_web", message: "Internet search needs a Groq key with energy." } : { code: "resting", message: Energy.restText() });
   },
-  async once(key, eid, model, messages, tier, signal, onText, extra) {
+  async once(row, eid, model, messages, tier, signal, onText, extra) {
+    if (row.p !== "groq") return this.other(row, eid, model, messages, tier, signal, onText, extra);
+    const key = row.k;
     const body = { model, messages, stream: !!onText, include_reasoning: false, temperature: 0.35, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
@@ -469,6 +515,23 @@ const GroqMind = {
     }
     Energy.add(used || sent + text.length / 4, eid);
     return text;
+  },
+  // Gemini, Cerebras: same chat format, answer arrives in one piece
+  async other(row, eid, model, messages, tier, signal, onText, extra) {
+    const eff = (extra && extra.reasoning_effort) || (tier === "complex" ? "high" : tier === "quick" ? "low" : "medium");
+    const body = { model, messages, stream: false, temperature: (extra && extra.temperature) ?? 0.35, reasoning_effort: eff };
+    const r = await NativeNet.post(PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
+    if (r.status < 200 || r.status > 299) {
+      const t = String(r.text || "");
+      if (r.status === 401 || r.status === 403) { Energy.rest[eid] = Date.now() + 600000; Energy.save(); }
+      if (r.status === 429) Energy.refused({ headers: { get: () => null } }, t, eid);
+      throw { code: (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|invalid/i.test(t))) ? "bad_key" : r.status === 429 ? "rate_limited" : r.status === 0 ? "network" : "upstream_error", message: PROV[row.p].label + ": " + (r.status === 0 ? t : t.slice(0, 300)) };
+    }
+    let j; try { j = JSON.parse(r.text); } catch (e) { throw { code: "upstream_error", message: "bad reply from " + PROV[row.p].label }; }
+    const out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+    Energy.add((j.usage && j.usage.total_tokens) || JSON.stringify(messages).length / 4 + out.length / 4, eid);
+    if (onText && out) onText({ text: out });
+    return out;
   },
   // looks something up on the internet (Groq's built-in browser search) and returns plain facts
   async web(question, signal) {
@@ -1127,6 +1190,21 @@ function swipeAway(d) {
   };
   d.addEventListener("pointerup", end); d.addEventListener("pointercancel", end);
 }
+function renderKeyRows() {
+  const box = $("#keyRows"); if (!box) return; box.replaceChildren();
+  const rows = GroqMind.rows();
+  for (let k = 0; k < 4; k++) {
+    const row = rows[k], wrap = el("div"); wrap.style.cssText = "display:flex;gap:6px;margin-bottom:6px";
+    const sel = el("select"); sel.id = "kp" + k; sel.style.cssText = "flex:0 0 38%";
+    for (const p of Object.keys(PROV)) { const o = el("option", null, PROV[p].label); o.value = p; sel.append(o); }
+    sel.value = row ? row.p : PROV_ORDER[k];
+    const inp = el("input"); inp.type = "password"; inp.id = "kk" + k; inp.autocomplete = "off"; inp.style.cssText = "flex:1;min-width:0";
+    inp.placeholder = row ? "saved ✓ (paste to replace)" : "key " + (k + 1) + " (optional)";
+    wrap.append(sel, inp);
+    if (row) { const x = el("button", "ghost", "×"); x.type = "button"; x.title = "remove this key"; x.onclick = () => { GroqMind.clearRow(k); renderKeyRows(); }; wrap.append(x); }
+    box.append(wrap);
+  }
+}
 function trimLog() {
   const live = [...$("#bubbleLog").children].filter(c => !c.classList.contains("fade"));
   while (live.length > 2) { const old = live.shift(); old.classList.add("fade"); setTimeout(() => old.remove(), 500); }
@@ -1226,7 +1304,7 @@ window.dummyEar = function (st, detail) {
   tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off");
   tog.onclick = () => { DummyApp.setWake(!DummyApp.wakeOn()); tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); };
 })();
-try { if (window.DummyApp && DummyApp.setKey) DummyApp.setKey(JSON.stringify(GroqMind.keys())); } catch (e) {}
+try { if (window.DummyApp && DummyApp.setKey) DummyApp.setKey(JSON.stringify(GroqMind.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {}
 function earDone(rest) { try { if (window.DummyApp && DummyApp.turnDone) DummyApp.turnDone(!!rest); } catch (e) {} }
 /* energy bar and internet switch */
 $("#energy").onclick = () => note(Energy.detail());
@@ -1506,7 +1584,7 @@ $("#msg").addEventListener("input", ev => { Orb.wake(); const t = ev.target; t.s
 $("#endChat").onclick = () => endChat(false);
 $("#saveBrain").onclick = async () => {
   state.reasoning = $("#reasoning").value; state.tierPct = Number($("#tier").value); state.tier = tierFromPct(state.tierPct);
-  if (!$("#conn").hidden && ($("#key").value.trim() || $("#key2").value.trim())) { if ($("#key").value.trim()) GroqMind.setKeyAt(0, $("#key").value); if ($("#key2").value.trim()) GroqMind.setKeyAt(1, $("#key2").value); $("#key").value = ""; $("#key2").value = ""; $("#keyMsg").textContent = GroqMind.keys().length + " key(s) saved on this device."; }
+  if (!$("#conn").hidden) { let n = 0; for (let k = 0; k < 4; k++) { const v = ($("#kk" + k) || {}).value; if (v && v.trim()) { GroqMind.setRow(k, $("#kp" + k).value, v); n++; } } renderKeyRows(); if (n) $("#keyMsg").textContent = GroqMind.rows().length + " key(s) saved on this device."; }
   await saveCfg(); $("#brainMsg").textContent = saved ? "Saved." : "Applied for this visit only.";
 };
 $("#tier").addEventListener("input", () => { $("#tierOut").textContent = $("#tier").value + "%"; });
@@ -1536,7 +1614,7 @@ async function boot() {
     else if (!storeOk) note("She can talk now, but nothing is saved. Sign in to claude.ai so she can remember.");
   } else {
     Store = makeLocalStore(true); storeOk = true;
-    $("#conn").hidden = false; $("#keyMsg").textContent = GroqMind.hasKey() ? GroqMind.keys().length + " key(s) saved on this device. Paste a new one to replace it." : "Paste your Groq key and press Save. It stays on this device.";
+    $("#conn").hidden = false; renderKeyRows(); $("#keyMsg").textContent = GroqMind.hasKey() ? GroqMind.rows().length + " key(s) saved on this device." : "Paste your Groq key and press Save. It stays on this device.";
     if (!GroqMind.hasKey()) { note(ERR.no_key); }
   }
   saved = storeOk;
