@@ -49,8 +49,8 @@ class Ear(
         private const val END_CHUNKS = 8                     // 1 s of quiet ends a sentence
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 6 / 10       // shortest sentence worth sending: 0.6 s
-        private const val CARRY_MS = 5_000L                  // wait this long after a hanging sentence
-        private const val IDLE_SLEEP_MS = 5 * 60_000L        // awake but silent this long: go back to rest
+        private const val CARRY_MS = 3_000L                  // wait this long after a hanging sentence
+        private const val IDLE_SLEEP_MS = 60 * 60_000L        // awake but silent this long: go back to rest
         private val HANGING = setOf("about", "the", "a", "an", "and", "or", "but", "to", "of", "in", "on", "at", "for",
             "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
             "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
@@ -420,6 +420,8 @@ class Ear(
         if (isSleep(w)) { goToSleep(); return }
         val all = carry + w
         carry = emptyList()
+        val fast = quick(all.joinToString(" "))                  // simple phone jobs are done here at once, no waiting for the brain
+        if (fast != null) { main.removeCallbacks(flushTask); say("heard", all.joinToString(" ")); speaker.speak(fast, force = true); return }
         val unfinished = !text.trimEnd().let { it.endsWith(".") || it.endsWith("?") || it.endsWith("!") } && all.size >= 3
         if (hanging(all) || unfinished) {                                              // "tell me about..." wait for the rest
             carry = all
@@ -430,7 +432,44 @@ class Ear(
         send(all.joinToString(" "))
     }
 
-    private val SLEEP = Regex("^(ok(ay)? )?(please )?(dummy )?(take (5|five)|go to sleep|sleep now|sleep|stop listening|good ?night|goodbye|bye( bye)?|that'?s all|rest now|go to rest|pause)( now| please| dummy| for now)?$")
+    // flashlight, volume, time, battery, open an app: done on the spot, even with the screen off
+    private fun quick(raw: String): String? {
+        val t = raw.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        if (t.isEmpty() || t.split(" ").size > 12) return null
+        val ctx = act.applicationContext
+        fun has(p: String) = Regex(p).containsMatchIn(t)
+        if (has("\\b(flash ?light|torch|flash)\\b") && has("\\b(on|off|out|turn|switch|put|kill|stop|use)\\b") && !has("\\b(what|why|how|who|photo|camera)\\b")) {
+            val off = has("\\b(off|out|stop|kill|disable|close)\\b")
+            return if (Powers.torch(ctx, !off)) (if (off) "Flashlight off." else "Flashlight on.") else "I could not reach the flashlight."
+        }
+        if (has("\\b(volume|louder|quieter|softer|mute|unmute)\\b") && !has("\\b(what|why|how|who)\\b")) {
+            val n = Regex("(\\d{1,3})").find(t)?.value?.toIntOrNull()
+            val lv = when {
+                has("\\bunmute\\b") -> Powers.volume(ctx, "set", 40)
+                has("\\b(mute|silence)\\b") -> Powers.volume(ctx, "mute", 0)
+                has("\\b(max|maximum|full|loudest)\\b") -> Powers.volume(ctx, "max", 0)
+                n != null && n <= 100 && has("\\b(to|at|set)\\b") -> Powers.volume(ctx, "set", n)
+                has("\\b(down|lower|quieter|softer|less|reduce)\\b") -> Powers.volume(ctx, "down", 0)
+                else -> Powers.volume(ctx, "up", 0)
+            }
+            return if (has("\\b(mute|silence)\\b") && !has("unmute")) "Muted." else "Volume is now $lv percent."
+        }
+        if (has("^(what time is it|what is the time|what s the time|what is the time now|tell me the time|what time is it now|time please)$")) {
+            return "It is " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date()) + "."
+        }
+        if (has("\\bbattery\\b") && has("\\b(how|what|check|level|percent|left|status|much)\\b")) {
+            val b = Powers.battery(ctx); val lv = b.optInt("level", -1)
+            if (lv >= 0) return "Your battery is at $lv percent" + (if (b.optBoolean("charging")) " and charging." else ".")
+        }
+        val m = Regex("^(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|just|now) )*(?:open|launch|start) (?:the |my )?(.{2,30}?)(?: app| please| now| for me)?$").find(t)
+        if (m != null && m.groupValues[1].split(" ").size <= 3 && !Regex("^(it|that|this|up|something|a new)\\b").containsMatchIn(m.groupValues[1])) {
+            val label = Powers.openApp(ctx, m.groupValues[1])
+            return if (label.isNotEmpty()) "Opening $label." else "I could not find an app called ${m.groupValues[1]}."
+        }
+        return null
+    }
+
+    private val SLEEP = Regex("^(ok(ay)? )?(please )?(dummy )?(take (5|five)|go to sleep|sleep now|sleep|stop listening|good ?night|goodbye|bye( bye)?|rest now|go to rest)( now| please| dummy| for now)?$")
     private fun isSleep(w: List<String>): Boolean = w.size <= 6 && SLEEP.matches(w.joinToString(" "))
 
     // "take five": she says goodbye and really rests until you say her name again

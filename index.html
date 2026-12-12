@@ -1573,6 +1573,12 @@ function parseReminder(raw, nowD) {
 }
 
 if (window.DummyApp) document.body.classList.add("app");   // in the app she has no typing bar: you talk to her
+(function keepAwake() {          // a silent sound: it tells the phone this page is busy, so it is not slowed down when the screen is off
+  if (!window.DummyApp) return;
+  let ac = null;
+  const go = () => { try { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; ac = new C(); const g = ac.createGain(); g.gain.value = 0.002; const o = ac.createOscillator(); o.frequency.value = 40; o.connect(g); g.connect(ac.destination); o.start(); } if (ac.state === "suspended") ac.resume(); } catch (e) {} };
+  go(); setInterval(go, 15000);
+})();
 let busySince = 0;
 setInterval(() => { if (busy && Date.now() - busySince > 100000) { if (ctl) { try { ctl.abort(); } catch (e) {} } else busy = false; } }, 10000);
 const PH = () => (window.DummyApp && DummyApp.addAlarm) ? DummyApp : null;
@@ -1917,7 +1923,7 @@ async function send(text) {
   if (replyTo) { llm = '(Replying to this earlier message: "' + replyTo + '")\n' + (llm || shown); clearReply(); }
   const um = { role: "user", content: shown, t: Date.now() }; if (llm) um.llm = llm;
   state.history.push(um); addBubble(um, true); updateLearn();
-  if (!f && SLEEP.test(text)) { earDone(true); await saveHist(); await endChat(); return; }
+  if (!f && SLEEP.test(text)) { const ix = state.history.indexOf(um); if (ix >= 0) state.history.splice(ix, 1); earDone(true); await saveHist(); await endChat(); return; }
   if (!f) {
     let lc = null; try { lc = await localCommand(text); } catch (e) { lc = null; }
     if (lc !== null) { herSay(lc); busy = false; earDone(false); setTimeout(() => { if (!speaking) restOrb(); }, 1200); await saveHist(); return; }
@@ -1944,7 +1950,7 @@ async function send(text) {
     }
     stageEl.textContent = "writing…";
     const brainNote = webNote + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
-    const turns = state.history.slice(-4).map(m => ({ role: m.role, content: turnText(m) }));
+    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-4).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
       turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 5) ? { reasoning_effort: "low" } : undefined,
@@ -1955,6 +1961,7 @@ async function send(text) {
     if (!e || e.code !== "cancelled") note(errText(e));
   }
   reply = stripThoughts(reply);
+  if (reply && !SLEEP.test(text)) reply = reply.replace(/[^.!?]*\b(take|taking) (5|five)\b[^.!?]*[.!?]?/gi, " ").replace(/[^.!?]*\b(I'?ll|I will|I'?m (gonna|going to)) (rest|sleep|go to sleep)\b[^.!?]*[.!?]?/gi, " ").replace(/\s+/g, " ").trim();
   let doActs = [];
   if (reply) { const ta = takeActions(reply); reply = ta.text; doActs = ta.acts; if (doActs.length) { const nn = runActions(doActs); if (nn.length) reply = (reply + " " + nn.join(" ")).trim(); } }
   if (reply && reply.trim()) {
