@@ -46,6 +46,9 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun speak(text: String) { speaker.speak(text) }
+        @JavascriptInterface fun speakBegin() { speaker.begin() }
+        @JavascriptInterface fun speakPart(text: String) { speaker.part(text) }
+        @JavascriptInterface fun speakEnd() { speaker.end() }
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
         @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }

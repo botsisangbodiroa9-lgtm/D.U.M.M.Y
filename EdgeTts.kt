@@ -90,7 +90,7 @@ object EdgeTts {
                 webSocket.send(
                     "X-RequestId:" + reqId + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + stamp() + "Z\r\nPath:ssml\r\n\r\n" +
                         "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voice + "'>" +
-                        "<prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + esc(text) + "</prosody></voice></speak>"
+                        "<prosody pitch='+0Hz' rate='+6%' volume='+0%'>" + esc(text) + "</prosody></voice></speak>"
                 )
             }
 

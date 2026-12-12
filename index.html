@@ -234,7 +234,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
       <div class="tiny" id="earLine" hidden></div>
     </section>
   </div>
-  <footer class="footer"></footer>
+  <footer class="footer"><div style="text-align:center;font:10px var(--mono);color:var(--dim);padding-top:4px">build __BUILD__</div></footer>
 </main>
 
 <div id="windows">
@@ -449,7 +449,7 @@ const GroqMind = {
     if (!clean || /^NOTHING FOUND/i.test(clean)) throw { code: "no_web_result" };
     return clean;
   },
-  async ask({ system, turns, tier, signal, onText }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {})); },
+  async ask({ system, turns, tier, signal, onText, extra }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {}), extra); },
   async json({ prompt, signal }) { return parseJson(await this.call([{ role: "user", content: prompt }], "quick", signal, null)); }
 };
 
@@ -679,6 +679,7 @@ const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and 
 - You are spoken out loud: plain sentences only. No markdown, no bullet points, no headings, no emoji. One to three short sentences unless the person asks for detail. No filler, no repeating what they said, no cheering ("Glad you found it interesting!").`;
 
 /* the internet: she decides when she needs it; you can switch it off */
+const WEBISH = /\b(news|latest|today'?s|tonight|score|scores|won|result|results|weather|forecast|price|prices|rate|rates|stock|stocks|bitcoin|exchange|released?|who is|who'?s|president|minister|ceo|champion|standings|fixtures?|matches|match|trending|currently|right now|this week|this year|2026)\b/i;
 const WEB_ASK = /\b(search( the)? (web|internet|online)?|look (it |this |that )?up|google|check online|on the (web|internet)|find out online)\b/i;
 const Net = {
   on() { try { return localStorage.getItem("dummy:web") !== "off"; } catch (e) { return true; } },
@@ -1108,14 +1109,43 @@ window.dummyReplyFromOverlay = function (text) {
 /* her voice (the Android side does the speaking) */
 let speaking = false;
 function hush() { try { if (window.DummyApp && DummyApp.stopSpeak) DummyApp.stopSpeak(); } catch (e) {} }
+function cleanSpeech(text) {
+  return String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
+    .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
+}
 function speakOut(text) {
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
-    const clean = String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
-      .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
+    const clean = cleanSpeech(text);
     if (clean) DummyApp.speak(clean);
   } catch (e) {}
 }
+// she starts talking while the rest of the answer is still being written: sentence by sentence
+const Say = {
+  began: false, done: 0,
+  reset() { this.began = false; this.done = 0; },
+  ok() { return !!(window.DummyApp && DummyApp.speakPart); },
+  say(chunk) {
+    const c = cleanSpeech(chunk); if (!c) return;
+    if (!this.began) { DummyApp.speakBegin(); this.began = true; }
+    DummyApp.speakPart(c);
+  },
+  feed(full) {
+    if (!this.ok()) return;
+    const rest = full.slice(this.done), re = /[.!?…]+["')\]]*(\s+)/g; let m, cut = -1;
+    while ((m = re.exec(rest))) cut = m.index + m[0].length;
+    if (cut <= 0) return;
+    if (this.began && cut < 45) return;           // short pieces wait, so she does not sound choppy
+    this.say(rest.slice(0, cut)); this.done += cut;
+  },
+  finish(full) {
+    if (!this.ok()) { speakOut(full); return; }
+    const tail = full.slice(this.done);
+    if (tail.trim()) this.say(tail);
+    this.done = full.length;
+    if (this.began) DummyApp.speakEnd();
+  }
+};
 function replyOut(text) { floatReply(text); speakOut(text); }
 // the Android side tells the orb when she starts and stops speaking
 let earWaiting = false;
@@ -1313,7 +1343,7 @@ async function send(text) {
   hush();
   if (!Mind.ready) { demoSend(text); return; }
   if (Mind.needsKey && !Mind.hasKey()) { note(ERR.no_key); showRoom("personality"); return; }
-  note(""); Orb.wake();
+  note(""); Orb.wake(); Say.reset();
   const f = picked; picked = null; $("#fileRow").hidden = true; $("#file").value = "";
   let shown = text.trim() || (f ? "Here is a file." : ""), llm = null, images = null;
   if (f) {
@@ -1333,7 +1363,9 @@ async function send(text) {
   ctl = new AbortController();
   let th = null, reply = null, started = false;
   try {
-    try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
+    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && nWords <= 16 && !WEBISH.test(text) && !WEB_ASK.test(text);
+    if (simple) th = { error: "skipped" };
+    else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
     let webNote = "";
     const wantWeb = Mind.web && Net.on() && ((!th.error && /^\s*y/i.test(String(th.web || ""))) || WEB_ASK.test(text));
@@ -1348,8 +1380,8 @@ async function send(text) {
     const turns = state.history.slice(-20).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images,
-      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } rich(bubble, stripThoughts(text)); }
+      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 16) ? { reasoning_effort: "low" } : undefined,
+      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = stripThoughts(text); rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
     if (e && e.text && e.code !== "refused") reply = e.text;
@@ -1358,8 +1390,8 @@ async function send(text) {
   reply = stripThoughts(reply);
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
-    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); replyOut(reply);
-  } else bubble.remove();
+    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
+  } else { bubble.remove(); if (Say.began) hush(); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
   setTimeout(() => { if (Orb.mode() === "talking" && !speaking) restOrb(); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();

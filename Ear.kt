@@ -46,7 +46,7 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
-        private const val END_CHUNKS = 11                    // about 1.4 s of quiet ends a sentence
+        private const val END_CHUNKS = 8                     // 1 s of quiet ends a sentence
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 6 / 10       // shortest sentence worth sending: 0.6 s
         private const val CARRY_MS = 5_000L                  // wait this long after a hanging sentence
@@ -55,7 +55,7 @@ class Ear(
             "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
             "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
         private val STARTERS = setOf("tell", "show", "give", "ask", "help", "remind", "explain")
-        private val WAKE = Regex("^(dumm?(y|ie|ies|i|e|ey)|dummy's|dumb(y|ie|i)?|dum|dami|dammy|dumi|dhumi)$")
+        private val WAKE = Regex("^(dumm?(y|ie|ies|i|e|ey)|dummy's|dumb(y|ie|i)?|dum|dami|dammy|dumi|dhumi|tummy|tommy|tumi|dumpy|dummi|thummy|dommy)$")
         private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a", "oh", "uh", "um")
         // Whisper sometimes invents these out of noise
         private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "thanks for watching", "thank you for watching", "the end", "uh", "um", "hmm", "mm")
@@ -191,8 +191,10 @@ class Ear(
             val wakeRec = Recognizer(m, 16000.0f, "[\"dummy\", \"hey dummy\", \"hay dummy\", \"[unk]\"]")
             val minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             @Suppress("MissingPermission")
-            val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO,
+            val rec = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 32000))
+            // let the phone lift quiet voices too
+            try { android.media.audiofx.AutomaticGainControl.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
             rec.startRecording()
             if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 rec.release(); wakeRec.close()
@@ -216,6 +218,19 @@ class Ear(
         carry = emptyList()
     }
 
+    // turns the volume up (with a safe ceiling) so quiet speech reaches Whisper at a good level
+    private fun amplify(b: ByteArray, g: Double): ByteArray {
+        if (g <= 1.05) return b
+        val o = ByteArray(b.size)
+        var i = 0
+        while (i + 1 < b.size) {
+            val v = (((b[i + 1].toInt() shl 8) or (b[i].toInt() and 255)).toShort().toInt() * g).toInt().coerceIn(-32768, 32767)
+            o[i] = (v and 255).toByte(); o[i + 1] = ((v shr 8) and 255).toByte()
+            i += 2
+        }
+        return o
+    }
+
     private fun rms(b: ByteArray): Double {
         var sum = 0.0
         var i = 0
@@ -234,7 +249,8 @@ class Ear(
         val pre = java.util.ArrayDeque<ByteArray>()
         val seg = ByteArrayOutputStream()
         var inSeg = false; var loudRun = 0; var quiet = 0
-        var floor = 200.0
+        var floor = 60.0
+        var speechLevel = 900.0        // how loud you usually are; she turns the volume up to match
         var wakeSeen = false
         try {
             while (running) {
@@ -244,12 +260,14 @@ class Ear(
                     inSeg = false; loudRun = 0; quiet = 0; seg.reset(); pre.clear(); wakeSeen = false
                     continue
                 }
-                val chunk = buf.copyOf(n)
-                val level = rms(chunk)
-                val threshold = floor * 2.3 + 250
-                val loud = level > threshold
+                val raw = buf.copyOf(n)
+                val level = rms(raw)
+                val loud = level > maxOf(110.0, floor * 1.8 + 40)         // quiet voices count too: no shouting
+                if (loud) speechLevel = (speechLevel * 0.97 + level * 0.03).coerceIn(150.0, 9000.0)
+                val gain = (4000.0 / speechLevel).coerceIn(1.0, 14.0)
+                val chunk = amplify(raw, gain)
                 if (!inSeg) {
-                    floor = (floor * 0.95 + level * 0.05).coerceIn(60.0, 3000.0)
+                    floor = (floor * 0.95 + level * 0.05).coerceIn(30.0, 3000.0)
                     pre.addLast(chunk); while (pre.size > 5) pre.removeFirst()
                     if (loud) loudRun++ else loudRun = 0
                     if (loudRun >= 2) {
@@ -385,7 +403,8 @@ class Ear(
         }
         val all = carry + w
         carry = emptyList()
-        if (hanging(all)) {                                              // "tell me about..." wait for the rest
+        val unfinished = !text.trimEnd().let { it.endsWith(".") || it.endsWith("?") || it.endsWith("!") } && all.size >= 3
+        if (hanging(all) || unfinished) {                                              // "tell me about..." wait for the rest
             carry = all
             say("hear", all.joinToString(" "))
             main.removeCallbacks(flushTask); main.postDelayed(flushTask, CARRY_MS)

@@ -58,7 +58,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         set(v) { prefs.edit().putBoolean("voiceOn", v).apply() }
 
     var voiceId: String
-        get() = prefs.getString("voiceId", "edge:en-US-AriaNeural") ?: "edge:en-US-AriaNeural"
+        get() = prefs.getString("voiceId", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural"
         set(v) { prefs.edit().putString("voiceId", v).apply() }
 
     init {
@@ -74,11 +74,11 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                 t.setPitch(1.05f)
                 t.setSpeechRate(0.98f)
                 t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) { onTalk(true) }
-                    override fun onDone(utteranceId: String?) { if (utteranceId == lastUtt) { busy = false; onTalk(false) } }
-                    override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == lastUtt) { busy = false; onTalk(false) } }
+                    override fun onStart(utteranceId: String?) { }
+                    override fun onDone(utteranceId: String?) { if (utteranceId == lastUtt) { val g = gen; main.post { next(g) } } }
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) { }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { if (utteranceId == lastUtt) { busy = false; onTalk(false) } }
+                    override fun onError(utteranceId: String?) { if (utteranceId == lastUtt) { val g = gen; main.post { next(g) } } }
                 })
                 ttsReady = true
             }
@@ -98,30 +98,71 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         speak("Hi, this is how I sound.", force = true)
     }
 
-    fun speak(text: String, force: Boolean = false) {
-        if (!on && !force) return
-        val mine = ++gen
-        busy = true
-        stopSound()
-        val id = voiceId
-        if (id.startsWith("edge:")) {
-            val clipped = text.take(900)
-            Thread {
-                try {
-                    val bytes = EdgeTts.synth(clipped, id.removePrefix("edge:"))
-                    note = ""
-                    main.post { if (mine == gen) play(bytes, mine, clipped) }
-                } catch (e: Exception) {
-                    note = "Natural voice could not be reached (" + (e.message ?: "unknown") + "), so she used the phone voice."
-                    main.post { if (mine == gen) phoneSpeak(clipped) }
-                }
-            }.start()
-        } else {
-            phoneSpeak(text)
+    // ---- speaking in pieces: the first sentence plays while the rest is still being written ----
+    private class Part(val text: String, val fut: java.util.concurrent.Future<ByteArray?>?)
+    private val parts = java.util.ArrayDeque<Part>()          // main thread only
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(3)
+    private var playing = false
+    private var ended = true
+
+    // starts a new thing to say (anything she was saying is cut off)
+    fun begin(force: Boolean = false) {
+        main.post {
+            if (!on && !force) return@post
+            gen++
+            parts.clear(); playing = false; ended = false; busy = true
+            stopSound()
+            onTalk(true)
         }
     }
 
-    private fun play(bytes: ByteArray, mine: Int, fallbackText: String) {
+    // adds the next piece; every piece is turned into sound at once, so there is no gap between pieces
+    fun part(text: String) {
+        main.post {
+            val t = text.trim()
+            if (t.isEmpty() || !busy || ended) return@post
+            val id = voiceId
+            if (id.startsWith("edge:")) {
+                val name = id.removePrefix("edge:")
+                val f = pool.submit<ByteArray?> {
+                    try { val b = EdgeTts.synth(t.take(700), name); note = ""; b }
+                    catch (e: Exception) { note = "Natural voice could not be reached (" + (e.message ?: "unknown") + "), so she used the phone voice."; null }
+                }
+                parts.add(Part(t, f))
+            } else parts.add(Part(t, null))
+            pump()
+        }
+    }
+
+    // no more pieces are coming
+    fun end() {
+        main.post {
+            if (!busy) return@post
+            ended = true
+            if (!playing && parts.isEmpty()) finishAll()
+        }
+    }
+
+    fun speak(text: String, force: Boolean = false) { begin(force); part(text); end() }
+
+    private fun finishAll() { busy = false; playing = false; onTalk(false) }
+
+    private fun pump() {
+        if (playing) return
+        val p = parts.poll()
+        if (p == null) { if (ended) finishAll(); return }
+        playing = true
+        val mine = gen
+        if (p.fut == null) { phonePart(p.text, mine); return }
+        Thread {
+            val b = try { p.fut.get(25, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null }
+            main.post { if (mine == gen) { if (b == null) phonePart(p.text, mine) else playBytes(b, mine, p.text) } }
+        }.start()
+    }
+
+    private fun next(mine: Int) { if (mine == gen) { playing = false; pump() } }
+
+    private fun playBytes(bytes: ByteArray, mine: Int, text: String) {
         try {
             val f = File(ctx.cacheDir, "voice.mp3")
             f.writeBytes(bytes)
@@ -133,44 +174,46 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                     .build()
             )
             mp.setDataSource(f.path)
-            mp.setOnCompletionListener { m -> m.release(); if (player === m) player = null; if (mine == gen) busy = false; onTalk(false) }
-            mp.setOnErrorListener { m, _, _ -> m.release(); if (player === m) player = null; if (mine == gen) busy = false; onTalk(false); true }
+            mp.setOnCompletionListener { m -> m.release(); if (player === m) player = null; next(mine) }
+            mp.setOnErrorListener { m, _, _ -> m.release(); if (player === m) player = null; next(mine); true }
             mp.prepare()
             player = mp
             mp.start()
-            onTalk(true)
         } catch (e: Exception) {
             note = "Could not play the voice (" + (e.message ?: "unknown") + "), so she used the phone voice."
-            if (mine == gen) phoneSpeak(fallbackText)
+            phonePart(text, mine)
         }
     }
 
-    private fun phoneSpeak(text: String) {
+    private fun phonePart(text: String, mine: Int) {
         val t = tts
-        if (t == null || !ttsReady) { busy = false; return }
+        if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
         lastUtt = "dummy-" + System.nanoTime()
         t.speak(text.take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 
     private fun stopSound() {
-        main.post {
-            try { player?.release() } catch (e: Exception) { }
-            player = null
-        }
+        try { player?.release() } catch (e: Exception) { }
+        player = null
         tts?.stop()
     }
 
     fun stop() {
-        gen++
-        busy = false
-        stopSound()
-        onTalk(false)
+        main.post {
+            gen++
+            parts.clear(); playing = false; ended = true
+            val was = busy
+            busy = false
+            stopSound()
+            if (was) onTalk(false)
+        }
     }
 
     fun shutdown() {
         gen++
         try { player?.release() } catch (e: Exception) { }
         tts?.stop(); tts?.shutdown()
+        pool.shutdownNow()
     }
 }
