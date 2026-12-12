@@ -56,6 +56,7 @@ class OverlayService : Service() {
     private var pageReady = false
     private var curMode = "idle"
     private val hideTask = Runnable { hide() }
+    private var lp: WindowManager.LayoutParams? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -144,6 +145,33 @@ class OverlayService : Service() {
         }
     }
 
+    // drag her anywhere; flick her off the side to send her away; a plain tap opens the app
+    private fun dragger(): View.OnTouchListener {
+        var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
+        return View.OnTouchListener { _, e ->
+            val p = lp ?: return@OnTouchListener true
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ox = p.x; oy = p.y; moved = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - sx; val dy = e.rawY - sy
+                    if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true
+                    if (moved) { p.x = ox + dx.toInt(); p.y = (oy + dy.toInt()).coerceAtLeast(0); try { wm.updateViewLayout(box, p) } catch (x: Exception) { } }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) openApp()
+                    else if (Math.abs(p.x) > resources.displayMetrics.widthPixels * 0.35) hide()
+                    else arm(14_000)
+                }
+            }
+            true
+        }
+    }
+
+    // she was heard wrongly or it was a false alarm: the floating orb goes away if it is only listening
+    fun cancelListening() {
+        main.post { if (curMode == "listening" && label?.visibility != View.VISIBLE) hide() }
+    }
+
     private fun arm(ms: Long) { main.removeCallbacks(hideTask); main.postDelayed(hideTask, ms) }
 
     private fun setMode(m: String) {
@@ -156,11 +184,13 @@ class OverlayService : Service() {
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else WindowManager.LayoutParams.TYPE_PHONE
-        val lp = WindowManager.LayoutParams(
+        val p = lp ?: WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(50) }
-        try { wm.addView(root, lp); attached = true } catch (e: Exception) { }
+        p.x = 0
+        lp = p
+        try { wm.addView(root, p); attached = true } catch (e: Exception) { }
     }
 
     private fun openApp() {
@@ -187,7 +217,7 @@ class OverlayService : Service() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
                 override fun onPageFinished(view: WebView?, url: String?) { pageReady = true; setMode(curMode) }
             }
-            setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_UP) openApp(); true }
+            setOnTouchListener(dragger())
             loadUrl("https://appassets.androidplatform.net/assets/orb.html")
         }
         val bg = GradientDrawable().apply { setColor(0xEE0A1E29.toInt()); cornerRadius = dp(18).toFloat() }
@@ -198,7 +228,7 @@ class OverlayService : Service() {
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = bg
             visibility = View.GONE
-            setOnClickListener { openApp() }
+            setOnTouchListener(dragger())
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

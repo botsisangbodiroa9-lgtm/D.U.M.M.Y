@@ -182,7 +182,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 @keyframes soulDrift{0%{transform:translate(-10%,10%) scale(.9)}50%{transform:translate(30%,-10%) scale(1.15)}100%{transform:translate(-10%,10%) scale(.9)}}
 
 #bubbleLog{transition:top .25s ease;position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(calc(100vw - 16px),720px);pointer-events:none}
-#bubbleLog .msg{position:relative;pointer-events:auto;align-self:stretch;max-width:100%;cursor:pointer}
+#bubbleLog .msg{touch-action:pan-y;position:relative;pointer-events:auto;align-self:stretch;max-width:100%;cursor:pointer}
 #bubbleLog .msg:not(.me){border-color:var(--mood);box-shadow:0 0 16px var(--mood),0 8px 20px #000a}
 #bubbleLog .msg.me{align-self:flex-end;max-width:88%}
 #bubbleLog .msg.fade{animation:bubbleFade .5s ease forwards}
@@ -588,7 +588,7 @@ const REASON = `- Answer first. Length follows the Reply length dial below, neve
 - To build something (code, page, plan), put it in one fenced code block with its language and keep the notes short.
 - If a file is attached, read all of it first.`;
 
-const SLEEP = /^\s*(ok(ay)?,? )?(bye( bye)?|goodbye|good ?night|sleep|take 5|take five|rest)\s*[.!]*\s*$/i;
+const SLEEP = /^\s*(ok(ay)?,? )?(bye( bye)?|goodbye|good ?night|(go to )?sleep|take 5|take five|rest|stop listening)( now| please)?\s*[.!]*\s*$/i;
 const state = {
   soul: SOUL, reasoning: REASON, tier: "default", tierPct: 55, traits: {}, mood: { ...BASE }, moodAt: Date.now(),
   history: [], learnedAt: 0, facts: [], diary: [], pick: null, flash: {}
@@ -672,6 +672,8 @@ const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and 
 - When a date appears, decide whether it is past, today or coming, and by how much. Use the CHECKED DATE FACTS when they are given.
 - If something does not add up, say so plainly and ask one short question. Never guess, never play along with a mistake.
 - Do not invent facts, events or memories. Check what a word really means before you answer it.
+- Stay on what the latest message says. Never change the subject: no food, hunger, sport, weather or people arriving unless the person mentioned them. Questions about the time, date or day are answered from NOW and TODAY above, directly.
+- If the message makes no sense (it may have been heard wrongly through the microphone), say "Sorry, I didn't catch that, say it again?" Never invent a meaning.
 - Answer exactly what was asked, nothing else. If the message looks cut off, unclear, or has no topic ("tell me about"), do not guess a topic: ask one short question like "About what?".
 - Never state names, scores, dates, squads or numbers unless the person told you, you remember them, or they are in the INTERNET facts. If you are not sure, say "I'm not sure". Facts from the internet can be wrong: if they are impossible (a player at the wrong club, a date that does not fit today), say they look unreliable instead of repeating them.
 - You are spoken out loud: plain sentences only. No markdown, no bullet points, no headings, no emoji. One to three short sentences unless the person asks for detail. No filler, no repeating what they said, no cheering ("Glad you found it interesting!").`;
@@ -1065,12 +1067,32 @@ function wireBubble(d, m) {
 function addBubble(m, anim) {
   const log = $("#bubbleLog");
   const d = el("div", "msg" + (m.role === "user" ? " me" : "") + (anim ? "" : " static")); rich(d, m.content); thoughtBtn(d, m);
-  wireBubble(d, m);
+  wireBubble(d, m); swipeAway(d); autoVanish(d, m.content);
   log.append(d);
   trimLog();
   return d;
 }
 // only two bubbles stay on screen: yours and hers. The older one fades away.
+// every bubble leaves by itself after you have had time to read it, or you can swipe it away
+function vanish(d) { if (!d || d.classList.contains("fade")) return; d.classList.add("fade"); setTimeout(() => d.remove(), 500); }
+function autoVanish(d, text) {
+  const ms = Math.min(30000, 6000 + String(text || d.textContent || "").length * 70);
+  clearTimeout(d._vt); d._vt = setTimeout(() => vanish(d), ms);
+}
+function swipeAway(d) {
+  let x0 = null, y0 = 0, dx = 0;
+  d.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dx = 0; });
+  d.addEventListener("pointermove", e => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    if (Math.abs(dx) > 12 && Math.abs(e.clientY - y0) < 40) { d.style.transition = "none"; d.style.transform = "translateX(" + dx + "px)"; d.style.opacity = String(Math.max(.2, 1 - Math.abs(dx) / 300)); }
+  });
+  const end = () => {
+    if (x0 === null) return; x0 = null;
+    if (Math.abs(dx) > 90) { d.style.transition = "transform .2s,opacity .2s"; d.style.transform = "translateX(" + (dx > 0 ? 500 : -500) + "px)"; d.style.opacity = "0"; setTimeout(() => d.remove(), 220); }
+    else { d.style.transition = "transform .2s,opacity .2s"; d.style.transform = ""; d.style.opacity = ""; }
+  };
+  d.addEventListener("pointerup", end); d.addEventListener("pointercancel", end);
+}
 function trimLog() {
   const live = [...$("#bubbleLog").children].filter(c => !c.classList.contains("fade"));
   while (live.length > 2) { const old = live.shift(); old.classList.add("fade"); setTimeout(() => old.remove(), 500); }
@@ -1124,13 +1146,13 @@ window.dummyHeard = function (text) { try { openWin(WIN.view); } catch (e) {} se
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
-  const text = { download: "loading her ears… " + detail + "%", wake: "● listening for “dummy”", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
+  const text = { download: "loading her ears… " + detail + "%", wake: "● resting: say “dummy” to wake her", awake: "● awake: she hears everything. Say “take five” to let her rest", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
   line.textContent = text; line.hidden = !text;
-  if (st === "wake") earWaiting = true; else if (st === "off" || st === "error") earWaiting = false;
+  if (st === "awake") earWaiting = true; else if (st === "wake" || st === "off" || st === "error") earWaiting = false;
   try {
     if (st === "hear" || st === "partial") { if (!busy && !speaking) Orb.set("listening"); }   // you are talking: she listens, she does not think
     else if (st === "heard" || st === "process") Orb.set("thinking");
-    else if (!busy && !speaking && (st === "wake" || st === "ignored" || st === "off")) restOrb();
+    else if (!busy && !speaking && (st === "wake" || st === "awake" || st === "ignored" || st === "off")) restOrb();
   } catch (e) {}
   if (tog) try { tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); } catch (e) {}
 };
@@ -1283,7 +1305,7 @@ async function askBack() {
   const reply = ["About what?", "Go on, about what?", "I'm listening. About what?"][Math.floor(Math.random() * 3)];
   const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
   const am = { role: "assistant", content: reply, t: Date.now() }; state.history.push(am);
-  rich(bubble, reply); wireBubble(bubble, am); pulseBar(); replyOut(reply);
+  rich(bubble, reply); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); replyOut(reply);
   earDone(false); await saveHist();
 }
 async function send(text) {
@@ -1336,7 +1358,7 @@ async function send(text) {
   reply = stripThoughts(reply);
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
-    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); pulseBar(); replyOut(reply);
+    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); replyOut(reply);
   } else bubble.remove();
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
   setTimeout(() => { if (Orb.mode() === "talking" && !speaking) restOrb(); }, 1200);

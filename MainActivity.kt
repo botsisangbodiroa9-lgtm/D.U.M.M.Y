@@ -120,6 +120,7 @@ class MainActivity : Activity() {
                 // her orb floats over other apps while you talk to her
                 if (!visible) when (state) {
                     "hear", "partial" -> OverlayService.instance?.orb("listening")
+                    "ignored" -> OverlayService.instance?.cancelListening()
                     "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
                 web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },

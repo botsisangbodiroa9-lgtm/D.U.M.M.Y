@@ -7,31 +7,35 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
+import android.os.Looper
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.TimeUnit
-import android.os.Looper
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
+import kotlin.math.sqrt
 
-// Her ears. One small offline model (Vosk) hears everything, all on the phone.
-//  - You say "hey dummy, what do you think about love?" in one breath.
-//    She cuts off the wake word and sends the rest as your message.
-//  - If you only say "dummy", she answers "Yes?" and takes your next sentence.
-//  - After she answers, she keeps listening for a few seconds, so no wake word is needed.
-//  - "take five" or "bye" sends her back to waiting.
-//  - Sentences without the wake word (and outside that window) are ignored.
+// Her ears.
+//  RESTING: the microphone is open, but only her name matters. A tiny offline model
+//           (Vosk) spots "dummy" / "hey dummy". Nothing else is kept or sent anywhere.
+//  AWAKE:   she hears everything you say, sentence by sentence. Groq Whisper writes each
+//           sentence down (accents, names, numbers: it gets them right). She stays awake
+//           until you say "take five", "sleep", "bye"..., or about 5 minutes of silence.
+//  She waits for you to finish (about 1.3 s of quiet), and waits longer when a sentence
+//  stops on a hanging word like "tell me about".
+//  The microphone stays open while she talks, but she throws that sound away.
 class Ear(
     private val act: Activity,
     private val speaker: Speaker,
@@ -41,48 +45,47 @@ class Ear(
     companion object {
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
-        private const val FOLLOW_UP_MS = 10_000L
-        private const val MAX_PCM = 16000 * 2 * 25
-        private const val QUIET_MS = 1500L        // normal pause before she answers
-        private const val SHORT_MS = 2200L        // one or two words: maybe more is coming
-        private const val HANGING_MS = 3500L      // sentence ends on "about", "the"...: she waits longer
+        private const val CHUNK = 4000                       // 125 ms of sound
+        private const val END_CHUNKS = 11                    // about 1.4 s of quiet ends a sentence
+        private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
+        private const val MIN_PCM = 16000 * 2 * 6 / 10       // shortest sentence worth sending: 0.6 s
+        private const val CARRY_MS = 5_000L                  // wait this long after a hanging sentence
+        private const val IDLE_SLEEP_MS = 5 * 60_000L        // awake but silent this long: go back to rest
         private val HANGING = setOf("about", "the", "a", "an", "and", "or", "but", "to", "of", "in", "on", "at", "for",
-            "with", "from", "by", "which", "who", "whom", "whose", "my", "your", "his", "her", "their", "our", "some",
-            "any", "if", "because", "so", "than", "as", "like", "is", "are", "was", "were", "into", "onto", "over",
-            "under", "between", "through", "that", "this", "these", "those", "what", "when", "where", "why", "how",
-            "i", "i'm", "you", "we", "they", "it", "its", "me", "can", "could", "would", "should", "will", "do", "does", "did")
-        private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a")
-        private val WAKE = Regex("^(dumm?(y|ie|ies|i|e)|dummy's|dumb(y|ie)?|dum|dami|dammy)$")
+            "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
+            "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
+        private val STARTERS = setOf("tell", "show", "give", "ask", "help", "remind", "explain")
+        private val WAKE = Regex("^(dumm?(y|ie|ies|i|e|ey)|dummy's|dumb(y|ie|i)?|dum|dami|dammy|dumi|dhumi)$")
+        private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a", "oh", "uh", "um")
+        // Whisper sometimes invents these out of noise
+        private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "thanks for watching", "thank you for watching", "the end", "uh", "um", "hmm", "mm")
     }
 
     private val prefs = act.getSharedPreferences("dummy", android.content.Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
 
-    // off | wake | busy
-    @Volatile var state = "off"
+    // off | rest | awake      (what the page is told: download, wake=resting, awake, hear, process, heard, ignored, off, error)
+    @Volatile var mode = "off"
         private set
 
     val wakeOn: Boolean get() = prefs.getBoolean("earWake", true)
 
     private var model: Model? = null
     private var downloading = false
-    private var vrec: Recognizer? = null
     private var worker: Thread? = null
     @Volatile private var running = false
-    @Volatile private var accepting = false
-    @Volatile private var followUntil = 0L
-    // raw sound of what you say, so Whisper can hear it properly
-    private val lock = Any()
-    private val pre = java.util.ArrayDeque<ByteArray>()      // last 3 s, only used by the sound thread
-    private val cap = ByteArrayOutputStream()
-    @Volatile private var capturing = false
-    private val http = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS).build()
-    private var lastPartial = ""
-    private val pending = ArrayList<String>()   // finished pieces of what you are saying
-    private var hearingSent = false
-    private val commitTask = Runnable { commitNow() }
+    @Volatile private var paused = false           // she is talking: throw the sound away
     private var afterPermission: (() -> Unit)? = null
-    private val busyTimeout = Runnable { goWaiting(false) }
+    private val whisperPool = Executors.newSingleThreadExecutor()
+    private val http = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
+
+    // main-thread state
+    private var carry: List<String> = emptyList()  // a sentence that stopped on a hanging word
+    private var queued: String? = null             // what you said while she was still answering
+    private var turnBusy = false
+    private val flushTask = Runnable { flushCarry() }
+    private val idleTask = Runnable { fallAsleep(true) }
+    private val busyTimeout = Runnable { turnBusy = false; queued = null }
 
     fun hasMic() = act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -99,7 +102,7 @@ class Ear(
             if (next != null) next() else resumeIfWanted()
         } else {
             prefs.edit().putBoolean("earWake", false).apply()
-            state = "off"
+            mode = "off"
             say("error", "She needs the microphone. Allow it in Android settings, then switch Always listening on.")
         }
     }
@@ -108,19 +111,17 @@ class Ear(
 
     fun setWake(on: Boolean) {
         prefs.edit().putBoolean("earWake", on).apply()
-        if (on) startWake() else { stopVosk(); main.removeCallbacks(busyTimeout); state = "off"; say("off", "") }
+        if (on) startWake() else { stopListening(); mode = "off"; say("off", "") }
     }
 
     // called when the app opens: carry on listening
-    fun resumeIfWanted() { if (wakeOn && state == "off" && hasMic()) startWake() }
-
-    // ---- listening ------------------------------------------------------------
+    fun resumeIfWanted() { if (wakeOn && mode == "off" && hasMic()) startWake() }
 
     private fun startWake() {
         if (!wakeOn) return
         if (!hasMic()) { askMic { startWake() }; return }
-        if (state == "wake" || state == "busy") return
-        ensureModel { beginVosk() }
+        if (mode != "off") return
+        ensureModel { beginListening() }
     }
 
     private fun ensureModel(ready: () -> Unit) {
@@ -180,25 +181,26 @@ class Ear(
         File(dir, "ready").writeText("ok")
     }
 
-    private fun beginVosk() {
+    // ---- the microphone ---------------------------------------------------------
+
+    private fun beginListening() {
         val m = model ?: return
         if (!wakeOn || !hasMic() || worker != null) return
         try {
-            val r = Recognizer(m, 16000.0f)
+            // this recognizer only knows her name: very good at spotting it, nothing else
+            val wakeRec = Recognizer(m, 16000.0f, "[\"dummy\", \"hey dummy\", \"hay dummy\", \"[unk]\"]")
             val minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             @Suppress("MissingPermission")
             val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 16000))
+                AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 32000))
             rec.startRecording()
             if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                rec.release(); r.close()
+                rec.release(); wakeRec.close()
                 say("error", "The microphone is being used by another app."); return
             }
-            accepting = true; running = true; capturing = false
-            synchronized(lock) { cap.reset() }
-            pre.clear()
-            vrec = r; state = "wake"; lastPartial = ""
-            val t = Thread { loop(r, rec) }
+            running = true; paused = false
+            mode = "rest"
+            val t = Thread { loop(rec, wakeRec) }
             worker = t; t.start()
             say("wake", "")
         } catch (e: Exception) {
@@ -206,138 +208,97 @@ class Ear(
         }
     }
 
-    // the sound thread: feeds the offline ears (to catch her name) and keeps the raw sound
-    private fun loop(r: Recognizer, rec: AudioRecord) {
-        val buf = ByteArray(4000)
+    private fun stopListening() {
+        running = false
+        val t = worker; worker = null
+        try { t?.join(800) } catch (e: Exception) { }
+        main.removeCallbacks(flushTask); main.removeCallbacks(idleTask)
+        carry = emptyList()
+    }
+
+    private fun rms(b: ByteArray): Double {
+        var sum = 0.0
+        var i = 0
+        val n = b.size / 2
+        while (i < n) {
+            val v = ((b[2 * i + 1].toInt() shl 8) or (b[2 * i].toInt() and 255)).toShort().toInt()
+            sum += v.toDouble() * v
+            i++
+        }
+        return if (n == 0) 0.0 else sqrt(sum / n)
+    }
+
+    // The sound thread. It cuts the sound into sentences by loudness (quiet for ~1.4 s = sentence over).
+    private fun loop(rec: AudioRecord, wakeRec: Recognizer) {
+        val buf = ByteArray(CHUNK)
+        val pre = java.util.ArrayDeque<ByteArray>()
+        val seg = ByteArrayOutputStream()
+        var inSeg = false; var loudRun = 0; var quiet = 0
+        var floor = 200.0
+        var wakeSeen = false
         try {
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
+                if (paused || mode == "off") {                // she is talking: forget everything
+                    inSeg = false; loudRun = 0; quiet = 0; seg.reset(); pre.clear(); wakeSeen = false
+                    continue
+                }
                 val chunk = buf.copyOf(n)
-                if (capturing) synchronized(lock) { if (cap.size() < MAX_PCM) cap.write(chunk) }
-                else { pre.addLast(chunk); while (pre.size > 24) pre.removeFirst() }
-                if (r.acceptWaveForm(chunk, n)) onFinalText(r.result) else partial(r.partialResult)
+                val level = rms(chunk)
+                val threshold = floor * 2.3 + 250
+                val loud = level > threshold
+                if (!inSeg) {
+                    floor = (floor * 0.95 + level * 0.05).coerceIn(60.0, 3000.0)
+                    pre.addLast(chunk); while (pre.size > 5) pre.removeFirst()
+                    if (loud) loudRun++ else loudRun = 0
+                    if (loudRun >= 2) {
+                        inSeg = true; quiet = 0; wakeSeen = false
+                        seg.reset(); for (c in pre) seg.write(c)
+                        if (mode == "rest") { wakeRec.reset(); for (c in pre) wakeRec.acceptWaveForm(c, c.size) }
+                        pre.clear()
+                        if (mode == "awake") main.post { if (mode == "awake") say("hear", "") }
+                    }
+                } else {
+                    seg.write(chunk)
+                    if (loud) quiet = 0 else quiet++
+                    if (mode == "rest" && !wakeSeen) {
+                        val j = if (wakeRec.acceptWaveForm(chunk, n)) wakeRec.result else wakeRec.partialResult
+                        val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
+                        if (t.split(" ").any { WAKE.matches(it) }) { wakeSeen = true; main.post { say("hear", "") } }   // her orb appears at once
+                    }
+                    if (quiet >= END_CHUNKS || seg.size() >= MAX_PCM) {
+                        val audio = seg.toByteArray()
+                        val heardName = wakeSeen
+                        inSeg = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false
+                        if (audio.size >= MIN_PCM) main.post { onSentence(audio, heardName) }
+                        else main.post { if (mode == "rest") say("ignored", "") }
+                    }
+                }
             }
         } catch (e: Exception) {
             main.post { say("error", "Microphone problem: " + (e.message ?: "unknown")) }
         } finally {
             try { rec.stop() } catch (e: Exception) { }
             try { rec.release() } catch (e: Exception) { }
-            try { r.close() } catch (e: Exception) { }
+            try { wakeRec.close() } catch (e: Exception) { }
         }
     }
 
-    private fun startCapture() {
-        if (capturing) return
-        synchronized(lock) { cap.reset(); for (c in pre) cap.write(c) }
-        pre.clear()
-        capturing = true
-    }
+    // ---- one sentence has been heard -------------------------------------------
 
-    private fun grab(): ByteArray {
-        capturing = false
-        return synchronized(lock) { val b = cap.toByteArray(); cap.reset(); b }
-    }
-
-    private fun stopVosk() {
-        accepting = false; running = false
-        val t = worker; worker = null
-        try { t?.join(600) } catch (e: Exception) { }
-        vrec = null
-        main.removeCallbacks(commitTask)
-        pending.clear(); hearingSent = false
-        capturing = false
-    }
-
-    // ---- what she hears -------------------------------------------------------
-
-    private fun words(json: String?, key: String): List<String> {
-        if (json == null) return emptyList()
-        val t = try { JSONObject(json).optString(key, "") } catch (e: Exception) { "" }
-        return t.lowercase().split(" ").filter { it.isNotEmpty() }
-    }
-
-    // live view of what she is hearing. While you are still talking, she never answers.
-    private fun partial(json: String?) {
-        if (!accepting) return
-        val w = words(json, "partial")
-        if (w.isEmpty()) return
-        val t = w.joinToString(" ")
-        if (t == lastPartial) return
-        lastPartial = t
-        if (!capturing && (withoutWake(w) != null || System.currentTimeMillis() < followUntil)) startCapture()
-        main.post {
-            if (state != "wake") return@post
-            main.removeCallbacks(commitTask)          // you are still speaking: keep waiting
-            val mine = pending.isNotEmpty() || withoutWake(w) != null || System.currentTimeMillis() < followUntil
-            if (mine && !hearingSent) { hearingSent = true; say("hear", t) }   // orb wakes up at once
-            say("partial", t)
-        }
-    }
-
-    // finds the wake word and returns what is left; null if it was not said
-    private fun withoutWake(w: List<String>): List<String>? {
-        for (i in 0 until minOf(4, w.size)) {
-            if (WAKE.matches(w[i]) && w.subList(0, i).all { it in FILLER }) {
-                var cut = i + 1
-                if (cut < w.size && w[i] in setOf("dumb", "dum") && w[cut] == "me") cut++
-                return w.drop(cut)
-            }
-        }
-        if (w.size >= 2 && WAKE.matches(w.last())) return w.dropLast(1)
-        return null
-    }
-
-    private fun onFinalText(json: String?) {
-        if (!accepting) return
-        val w = words(json, "text")
-        if (w.isEmpty()) return
-        if (!capturing && (withoutWake(w) != null || System.currentTimeMillis() < followUntil)) startCapture()
-        main.post { if (state == "wake") collect(w) }
-    }
-
-    // pieces of your sentence are collected here until you have really finished
-    private fun collect(w: List<String>) {
-        val mine = pending.isNotEmpty() || withoutWake(w) != null || System.currentTimeMillis() < followUntil
-        if (!mine) { grab(); say("ignored", w.joinToString(" ")); return }
-        pending.addAll(w)
-        if (!hearingSent) { hearingSent = true; say("hear", pending.joinToString(" ")) }
-        say("partial", pending.joinToString(" "))
-        main.removeCallbacks(commitTask)
-        main.postDelayed(commitTask, patience())
-    }
-
-    // how long to stay quiet before answering
-    private fun patience(): Long {
-        val all = pending.toList()
-        val rest = withoutWake(all) ?: all
-        if (rest.isEmpty()) return QUIET_MS                 // only her name
-        val last = rest.last()
-        val first = rest.first()
-        return when {
-            last in HANGING -> HANGING_MS
-            rest.size >= 2 && first in setOf("tell", "show", "give", "ask", "help", "remind", "explain") && rest.size < 4 -> HANGING_MS
-            rest.size < 3 -> SHORT_MS
-            else -> QUIET_MS
-        }
-    }
-
-    private fun commitNow() {
-        if (state != "wake" || pending.isEmpty()) { pending.clear(); return }
-        val vw = pending.toList()
-        pending.clear(); hearingSent = false
-        val pcm = grab()
+    private fun onSentence(audio: ByteArray, heardName: Boolean) {
+        if (mode == "off") return
+        if (mode == "rest" && !heardName) return                // not for her: never sent anywhere
         val key = prefs.getString("groqKey", "") ?: ""
-        val inFollow = System.currentTimeMillis() < followUntil
-        if (key.isBlank() || pcm.size < 12_000) { decide(vw, null, inFollow); return }
-        // she has stopped hearing you; now Whisper writes down what you really said
-        stopVosk(); state = "busy"
+        if (key.isBlank()) { say("error", "Put your Groq key in Personality first, so she can hear you clearly."); return }
         say("process", "")
-        main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 90_000)
-        Thread {
-            val text = try { whisper(key, pcm) } catch (e: Exception) { null }
-            main.post { if (state == "busy") decide(vw, text, inFollow) }
-        }.start()
+        main.removeCallbacks(flushTask)
+        val wasRest = mode == "rest"
+        whisperPool.execute {
+            val text = try { whisper(key, audio) } catch (e: Exception) { null }
+            main.post { gotText(text, wasRest) }
+        }
     }
 
     private fun wav(pcm: ByteArray): ByteArray {
@@ -350,94 +311,130 @@ class Ear(
         return o.toByteArray()
     }
 
-    // Groq Whisper: writes down exactly what you said. Returns null if it could not.
+    // Groq Whisper writes down exactly what was said. "" means it was only noise; null means it failed.
     private fun whisper(key: String, pcm: ByteArray): String? {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("model", "whisper-large-v3-turbo")
             .addFormDataPart("language", "en")
             .addFormDataPart("temperature", "0")
-            .addFormDataPart("response_format", "json")
-            .addFormDataPart("prompt", "Hey Dummy, a person speaking to their AI companion called Dummy. South African English.")
+            .addFormDataPart("response_format", "verbose_json")
+            .addFormDataPart("prompt", "Hey Dummy, what's on my calendar today? What time is it? Take five.")
             .addFormDataPart("file", "speech.wav", wav(pcm).toRequestBody("audio/wav".toMediaType()))
             .build()
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
             .header("Authorization", "Bearer $key").post(body).build()
         http.newCall(req).execute().use { res ->
             if (!res.isSuccessful) return null
-            return JSONObject(res.body?.string() ?: return null).optString("text", "").trim().ifEmpty { null }
+            val j = JSONObject(res.body?.string() ?: return null)
+            val text = j.optString("text", "").trim()
+            val segs = j.optJSONArray("segments")
+            if (segs != null && segs.length() > 0) {
+                var allSilent = true; var lp = 0.0
+                for (k in 0 until segs.length()) {
+                    val s = segs.getJSONObject(k)
+                    if (s.optDouble("no_speech_prob", 0.0) < 0.6) allSilent = false
+                    lp += s.optDouble("avg_logprob", 0.0)
+                }
+                if (allSilent || lp / segs.length() < -1.4) return ""
+            }
+            return text
         }
     }
 
     private fun norm(t: String): List<String> =
         t.lowercase().replace(Regex("[^a-z0-9' ]"), " ").split(" ").filter { it.isNotEmpty() }
 
-    // Whisper sometimes invents these from silence or noise
-    private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "thanks for watching", "thank you for watching", "okay", "the end")
-
-    private fun decide(vw: List<String>, wtext: String?, inFollowUp: Boolean) {
-        var wt = if (wtext != null) norm(wtext) else null
-        if (wt != null && (wt.isEmpty() || wt.joinToString(" ") in PHANTOM)) wt = null
-        val w = wt ?: vw
-        val whole = w.joinToString(" ")
-        var after = withoutWake(w)
-        // Whisper may drop her name; the offline ears did hear it, so the whole text is the message
-        if (after == null && wt != null && withoutWake(vw) != null) after = wt
-        when {
-            after != null && after.isEmpty() -> {
-                say("heard", whole)
-                stopVosk(); state = "busy"
-                speaker.speak("Yes?", force = true)
-                resumeWhenQuiet(true)
+    // finds her name and returns what is left; null if the name was not said
+    private fun withoutWake(w: List<String>): List<String>? {
+        for (i in 0 until minOf(4, w.size)) {
+            if (WAKE.matches(w[i]) && w.subList(0, i).all { it in FILLER }) {
+                var cut = i + 1
+                if (cut < w.size && w[i] in setOf("dumb", "dum") && w[cut] == "me") cut++
+                return w.drop(cut)
             }
-            after != null || inFollowUp -> {
-                val cmd = (after ?: w).joinToString(" ").trim()
-                if (cmd.length < 2) { say("ignored", whole); if (state == "busy") goWaiting(inFollowUp); return }
-                say("heard", cmd)
-                stopVosk(); state = "busy"
-                main.removeCallbacks(busyTimeout)
-                main.postDelayed(busyTimeout, 90_000)
-                heard(cmd)
-            }
-            else -> { say("ignored", whole); if (state == "busy") goWaiting(false) }
         }
+        if (w.size >= 2 && WAKE.matches(w.last())) return w.dropLast(1)
+        return null
     }
 
-    // ---- after she has answered ------------------------------------------------
+    // a sentence that stops on a hanging word ("tell me about", "what is the") is not finished
+    private fun hanging(w: List<String>): Boolean {
+        if (w.isEmpty()) return false
+        if (w.last() in HANGING) return true
+        return w.size <= 2 && w.first() in STARTERS && (w.size == 1 || w.last() == "me")
+    }
 
-    // the page says the turn is over; when she has finished speaking, listen again
+    private fun gotText(text: String?, wasRest: Boolean) {
+        if (mode == "off") return
+        if (text == null) { say("error", "I could not hear that clearly (check your internet)."); return }
+        var w = norm(text)
+        if (w.isEmpty() || w.joinToString(" ") in PHANTOM) { say("ignored", ""); return }
+        val shown = w.joinToString(" ")
+        if (wasRest) {
+            val after = withoutWake(w)
+            if (after == null) { say("ignored", shown); return }          // false alarm: it was not her name
+            mode = "awake"; say("awake", "")
+            scheduleIdle()
+            w = after
+            if (w.isEmpty()) { say("heard", "dummy"); speaker.speak("Yes?", force = true); return }
+        } else {
+            scheduleIdle()
+            val after = withoutWake(w)
+            if (after != null) w = after
+            if (w.isEmpty()) { speaker.speak("Yes?", force = true); return }
+        }
+        val all = carry + w
+        carry = emptyList()
+        if (hanging(all)) {                                              // "tell me about..." wait for the rest
+            carry = all
+            say("hear", all.joinToString(" "))
+            main.removeCallbacks(flushTask); main.postDelayed(flushTask, CARRY_MS)
+            return
+        }
+        send(all.joinToString(" "))
+    }
+
+    private fun flushCarry() {
+        if (carry.isEmpty()) return
+        val c = carry.joinToString(" "); carry = emptyList()
+        send(c)
+    }
+
+    private fun send(cmd: String) {
+        if (turnBusy) { queued = ((queued ?: "") + " " + cmd).trim(); return }
+        turnBusy = true
+        main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 90_000)
+        say("heard", cmd)
+        heard(cmd)
+    }
+
+    // ---- going to sleep, coming back --------------------------------------------
+
+    private fun scheduleIdle() { main.removeCallbacks(idleTask); main.postDelayed(idleTask, IDLE_SLEEP_MS) }
+
+    private fun fallAsleep(quiet: Boolean) {
+        main.removeCallbacks(idleTask); main.removeCallbacks(flushTask)
+        carry = emptyList(); queued = null
+        if (mode == "awake") { mode = "rest"; say("wake", "") }
+    }
+
+    // the page says her answer is finished. rest = you told her to sleep.
     fun turnDone(rest: Boolean) {
-        if (state != "busy") return
         main.removeCallbacks(busyTimeout)
-        resumeWhenQuiet(!rest)
+        turnBusy = false
+        if (rest) { fallAsleep(false); return }
+        scheduleIdle()
+        val q = queued
+        if (q != null) { queued = null; send(q) }
     }
 
-    private fun resumeWhenQuiet(followUp: Boolean) {
-        main.removeCallbacks(busyTimeout)
-        main.postDelayed(busyTimeout, 90_000)
-        waitForSilence(0) { goWaiting(followUp) }
-    }
-
-    private fun waitForSilence(waited: Int, then: () -> Unit) {
-        if (!speaker.busy || waited > 60_000) main.postDelayed(then, 500)
-        else main.postDelayed({ waitForSilence(waited + 300, then) }, 300)
-    }
-
-    private fun goWaiting(followUp: Boolean) {
-        main.removeCallbacks(busyTimeout)
-        stopVosk()
-        state = "off"
-        followUntil = if (followUp) System.currentTimeMillis() + FOLLOW_UP_MS else 0L
-        say("off", "")
-        if (wakeOn) startWake()
-    }
-
-    // she must not hear herself
-    fun onSpeakStart() { if (state == "wake") { stopVosk(); state = "off"; say("off", "") } }
-    fun onSpeakEnd() { if (state == "off" && wakeOn && model != null) main.postDelayed({ startWake() }, 600) }
+    // she must not hear herself: the microphone stays open but the sound is thrown away
+    fun onSpeakStart() { paused = true }
+    fun onSpeakEnd() { main.postDelayed({ if (!speaker.busy) paused = false }, 700) }
 
     fun shutdown() {
         main.removeCallbacksAndMessages(null)
-        stopVosk()
+        stopListening()
         try { model?.close() } catch (e: Exception) { }
         model = null
     }
