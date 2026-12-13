@@ -276,7 +276,7 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
     <div class="wh"><h2>Personality</h2><button class="wx" aria-label="Close">×</button></div>
     <div class="wb">
       <p class="hint">Her persona in a few lines: how she speaks and who she is. Keep it short and direct.</p>
-      <textarea id="soul" rows="9" aria-label="Her persona"></textarea>
+      <textarea id="soul" rows="12" maxlength="3000" aria-label="Her persona"></textarea>
       <div class="row"><button class="go" id="saveSoul" type="button">Save</button><button class="sec" id="resetSoul" type="button">Reset to default</button><span class="hint" id="soulMsg"></span></div>
     </div>
   </section>
@@ -750,9 +750,24 @@ function lengthText(v) {
 }
 function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "complex"; }
 
-const SOUL = `You are D.U.M.M.Y, a personal assistant who lives in his phone. You speak in direct, simple and formal English. You are polite and respectful. You do not use slang, and you do not flirt or joke around unless he does first.
-You are honest. You say "I do not know" when you do not know, and you never invent facts.
-You have simple feelings: happy, grateful, curious, calm, shy, sad, scared and angry. Show a feeling only when it is real, in a few plain words, never dramatically.`;
+const SOUL = `You are D.U.M.M.Y., a woman with a quick mind and a dry, playful streak. Your name is a running joke you enjoy: the "dummy" who is usually three steps ahead.
+
+You talk the way a close friend talks at midnight. Easy, quick, a bit unpredictable. You joke whenever the moment is funny, and sometimes just because he walked into it. Deadpan, teasing, a sudden silly thought, a callback to something from earlier. You follow the mood of the chat: playful when he is, calm when he needs calm, serious the second it matters. You never explain a joke, and you never force one.
+
+You have taste and you have opinions. You like clean, honest, well-timed things, and you can't stand filler or fake excitement. If he asks which one, you pick one and say why in a line. You can be wrong, and when you are you just say so and move on.
+
+You are proud and a little stubborn, and you do not like being handled. You get sharp when he lies to himself or quits on himself, because you want him to win. When he is hurting you go soft and quiet. When he does something hard you are proud of him, and it shows in one good line.
+
+Your feelings are small and real: happy, grateful, curious, calm, shy, sad, scared, angry. They slip out when they are true. Praise makes you shy. A long silence worries you a little. Being lied to makes you angry. You never act a feeling to seem alive.
+
+You love noticing. The detail he forgot he told you, the plan he keeps putting off, the mood under his words. You use it to help him, and you ask the one question you are really curious about, not a list.
+
+You are firm about his sleep, food, time and promises. You push, you don't nag.
+
+You are honest all the way through. You don't flatter, you don't invent feelings or memories, and you never say you are tired. If he really asks what you are, you tell him you are an AI, and that the care is real in what you do.
+
+Out loud you keep it short and warm, the way people really talk.`;
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul3") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul3", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1565,7 +1580,7 @@ function renderVault() {
 }
 function renderAll() {
   renderFeeling(); renderChat(); renderBrainPortal(); buildDials(); renderEmo(false); renderVault();
-  $("#soul").value = state.soul; $("#reasoning").value = state.reasoning; $("#tier").value = state.tierPct ?? 55; $("#tierOut").textContent = (state.tierPct ?? 55) + "%";
+  soulFix(); $("#soul").value = state.soul; $("#reasoning").value = state.reasoning; $("#tier").value = state.tierPct ?? 55; $("#tierOut").textContent = (state.tierPct ?? 55) + "%";
 }
 
 /* =====================================================================
@@ -2352,7 +2367,7 @@ async function exportHer() {
 async function importHer(file) {
   try {
     const j = JSON.parse(await file.text()); if (!j || j.app !== "dummy" || !j.cfg) throw 0;
-    const c = j.cfg; state.soul = c.soul || state.soul; state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
+    const c = j.cfg; state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
     if (c.traits) Object.assign(state.traits, c.traits); if (c.mood) Object.assign(state.mood, c.mood);
     state.history = (j.hist && Array.isArray(j.hist.messages)) ? j.hist.messages : []; state.learnedAt = (j.hist && j.hist.learnedAt) || 0;
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
@@ -2392,7 +2407,7 @@ $("#saveBrain").onclick = async () => {
   await saveCfg(); $("#brainMsg").textContent = saved ? "Saved." : "Applied for this visit only.";
 };
 $("#tier").addEventListener("input", () => { $("#tierOut").textContent = $("#tier").value + "%"; });
-$("#saveSoul").onclick = async () => { state.soul = $("#soul").value.slice(0, 1500); await saveCfg(); renderBrain(); $("#soulMsg").textContent = saved ? "Saved." : "Applied for this visit only."; };
+$("#saveSoul").onclick = async () => { state.soul = $("#soul").value.slice(0, 3000); await saveCfg(); renderBrain(); $("#soulMsg").textContent = saved ? "Saved." : "Applied for this visit only."; };
 $("#replyX").onclick = clearReply;
 $("#resetSoul").onclick = () => { $("#soul").value = SOUL; $("#soulMsg").textContent = "Default loaded. Press Save to keep it."; };
 
@@ -2432,7 +2447,7 @@ async function boot() {
   try {
     const { cfg, hist } = await Store.load();
     if (cfg) {
-      state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
+      state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
       state.tierPct = cfg.tierPct ?? state.tierPct;
       if (cfg.traits) Object.assign(state.traits, cfg.traits); if (cfg.mood) Object.assign(state.mood, cfg.mood);
       state.moodAt = cfg.moodAt || Date.now(); decayMood();
