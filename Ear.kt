@@ -92,7 +92,7 @@ class Ear(
     @Volatile private var paused = false           // she is talking: throw the sound away
     private var afterPermission: (() -> Unit)? = null
     private val whisperPool = Executors.newSingleThreadExecutor()
-    private val http = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
+    private val http = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
 
     // main-thread state
     private var carry: List<String> = emptyList()  // a sentence that stopped on a hanging word
@@ -355,10 +355,44 @@ class Ear(
 
     private val RETRY = "\u0000retry"
 
+    @Volatile private var whyFail = ""
+
+    // tries every Groq key; if all of them fail she still hears you through the offline ears on the phone
     private fun whisper(keys: List<String>, pcm: ByteArray): String? {
         val sound = wav(pcm)
-        for (k in keys) { val r = whisperOnce(k, sound); if (r != RETRY) return r }
-        return null
+        whyFail = ""
+        for (k in keys) {
+            val r = try { whisperOnce(k, sound) } catch (e: Exception) { whyFail = "network: " + (e.message ?: "no connection"); null }
+            if (r != null && r != RETRY) return r
+        }
+        return offline(pcm)
+    }
+
+    // free-form offline listening with the model already on the phone (less exact than Whisper, but never silent)
+    private fun offline(pcm: ByteArray): String? {
+        val m = model ?: return null
+        return try {
+            val r = Recognizer(m, 16000f)
+            r.acceptWaveForm(pcm, pcm.size)
+            val t = JSONObject(r.finalResult).optString("text", "").trim()
+            r.close()
+            if (t.isEmpty()) "" else t
+        } catch (e: Exception) { null }
+    }
+
+    // one short real test of a Groq key against the hearing service: answers in plain words
+    fun testKey(key: String): String {
+        return try {
+            val silence = wav(ByteArray(16000))
+            val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("model", "whisper-large-v3-turbo")
+                .addFormDataPart("file", "t.wav", silence.toRequestBody("audio/wav".toMediaType())).build()
+            val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions").header("Authorization", "Bearer $key").post(body).build()
+            http.newCall(req).execute().use { res ->
+                val b = (res.body?.string() ?: "").take(160)
+                if (res.isSuccessful) "ok" else "HTTP " + res.code + " " + b
+            }
+        } catch (e: Exception) { "no connection: " + (e.message ?: "unknown") }
     }
 
     // Groq Whisper writes down exactly what was said. "" means it was only noise; null means it failed.
@@ -374,8 +408,11 @@ class Ear(
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
             .header("Authorization", "Bearer $key").post(body).build()
         http.newCall(req).execute().use { res ->
-            if (res.code == 429 || res.code == 401) return RETRY
-            if (!res.isSuccessful) return null
+            if (!res.isSuccessful) {
+                val b = (res.body?.string() ?: "").take(120)
+                whyFail = "Groq said " + res.code + (if (res.code == 401) " (key not accepted)" else if (res.code == 429) " (limit reached)" else "") + " " + b
+                return RETRY
+            }
             val j = JSONObject(res.body?.string() ?: return null)
             val text = j.optString("text", "").trim()
             val segs = j.optJSONArray("segments")
@@ -422,7 +459,7 @@ class Ear(
     private fun gotText(text: String?, wasRest: Boolean) {
         inflight = maxOf(0, inflight - 1)
         if (mode == "off") return
-        if (text == null) { say("error", "I could not hear that clearly (check your internet)."); kickCarry(); return }
+        if (text == null) { say("error", "Hearing failed: " + (if (whyFail.isEmpty()) "no answer from Groq and the offline ears are not ready" else whyFail)); kickCarry(); return }
         var w = norm(text)
         if (w.isEmpty() || w.joinToString(" ") in PHANTOM) { say("ignored", ""); kickCarry(); return }
         val shown = w.joinToString(" ")

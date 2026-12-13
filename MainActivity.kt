@@ -99,6 +99,13 @@ class MainActivity : Activity() {
                 runOnUiThread { web.evaluateJavascript("window.dummyNet&&dummyNet(" + id + "," + status + "," + org.json.JSONObject.quote(text) + ")", null) }
             }.start()
         }
+        // tests one Groq key for hearing; the answer comes back to dummyKeyTest(index, text)
+        @JavascriptInterface fun testWhisper(i: Int, key: String) {
+            Thread {
+                val r = ear.testKey(key.trim())
+                runOnUiThread { web.evaluateJavascript("window.dummyKeyTest&&dummyKeyTest(" + i + "," + org.json.JSONObject.quote(r) + ")", null) }
+            }.start()
+        }
         @JavascriptInterface fun setKey(k: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("groqKey", k).apply() }
         @JavascriptInterface fun turnDone(rest: Boolean) { runOnUiThread { ear.turnDone(rest) } }
 

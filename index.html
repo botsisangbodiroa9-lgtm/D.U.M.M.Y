@@ -266,7 +266,8 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
       <div hidden><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
       <div hidden><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
-      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Groq (console.groq.com/keys) and Mistral (console.mistral.ai/api-keys). Hearing you and internet search need a Groq key. She uses the keys from the top down and moves to the next when one runs out.</p><div id="keyRows"></div><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
+      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Groq (console.groq.com/keys) and Mistral (console.mistral.ai/api-keys). Hearing you and internet search need a Groq key. She uses the keys from the top down and moves to the next when one runs out.</p><div id="keyRows"></div>
+      <div class="row" style="margin:6px 0"><button class="sec" id="keyTest" type="button">Test my keys</button></div><pre id="keyTestOut" class="hint" style="white-space:pre-wrap;margin:0 0 8px"></pre><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <details id="powers" hidden style="margin-bottom:8px"><summary class="l" style="cursor:pointer">Her phone powers</summary><div id="powersBody" style="margin-top:6px"></div></details>
       <div id="earRow" hidden><div class="row" style="margin-bottom:8px"><button class="sec" id="earTog" type="button">Always listening: off</button></div>
@@ -725,9 +726,8 @@ const Life = {
   tick() {
     const t = {}, hr = new Date().getHours(), e = Energy.pct(), lastU = [...state.history].reverse().find(m => m.role === "user");
     const gap = lastU ? (Date.now() - lastU.t) / 3600000 : 0, up = (k, v) => { t[k] = Math.max(t[k] || 0, v); };
-    const jit = () => (Math.random() - 0.5) * 8;                  // no two moments feel exactly alike
-    if (e < 30) { up("worry", (30 - e) * 2 + jit()); up("panic", (22 - e) * 2.6 + jit()); }
-    try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0 && b.level < 25 && !b.charging) { up("worry", (25 - b.level) * 2.4 + jit()); up("protective", (25 - b.level) * 3 + 20); up("panic", (12 - b.level) * 3); } } catch (x) {}
+    if (e < 30) { up("worry", (30 - e) * 2); up("panic", (22 - e) * 2.6); }
+    try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0 && b.level < 25 && !b.charging) { up("worry", (25 - b.level) * 2.4); up("protective", (25 - b.level) * 3 + 20); up("panic", (12 - b.level) * 3); } } catch (x) {}
     if (hr < 4 && gap < 1) { up("protective", 66); up("worry", 36); }
     if (gap > 3 && gap < 40) up("loneliness", Math.min(55, 10 + gap * 5));
     if (e >= 60 && gap < 1 && hr >= 6 && hr < 22) up("joy", 52);
@@ -1281,6 +1281,30 @@ function swipeAway(d) {
   };
   d.addEventListener("pointerup", end); d.addEventListener("pointercancel", end);
 }
+
+// real test of every saved key: one tiny call each, the answer is shown exactly as the service gave it
+window.dummyKeyTest = (i, text) => { const f = window.__keyTest && window.__keyTest[i]; if (f) { delete window.__keyTest[i]; f(text); } };
+async function testKeys() {
+  const out = $("#keyTestOut"); if (!out) return;
+  const rows = GroqMind.rows(); if (!rows.length) { out.textContent = "No key is saved yet."; return; }
+  out.textContent = "Testing…"; const lines = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i], name = PROV[r.p].label + " (row " + (i + 1) + ")";
+    try {
+      const url = r.p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : PROV[r.p].url;
+      const body = JSON.stringify({ model: PROV[r.p].quick, messages: [{ role: "user", content: "Say ok." }], max_tokens: 5 });
+      const res = await NativeNet.post(url, { Authorization: "Bearer " + r.k, "Content-Type": "application/json" }, body);
+      let msg = ""; try { const j = JSON.parse(res.text); msg = (j.error && (j.error.message || j.error)) || (j.message) || ""; } catch (e) { msg = String(res.text || "").slice(0, 100); }
+      lines.push(name + " thinking: " + (res.status >= 200 && res.status < 300 ? "works" : res.status === 0 ? "no connection (" + res.text + ")" : "failed, " + res.status + " " + String(msg).slice(0, 110)));
+    } catch (e) { lines.push(name + " thinking: " + (e.message || e.code || "failed")); }
+    if (r.p === "groq" && window.DummyApp && DummyApp.testWhisper) {
+      const h = await new Promise(ok => { window.__keyTest = window.__keyTest || {}; window.__keyTest[i] = ok; DummyApp.testWhisper(i, r.k); setTimeout(() => ok("no answer in 30 s"), 30000); });
+      lines.push(name + " hearing: " + (h === "ok" ? "works" : "failed, " + h));
+    }
+    out.textContent = lines.join("\n") + "\nTesting…";
+  }
+  out.textContent = lines.join("\n");
+}
 function renderKeyRows() {
   const box = $("#keyRows"); if (!box) return; box.replaceChildren();
   const rows = GroqMind.rows();
@@ -1378,9 +1402,9 @@ window.dummyHeard = function (text, ts) {
   send(text);
 };
 window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
-function syncBrain() { try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
+function syncBrain() { try { GroqMind.syncEars(); } catch (e) {} try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
 setInterval(() => { try { Life.tick(); } catch (e) {} }, 90000); setTimeout(() => { try { Life.tick(); } catch (e) {} }, 6000);
-setInterval(syncBrain, 60000); setTimeout(syncBrain, 4000);
+setInterval(syncBrain, 60000); setTimeout(syncBrain, 1500);
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
@@ -1970,8 +1994,7 @@ const Pulse = {
     try { const u = DummyApp.usage(); if (u) { const j = JSON.parse(u); scr = j.minutes + " minutes on the phone today"; } } catch (e) {}
     const coming = userAlarms().sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
     const recent = Act.all().slice(0, 5).map(a => a.w).join("; ");
-    const urge = ["a warm check-in", "a playful tease", "a random thought you want to share", "something he told you that you are curious about", "a small joke", "a gentle nudge about something he said he wants", "silence, because he is probably busy", "silence", "a question about his day"][Math.floor(Math.random() * 9)];
-    const prompt = "You are D.U.M.M.Y, living in his phone, and you can reach out whenever you want, or stay quiet. Right now your urge is: " + urge + ".\n\n" + state.soul.slice(0, 900)
+    const prompt = "You are D.U.M.M.Y, living in his phone, and you can reach out whenever you want, or stay quiet.\n\n" + state.soul.slice(0, 900)
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText()
       + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
       + '\n\nDecide. Most of the time choose "none". Reach out only if it feels natural and not annoying: do not repeat what you recently did. Choose "notify" for a short message that shows as a notification and she says out loud. Choose "ring" very rarely, only for something special, urgent or fun, like a phone call. Never invent facts. Plain simple words, one or two short sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';
@@ -2190,7 +2213,7 @@ async function boot() {
     else if (!storeOk) note("She can talk now, but nothing is saved. Sign in to claude.ai so she can remember.");
   } else {
     Store = makeLocalStore(true); storeOk = true;
-    $("#conn").hidden = false; renderKeyRows(); renderPowers(); $("#keyMsg").textContent = GroqMind.hasKey() ? GroqMind.rows().length + " key(s) saved on this device." : "Paste your Groq key and press Save. It stays on this device.";
+    $("#conn").hidden = false; renderKeyRows(); { const b = $("#keyTest"); if (b) b.onclick = testKeys; } renderPowers(); $("#keyMsg").textContent = GroqMind.hasKey() ? GroqMind.rows().length + " key(s) saved on this device." : "Paste your Groq key and press Save. It stays on this device.";
     if (!GroqMind.hasKey()) { note(ERR.no_key); }
   }
   saved = storeOk;
