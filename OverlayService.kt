@@ -57,6 +57,8 @@ class OverlayService : Service() {
     private var pageReady = false
     private var curMode = "idle"
     private val hideTask = Runnable { hide() }
+    @Volatile private var away = false                       // she was sent away: nothing brings her back except her name
+    private val labelTask = Runnable { label?.visibility = View.GONE }
     private var lp: WindowManager.LayoutParams? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -148,18 +150,16 @@ class OverlayService : Service() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     // her orb, the same one as in the app. mode: listening | thinking | talking | rest
-    fun orb(mode: String) {
+    fun orb(mode: String, force: Boolean = false) {
         main.post {
+            if (force) away = false
+            if (away) return@post
             if (!canDraw(this)) return@post
             ensure()
             if (!attached) attach()
-            if (mode == "rest") {
-                // finished speaking: keep listening for the follow-up, then go away
-                setMode("listening"); arm(12_000)
-            } else {
-                setMode(mode)
-                arm(if (mode == "listening") 14_000 else 60_000)
-            }
+            // she stays until you send her away (or flick her off the side): no timer takes her off the screen
+            main.removeCallbacks(hideTask)
+            setMode(if (mode == "rest") "listening" else mode)
         }
     }
 
@@ -173,9 +173,12 @@ class OverlayService : Service() {
             label!!.visibility = View.VISIBLE
             (label!!.background as GradientDrawable).setStroke(dp(2), mood)
             if (!attached) attach()
-            if (curMode != "talking" && curMode != "thinking") arm(20_000)
+            main.removeCallbacks(labelTask); main.postDelayed(labelTask, 20_000)
         }
     }
+
+    // sent away: gone at once, and she stays gone
+    fun leave() { away = true; main.post { main.removeCallbacks(labelTask); hide() } }
 
     fun hide() {
         main.post {
@@ -202,7 +205,7 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     if (!moved) openApp()
                     else if (Math.abs(p.x) > resources.displayMetrics.widthPixels * 0.35) hide()
-                    else arm(14_000)
+
                 }
             }
             true
@@ -211,7 +214,8 @@ class OverlayService : Service() {
 
     // she was heard wrongly or it was a false alarm: the floating orb goes away if it is only listening
     fun cancelListening() {
-        main.post { if (curMode == "listening" && label?.visibility != View.VISIBLE) hide() }
+        // she is awake until sent away: a noise that was not for her changes nothing
+
     }
 
     private fun arm(ms: Long) { main.removeCallbacks(hideTask); main.postDelayed(hideTask, ms) }
@@ -231,6 +235,12 @@ class OverlayService : Service() {
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(50) }
         p.x = 0
+        // ask the screen for its fastest refresh rate so the orb moves as smoothly as the phone can show
+        try {
+            @Suppress("DEPRECATION")
+            val best = wm.defaultDisplay.supportedModes.maxOfOrNull { it.refreshRate } ?: 60f
+            p.preferredRefreshRate = best
+        } catch (e: Exception) { }
         lp = p
         try { wm.addView(root, p); attached = true } catch (e: Exception) { }
     }

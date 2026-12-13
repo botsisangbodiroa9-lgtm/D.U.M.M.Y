@@ -759,7 +759,7 @@ function lifeNow() {
   o += ", time " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (gap >= 0 ? ", he last spoke " + (gap < 2 ? "just now" : gap < 90 ? gap + " minutes ago" : Math.round(gap / 60) + " hours ago") : "") + ". Feelings: " + moodText() + ".\nSPEAK THIS WAY NOW (let it shape rhythm, length and word choice; never name it): " + styleNow() + ".";
   return o;
 }
-const SLEEP = /^\s*(ok(ay)?,? )?(please )?(dummy,? )?(bye( bye)?|goodbye|good ?night|(go to )?sleep( now)?|take 5|take five|rest( now)?|stop listening|pause)( now| please| dummy| for now)?\s*[.!]*\s*$/i;
+const SLEEP = /^\s*(ok(ay)?,? |alright,? |right,? |yeah,? |yes,? )?(please )?(dummy,? )?(thanks,? |thank you,? )?(take (5|five)|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?|pause)( now| please| dummy| for now| thanks| thank you| away)?\s*[.!]*\s*$/i;
 const state = {
   soul: SOUL, reasoning: REASON, thread: "", tier: "default", tierPct: 55, traits: {}, mood: { ...BASE }, moodAt: Date.now(),
   history: [], learnedAt: 0, facts: [], diary: [], pick: null, flash: {}
@@ -2036,6 +2036,7 @@ function renderPowers() {
 }
 window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} });
 
+const nWordsOf = m => turnText(m).trim().split(/\s+/).length;
 async function send(text) {
   if (busy || (!text.trim() && !picked)) return;
   hush();
@@ -2066,7 +2067,7 @@ async function send(text) {
   ctl = new AbortController();
   let th = null, reply = null, started = false, failMsg = "";
   try {
-    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text) && !WEB_ASK.test(text) && (nWords <= 3 || Energy.pct() < 12);
+    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text) && !WEB_ASK.test(text);   // she answers at once; she thinks about it after, in the background
     if (simple) th = { error: "skipped" };
     else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
@@ -2083,7 +2084,7 @@ async function send(text) {
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-4).map(m => ({ role: m.role, content: turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 5) ? { reasoning_effort: "low" } : undefined,
+      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 14) ? { reasoning_effort: "low" } : undefined,
       onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = noTags(stripThoughts(text)); rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
@@ -2100,6 +2101,10 @@ async function send(text) {
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
   } else { bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
+  if (th && th.error === "skipped" && reply && reply.trim() && Energy.pct() >= 12 && nWordsOf(um) > 3) {
+    const lastAm = state.history[state.history.length - 1];
+    think(um, new AbortController().signal, false).then(t => { if (t && typeof t === "object" && !t.error) { applyFeel(t.feel); if (lastAm) lastAm.thought = t; try { localStorage.setItem("dummy:thought", JSON.stringify(t)); } catch (x) {} } }).catch(() => {});
+  }
   setTimeout(() => { if (Orb.mode() === "talking" && !speaking) restOrb(); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();
   await saveHist(); await saveCfg();

@@ -46,11 +46,11 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
-        private const val END_CHUNKS = 13                    // 1.6 s of quiet ends what you said: she never cuts in on a pause
+        private const val END_CHUNKS = 8                     // 1 s of quiet ends what you said: she never cuts in on a pause
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
-        private const val CARRY_MS = 3_000L                  // wait this long after a hanging sentence
-        private const val IDLE_SLEEP_MS = 60 * 60_000L        // awake but silent this long: go back to rest
+        private const val CARRY_MS = 1_800L                  // wait this long after a hanging sentence
+        private const val IDLE_SLEEP_MS = 0L                 // she never leaves on her own: only you send her away
         private val HANGING = setOf("about", "the", "a", "an", "and", "or", "but", "to", "of", "in", "on", "at", "for",
             "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
             "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
@@ -529,8 +529,8 @@ class Ear(
         return null
     }
 
-    private val SLEEP = Regex("^(ok(ay)? )?(please )?(dummy )?(take (5|five)|go to sleep|sleep now|sleep|stop listening|good ?night|goodbye|bye( bye)?|rest now|go to rest)( now| please| dummy| for now)?$")
-    private fun isSleep(w: List<String>): Boolean = w.size <= 6 && SLEEP.matches(w.joinToString(" "))
+    private val SLEEP = Regex("^(ok(ay)? |alright |right |yeah |yes )?(please )?(dummy )?(thanks |thank you )?(take (5|five)|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?)( now| please| dummy| for now| thanks| thank you| away)?$")
+    private fun isSleep(w: List<String>): Boolean = w.size <= 7 && SLEEP.matches(w.joinToString(" "))
 
     // "take five": she says goodbye and really rests until you say her name again
     private fun goToSleep() {
@@ -538,11 +538,12 @@ class Ear(
         carry = emptyList(); queued = null
         turnBusy = true
         main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 20_000)
+        mode = "rest"; say("wake", "")                  // the orb is gone before she says goodbye
+        speaker.stop()
         say("heard", "take five")
         stamp()
         heard("take five")                       // the page writes its diary note
-        speaker.speak("Okay, resting. Say dummy when you need me.", force = true)
-        mode = "rest"; say("wake", "")
+        speaker.speak("Okay. Say dummy when you need me.", force = true)
     }
 
     private fun flushCarry() {
@@ -609,7 +610,7 @@ class Ear(
 
     // ---- going to sleep, coming back --------------------------------------------
 
-    private fun scheduleIdle() { main.removeCallbacks(idleTask); main.postDelayed(idleTask, IDLE_SLEEP_MS) }
+    private fun scheduleIdle() { main.removeCallbacks(idleTask); if (IDLE_SLEEP_MS > 0) main.postDelayed(idleTask, IDLE_SLEEP_MS) }
 
     private fun fallAsleep(quiet: Boolean) {
         main.removeCallbacks(idleTask); main.removeCallbacks(flushTask)
