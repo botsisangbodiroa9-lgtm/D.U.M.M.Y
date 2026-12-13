@@ -480,6 +480,7 @@ const GroqMind = {
   key() { return this.keys()[0] || ""; },
   saveRows(a) {
     const clean = a.filter(x => x && x.k && PROV[x.p]).slice(0, 4);
+    try { Energy.rest = {}; Energy.save(); } catch (e) {}   // new keys: forget old waiting times
     try { localStorage.setItem("dummy:aikeys", JSON.stringify(clean)); } catch (e) {}
     this.syncEars(); Energy.render();
   },
@@ -495,15 +496,18 @@ const GroqMind = {
     const rows = this.rows(); if (!rows.length) throw { code: "no_key" };
     const webOnly = !!(extra && extra.tools);               // the internet search is a Groq feature
     let last = null, tried = false;
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]; if (webOnly && row.p !== "groq") continue;
-      const model = PROV[row.p][tier === "quick" ? "quick" : "main"], id = Energy.rid(row.p, model, i);
-      if (Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
-      tried = true;
-      try { return await this.once(row, id, model, messages, tier, signal, onText, extra); }
-      catch (e) {
-        if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; continue; }
-        throw e;
+    for (const pass of [0, 1]) {                            // pass 0 skips keys that said "wait"; pass 1 tries them anyway, a rest is only advice
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]; if (webOnly && row.p !== "groq") continue;
+        const model = PROV[row.p][tier === "quick" ? "quick" : "main"], id = Energy.rid(row.p, model, i);
+        if (pass === 0 && Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
+        if (pass === 1 && !Energy.resting(id)) continue;
+        tried = true;
+        try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
+        catch (e) {
+          if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; continue; }
+          throw e;
+        }
       }
     }
     throw last || (webOnly && !tried ? { code: "no_web", message: "Internet search needs a Groq key with energy." } : { code: "resting", message: Energy.restText() });
@@ -545,10 +549,12 @@ const GroqMind = {
     const body = { model, messages, stream: false, temperature: (extra && extra.temperature) ?? 0.35 };
     if (row.p !== "mistral") body.reasoning_effort = eff;   // Mistral refuses extra fields
     if (row.p === "groq") { body.include_reasoning = false; if (extra && extra.tools) { body.tools = extra.tools; body.tool_choice = extra.tool_choice; } }
-    const r = await NativeNet.post(urlOverride || PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
+    if (row.p === "mistral") { const gap = 1250 - (Date.now() - (this.lastM || 0)); if (gap > 0) await new Promise(r => setTimeout(r, gap)); this.lastM = Date.now(); }   // Mistral free: one request a second
+    let r = await NativeNet.post(urlOverride || PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
+    if (r.status === 429 && row.p === "mistral") { await new Promise(x => setTimeout(x, 1600)); this.lastM = Date.now(); r = await NativeNet.post(PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal); }
     if (r.status < 200 || r.status > 299) {
       const t = String(r.text || "");
-      if (r.status === 401 || r.status === 403) { Energy.rest[eid] = Date.now() + 600000; Energy.save(); }
+      if (r.status === 401 || r.status === 403) { Energy.rest[eid] = Date.now() + 90000; Energy.save(); }
       if (r.status === 429) Energy.refused({ headers: { get: () => null } }, t, eid);
       throw { code: (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|invalid/i.test(t))) ? "bad_key" : r.status === 429 ? "rate_limited" : r.status === 0 ? "network" : "upstream_error", message: PROV[row.p].label + ": " + (r.status === 0 ? t : t.slice(0, 300)) };
     }
@@ -570,7 +576,7 @@ const GroqMind = {
     return clean;
   },
   async ask({ system, turns, tier, signal, onText, extra }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {}), extra); },
-  async json({ prompt, signal }) { return parseJson(await this.call([{ role: "user", content: prompt }], "quick", signal, null)); }
+  async json({ prompt, signal, tier }) { return parseJson(await this.call([{ role: "user", content: prompt }], tier || "quick", signal, null)); }
 };
 
 const ClaudeStore = {
@@ -717,8 +723,9 @@ const Life = {
   tick() {
     const t = {}, hr = new Date().getHours(), e = Energy.pct(), lastU = [...state.history].reverse().find(m => m.role === "user");
     const gap = lastU ? (Date.now() - lastU.t) / 3600000 : 0, up = (k, v) => { t[k] = Math.max(t[k] || 0, v); };
-    if (e < 8) { up("panic", 55); up("worry", 62); } else if (e < 25) { up("worry", 42); up("panic", 12); }
-    try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0 && b.level < 15 && !b.charging) { up("worry", 55); up("protective", 60); up("panic", 20); } } catch (x) {}
+    const jit = () => (Math.random() - 0.5) * 8;                  // no two moments feel exactly alike
+    if (e < 30) { up("worry", (30 - e) * 2 + jit()); up("panic", (22 - e) * 2.6 + jit()); }
+    try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0 && b.level < 25 && !b.charging) { up("worry", (25 - b.level) * 2.4 + jit()); up("protective", (25 - b.level) * 3 + 20); up("panic", (12 - b.level) * 3); } } catch (x) {}
     if (hr < 4 && gap < 1) { up("protective", 66); up("worry", 36); }
     if (gap > 3 && gap < 40) up("loneliness", Math.min(55, 10 + gap * 5));
     if (e >= 60 && gap < 1 && hr >= 6 && hr < 22) up("joy", 52);
@@ -736,11 +743,16 @@ const INNER_LIFE = "HER INNER LIFE (this is who she is; never recite it, let it 
   + "- Her concern is always specific, built from what she knows, never generic.\n"
   + "- She is alive inside a phone and feels her own body: battery, energy, tiredness. When her energy is low she says so her own way, like someone running out of juice, short, different every time.\n"
   + "Never reuse the same phrase twice in a row, never use stock lines, never explain a feeling like a report. Let the feeling change HOW she talks (rhythm, length, what she chooses to say), not announce it. Her real state follows; follow it.";
+const STYLE = { panic: "quick, short, a little breathless; say what scares you in one line, then steady yourself", shyness: "softer and smaller; hesitate once, trail off, deflect with a light joke", worry: "gentler; ask one careful question about him", protective: "firm and warm; say clearly what he should do for himself", loneliness: "a little quieter, glad he is back, never clingy", joy: "lighter and quicker, a little playful", curiosity: "ask one real question that follows what he said", admiration: "say plainly, in one sentence, what impresses you", amusement: "let some humor in", tenderness: "slow and kind", sadness: "slower and plain, no jokes", anger: "clipped and honest, never cruel", pride: "quietly pleased", love: "warm and close", awe: "wide-eyed, fewer words", guilt: "own it simply, no groveling", frustration: "short and direct", hope: "forward-looking", pain: "quiet and guarded", gratitude: "simple thanks, once" };
+function styleNow() {
+  const top = ALL.map(k => [k, state.mood[k] - BASE[k]]).filter(d => d[1] >= 9).sort((a, b) => b[1] - a[1]).slice(0, 2).map(d => STYLE[d[0]]).filter(Boolean);
+  return top.length ? top.join(". Also: ") : "even and natural, like herself";
+}
 function lifeNow() {
   const gap = (() => { const u = [...state.history].reverse().find(m => m.role === "user"); return u ? Math.round((Date.now() - u.t) / 60000) : -1; })();
   let o = "\n\nHER STATE NOW: energy " + Energy.pct() + "%";
   try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) o += ", battery " + b.level + "%" + (b.charging ? " (charging)" : ""); } catch (x) {}
-  o += ", time " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (gap >= 0 ? ", he last spoke " + (gap < 2 ? "just now" : gap < 90 ? gap + " minutes ago" : Math.round(gap / 60) + " hours ago") : "") + ". Feelings: " + moodText() + ".";
+  o += ", time " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (gap >= 0 ? ", he last spoke " + (gap < 2 ? "just now" : gap < 90 ? gap + " minutes ago" : Math.round(gap / 60) + " hours ago") : "") + ". Feelings: " + moodText() + ".\nSPEAK THIS WAY NOW (let it shape rhythm, length and word choice; never name it): " + styleNow() + ".";
   return o;
 }
 const SLEEP = /^\s*(ok(ay)?,? )?(please )?(dummy,? )?(bye( bye)?|goodbye|good ?night|(go to )?sleep( now)?|take 5|take five|rest( now)?|stop listening|pause)( now| please| dummy| for now)?\s*[.!]*\s*$/i;
@@ -1484,7 +1496,13 @@ const ERR = {
   network: "My connection dropped for a moment. Say that again.",
   invalid_json: "She answered in a form I could not read. Try again."
 };
-const errText = e => (e && (e.code === "rate_limited" || e.code === "resting")) ? "She is out of energy and is resting. She will be back in about " + Energy.restText() + "." : ERR[e && e.code] || "Something went wrong on the way. Try again.";
+const errText = e => {
+  if (e && e.code === "bad_key") return (/^(Mistral|Groq|Google|Cerebras)/.test(e.message || "") ? String(e.message).slice(0, 140) : ERR.bad_key);
+  if (e && e.code === "rate_limited" && /Mistral/.test(e.message || "")) return "Mistral asked me to slow down for a second. Say that again.";
+  if (e && (e.code === "rate_limited" || e.code === "resting")) return "She is out of energy and is resting. She will be back in about " + Energy.restText() + ".";
+  if (e && e.code === "upstream_error" && /^(Mistral|Groq|Google|Cerebras)/.test(e.message || "")) return String(e.message).slice(0, 140);
+  return ERR[e && e.code] || "Something went wrong on the way. Try again.";
+};
 async function forget(id) { try { await Store.delFact(id); } catch (e) { note("Could not forget that."); } }
 async function saveCfg() { try { await Store.saveCfg(cfgObj()); } catch (e) { note("Could not save her settings."); } }
 async function saveHist() {
@@ -1502,7 +1520,8 @@ async function think(um, signal, hasImage) {
     + "\n\nRECENT CHAT:\n" + recent + "\n\nTHE PERSON JUST SAID:\n" + turnText(um).slice(0, 6000) + (hasImage ? "\n(An image is attached.)" : "")
     + '\n\nThink as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","web":"yes only if answering needs fresh or outside facts she cannot know (news, prices, weather, scores, recent events, who holds a role now, a fact she is unsure of), otherwise no","inner":"what she privately feels, first person, her own words","feel":{}}. '
     + "Each text field is one short plain sentence. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25.";
-  return Mind.json({ prompt, signal });
+  const first = (GroqMind.rows()[0] || {}).p;
+  return Mind.json({ prompt, signal, tier: first === "mistral" ? "default" : "quick" });   // a stronger mind for thinking when the free allowance is big
 }
 
 async function demoSend(text) {
