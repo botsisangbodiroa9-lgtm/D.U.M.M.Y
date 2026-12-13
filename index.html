@@ -266,7 +266,7 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
       <div hidden><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
       <div hidden><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
-      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Groq (console.groq.com/keys) and Mistral (console.mistral.ai/api-keys). Hearing you and internet search need a Groq key. She uses the keys from the top down and moves to the next when one runs out.</p><div id="keyRows"></div>
+      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">Groq keys only (console.groq.com/keys, they start with gsk_). She hears, thinks and searches with them, and uses the next key when one runs out.</p><div id="keyRows"></div>
       <div class="row" style="margin:6px 0"><button class="sec" id="keyTest" type="button">Test my keys</button></div><pre id="keyTestOut" class="hint" style="white-space:pre-wrap;margin:0 0 8px"></pre><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <details id="powers" hidden style="margin-bottom:8px"><summary class="l" style="cursor:pointer">Her phone powers</summary><div id="powersBody" style="margin-top:6px"></div></details>
@@ -450,8 +450,8 @@ const PROV = {
   cerebras: { label: "Cerebras", hint: "cloud.cerebras.ai", url: "https://api.cerebras.ai/v1/chat/completions", main: "gpt-oss-120b", quick: "gpt-oss-120b" }
 };
 // the key tells us whose it is: Groq keys start with gsk_, Mistral keys are plain 32 letters and numbers
-const keyOwner = (p, k) => /^gsk_/.test(k) ? "groq" : (/^[A-Za-z0-9]{30,40}$/.test(k) ? "mistral" : p);
-const PROV_ORDER = ["groq", "mistral", "groq", "mistral"];
+const keyOwner = (p, k) => "groq";      // Groq only
+const PROV_ORDER = ["groq", "groq", "groq", "groq"];
 
 // other providers are called from the phone's own network layer (no browser limits)
 const NativeNet = {
@@ -473,7 +473,7 @@ const GroqMind = {
   rows() {
     try {
       const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
-      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => x.p === "groq" || x.p === "mistral").slice(0, 4);   // Groq and Mistral
+      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => /^gsk_/.test(x.k)).slice(0, 4);   // Groq and Mistral
       const old = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null") || (localStorage.getItem("dummy:groqkey") ? [localStorage.getItem("dummy:groqkey")] : []);
       return old.filter(Boolean).slice(0, 2).map(k => ({ p: "groq", k }));
     } catch (e) { return []; }
@@ -1311,7 +1311,7 @@ function renderKeyRows() {
   for (let k = 0; k < 4; k++) {
     const row = rows[k], wrap = el("div"); wrap.style.cssText = "display:flex;gap:6px;margin-bottom:6px";
     const sel = el("select"); sel.id = "kp" + k; sel.style.cssText = "flex:0 0 38%";
-    for (const p of ["groq", "mistral"]) { const o = el("option", null, PROV[p].label); o.value = p; sel.append(o); }
+    for (const p of ["groq"]) { const o = el("option", null, PROV[p].label); o.value = p; sel.append(o); }
     sel.value = row ? row.p : PROV_ORDER[k];
     const inp = el("input"); inp.type = "password"; inp.id = "kk" + k; inp.autocomplete = "off"; inp.style.cssText = "flex:1;min-width:0";
     inp.placeholder = row ? "saved ✓ (paste to replace)" : "key " + (k + 1) + (k ? " (optional)" : "");

@@ -46,7 +46,7 @@ object EdgeTts {
 
     fun synth(text: String, voice: String): ByteArray {
         try {
-            return attempt(text, voice)
+            return try { attempt(text, voice) } catch (x: Refused) { throw x } catch (x: Exception) { attempt(text, voice) }   // one quiet retry on a dropped connection
         } catch (e: Refused) {
             // a 403 often means the phone clock is off: copy Microsoft's clock and try once more
             val d = e.serverDate ?: throw Exception("service said 403")
