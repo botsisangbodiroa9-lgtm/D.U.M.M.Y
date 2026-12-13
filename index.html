@@ -447,6 +447,8 @@ const PROV = {
   mistral:  { label: "Mistral", hint: "console.mistral.ai/api-keys", url: "https://api.mistral.ai/v1/chat/completions", main: "mistral-large-latest", quick: "mistral-small-latest" },
   cerebras: { label: "Cerebras", hint: "cloud.cerebras.ai", url: "https://api.cerebras.ai/v1/chat/completions", main: "gpt-oss-120b", quick: "gpt-oss-120b" }
 };
+// the key tells us whose it is: Groq keys start with gsk_, Mistral keys are plain 32 letters and numbers
+const keyOwner = (p, k) => /^gsk_/.test(k) ? "groq" : (/^[A-Za-z0-9]{30,40}$/.test(k) ? "mistral" : p);
 const PROV_ORDER = ["groq", "mistral", "groq", "mistral"];
 
 // other providers are called from the phone's own network layer (no browser limits)
@@ -469,7 +471,7 @@ const GroqMind = {
   rows() {
     try {
       const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
-      if (Array.isArray(a)) return a.filter(x => x && x.k && (x.p === "groq" || x.p === "mistral")).slice(0, 4);   // Groq and Mistral
+      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => x.p === "groq" || x.p === "mistral").slice(0, 4);   // Groq and Mistral
       const old = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null") || (localStorage.getItem("dummy:groqkey") ? [localStorage.getItem("dummy:groqkey")] : []);
       return old.filter(Boolean).slice(0, 2).map(k => ({ p: "groq", k }));
     } catch (e) { return []; }
@@ -481,7 +483,7 @@ const GroqMind = {
     try { localStorage.setItem("dummy:aikeys", JSON.stringify(clean)); } catch (e) {}
     this.syncEars(); Energy.render();
   },
-  setRow(i, p, k) { const a = this.rows(); a[i] = { p, k: String(k).trim() }; this.saveRows(a); },
+  setRow(i, p, k) { const a = this.rows(); k = String(k).trim(); a[i] = { p: keyOwner(p, k), k }; this.saveRows(a); },
   clearRow(i) { const a = this.rows(); a.splice(i, 1); this.saveRows(a); },
   setKeyAt(i, k) { this.setRow(i, (this.rows()[i] || {}).p || "groq", k); },
   setKey(k) { this.setKeyAt(0, k); },
