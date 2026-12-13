@@ -496,46 +496,65 @@ const GroqMind = {
   // her ears (Whisper) only work with Groq keys
   syncEars() { try { window.DummyApp && DummyApp.setKey && DummyApp.setKey(JSON.stringify(this.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {} },
   async init() { return true; },
+  // her free Groq minds, best first. Each one has its own daily allowance, so when one is full she moves to the next and is still herself.
+  ladder(row, tier, webOnly) {
+    if (row.p !== "groq") { const f = tier === "quick" ? "quick" : "main", g = f === "quick" ? "main" : "quick"; return [...new Set([PROV[row.p][f], PROV[row.p][g]])]; }
+    let all = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "groq/compound-mini", "groq/compound"];
+    try { const c = JSON.parse(localStorage.getItem("dummy:models") || "{}"); if (c.ids && c.ids.length) all = c.ids; } catch (e) {}
+    if (webOnly) return all.filter(m => /gpt-oss/.test(m) && !/safeguard/.test(m));          // only these can use the built-in web search
+    if (tier === "quick") { const q = all.filter(m => /gpt-oss-20b/.test(m)); return [...q, ...all.filter(m => !q.includes(m))]; }
+    return all;
+  },
+  // asks Groq which models this key can really use, so the ladder never lists a model that is gone
+  async discover() {
+    const k = (this.rows()[0] || {}).k; if (!k) return;
+    try { const c = JSON.parse(localStorage.getItem("dummy:models") || "{}"); if (c.at && Date.now() - c.at < 12 * 3600000) return; } catch (e) {}
+    try {
+      const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + k } }); if (!r.ok) return;
+      const ids = ((await r.json()).data || []).filter(m => m.active !== false).map(m => m.id).filter(id => !/whisper|orpheus|guard|safeguard|tts|embed|distil/i.test(id));
+      const pick = [];
+      const add = re => { const hit = ids.filter(id => re.test(id)).sort().reverse()[0]; if (hit && !pick.includes(hit)) pick.push(hit); };
+      add(/gpt-oss-120b$/); add(/gpt-oss-20b$/); add(/^qwen\//); add(/compound-mini$/); add(/compound$/);
+      if (pick.length >= 2) localStorage.setItem("dummy:models", JSON.stringify({ ids: pick, at: Date.now() }));
+    } catch (e) {}
+  },
   async call(messages, tier, signal, onText, extra, retried) {
     const rows = this.rows(); if (!rows.length) throw { code: "no_key" };
     const webOnly = !!(extra && extra.tools);               // the internet search is a Groq feature
-    let last = null, tried = false;
-    for (const pass of [0, 1]) {                            // pass 0 skips keys that said "wait"; pass 1 tries them anyway, a rest is only advice
+    const fails = []; let last = null, tried = false;
+    for (const pass of [0, 1]) {                            // pass 0 skips minds that said "wait"; pass 1 tries them anyway, a rest is only advice
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]; if (webOnly && row.p !== "groq") continue;
-        // each model has its own limit on a key: if one is full she asks the other one before giving up
-        const first = tier === "quick" ? "quick" : "main", second = first === "quick" ? "main" : "quick";
-        const models = [...new Set([PROV[row.p][first], PROV[row.p][second]])];
-        for (const model of models) {
-          const id = Energy.rid(row.p, model, i);
-          if (pass === 0 && Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
-          if (pass === 1 && !Energy.resting(id)) continue;
+        for (const model of this.ladder(row, tier, webOnly)) {
+          const id = Energy.rid(row.p, model, i), left = (Energy.rest[id] || 0) - Date.now();
+          if (pass === 0 && left > 0) { fails.push("resting"); last = last || { code: "resting", message: Energy.restText(id) }; continue; }
+          if (pass === 1 && (left <= 0 || left > 3600000)) continue;
           tried = true;
-          for (let again = 0; again < 2; again++) {
-            try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); Energy.out = false; if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
-            catch (e) {
-              if (e && e.code === "rate_limited" && !again) {         // a short wait (a minute window) is waited out, not reported
-                const w = (Energy.rest[id] || 0) - Date.now();
-                if (w > 0 && w <= 15000 && models.length === 1) { await new Promise(r => setTimeout(r, w + 250)); delete Energy.rest[id]; continue; }
-              }
-              if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; break; }
-              throw e;
-            }
+          try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); Energy.out = false; if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
+          catch (e) {
+            if (e && ["rate_limited", "bad_key", "upstream_error", "network", "too_large", "no_model"].includes(e.code)) { fails.push(e.code); last = e; continue; }
+            throw e;
           }
         }
       }
     }
-    if (tried && last && (last.code === "rate_limited" || last.code === "resting") && !webOnly) {
-      let soon = Infinity; for (const r of rows) for (const mm of [PROV[r.p].main, PROV[r.p].quick]) { const w = (Energy.rest[Energy.rid(r.p, mm, rows.indexOf(r))] || 0) - Date.now(); if (w > 0) soon = Math.min(soon, w); }
+    // truly out = every mind was refused because of limits (not because a request was too big or a model is gone)
+    const limited = fails.length && fails.every(c => c === "rate_limited" || c === "resting" || c === "no_model") && fails.some(c => c !== "no_model");
+    if (tried && limited && !webOnly) {
+      let soon = Infinity; for (const r of rows) for (const mm of this.ladder(r, tier, false)) { const w = (Energy.rest[Energy.rid(r.p, mm, rows.indexOf(r))] || 0) - Date.now(); if (w > 0) soon = Math.min(soon, w); }
       if (!retried && soon <= 20000) { await new Promise(x => setTimeout(x, soon + 300)); return this.call(messages, tier, signal, onText, extra, true); }   // a short wait is waited out, it is not "no energy"
       if (!Energy.out) { Energy.out = true; try { Energy.sleepNow(); } catch (e) {} }
+      throw { code: "rate_limited", message: Energy.why ? Energy.why.t : "" };
     }
     throw last || (webOnly && !tried ? { code: "no_web", message: "Internet search needs a Groq key with energy." } : { code: "resting", message: Energy.restText() });
   },
   async once(row, eid, model, messages, tier, signal, onText, extra) {
     if (row.p !== "groq") return this.other(row, eid, model, messages, tier, signal, onText, extra);
     const key = row.k;
-    const body = { model, messages, stream: !!onText, include_reasoning: false, temperature: 0.35, reasoning_effort: tier === "complex" ? "high" : tier === "quick" ? "low" : "medium", ...(extra || {}) };
+    const oss = /gpt-oss/.test(model);
+    const body = { model, messages, stream: !!onText, temperature: 0.35, max_completion_tokens: 2000, ...(extra || {}) };
+    if (oss) { body.include_reasoning = false; if (!body.reasoning_effort) body.reasoning_effort = tier === "complex" ? "high" : tier === "quick" ? "low" : "medium"; }
+    else { delete body.reasoning_effort; delete body.include_reasoning; }          // other minds do not take these
     let res;
     try { res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
     catch (e) {
@@ -547,28 +566,33 @@ const GroqMind = {
     const sent = JSON.stringify(messages).length / 4;
     if (!res.ok) {
       const t = await res.text().catch(() => "");
+      let em = t; try { em = (JSON.parse(t).error || {}).message || t; } catch (e) {}
+      Energy.why = { m: model, s: res.status, t: String(em).slice(0, 220), at: Date.now() };
       if (res.status === 429) Energy.refused(res, t, eid);
+      if (res.status === 413 || /request too large|reduce your message size/i.test(t)) throw { code: "too_large", message: em };
+      if (res.status === 404 || res.status === 403 || (res.status === 400 && /model/i.test(em) && /(not found|does not exist|decommission|not available|no access|permission|not supported)/i.test(em))) { Energy.rest[eid] = Date.now() + 12 * 3600000; Energy.save(); throw { code: "no_model", message: em }; }
       throw { code: res.status === 401 ? "bad_key" : res.status === 429 ? "rate_limited" : "upstream_error", message: t };
     }
-    if (!onText) { const j = await res.json(); const out = (j.choices && j.choices[0] && j.choices[0].message.content) || ""; Energy.add(j.usage && j.usage.total_tokens || sent + out.length / 4, eid); return out; }
+    const tidy = t => oss ? t : String(t).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").replace(/^\s+/, "");
+    if (!onText) { const j = await res.json(); const out = tidy((j.choices && j.choices[0] && j.choices[0].message.content) || ""); Energy.add(j.usage && j.usage.total_tokens || sent + out.length / 4, eid); return out; }
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", used = 0;
     for (;;) {
       const { done, value } = await reader.read(); if (done) break;
       buf += dec.decode(value, { stream: true }); const lines = buf.split("\n"); buf = lines.pop();
       for (const ln of lines) {
         const s = ln.trim(); if (!s.startsWith("data:")) continue; const d = s.slice(5).trim(); if (d === "[DONE]") continue;
-        try { const o = JSON.parse(d); const u = (o.x_groq && o.x_groq.usage) || o.usage; if (u && u.total_tokens) used = u.total_tokens; const c = o.choices[0].delta.content; if (c) { text += c; onText({ text }); } } catch (e) {}
+        try { const o = JSON.parse(d); const u = (o.x_groq && o.x_groq.usage) || o.usage; if (u && u.total_tokens) used = u.total_tokens; const c = o.choices[0].delta.content; if (c) { text += c; const tt = tidy(text); if (tt) onText({ text: tt }); } } catch (e) {}
       }
     }
     Energy.add(used || sent + text.length / 4, eid);
-    return text;
+    return tidy(text);
   },
   // Gemini, Cerebras: same chat format, answer arrives in one piece
   async other(row, eid, model, messages, tier, signal, onText, extra, urlOverride) {
     const eff = (extra && extra.reasoning_effort) || (tier === "complex" ? "high" : tier === "quick" ? "low" : "medium");
     const body = { model, messages, stream: false, temperature: (extra && extra.temperature) ?? 0.35 };
-    if (row.p !== "mistral") body.reasoning_effort = eff;   // Mistral refuses extra fields
-    if (row.p === "groq") { body.include_reasoning = false; if (extra && extra.tools) { body.tools = extra.tools; body.tool_choice = extra.tool_choice; } }
+    if (row.p !== "mistral" && (row.p !== "groq" || /gpt-oss/.test(model))) body.reasoning_effort = eff;   // Mistral and the non-gpt-oss minds refuse extra fields
+    if (row.p === "groq") { if (/gpt-oss/.test(model)) body.include_reasoning = false; body.max_completion_tokens = 2000; if (extra && extra.tools) { body.tools = extra.tools; body.tool_choice = extra.tool_choice; } }
     if (row.p === "mistral") { const gap = 1250 - (Date.now() - (this.lastM || 0)); if (gap > 0) await new Promise(r => setTimeout(r, gap)); this.lastM = Date.now(); }   // Mistral free: one request a second
     let r = await NativeNet.post(urlOverride || PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
     if (r.status === 429 && row.p === "mistral") { await new Promise(x => setTimeout(x, 1600)); this.lastM = Date.now(); r = await NativeNet.post(PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal); }
@@ -1315,20 +1339,24 @@ async function testKeys() {
   out.textContent = "Testing…"; const lines = [];
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i], name = PROV[r.p].label + " (row " + (i + 1) + ")";
-    try {
-      const url = r.p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : PROV[r.p].url;
-      const body = JSON.stringify({ model: PROV[r.p].quick, messages: [{ role: "user", content: "Say ok." }], max_tokens: 5 });
-      const res = await NativeNet.post(url, { Authorization: "Bearer " + r.k, "Content-Type": "application/json" }, body);
-      let msg = ""; try { const j = JSON.parse(res.text); msg = (j.error && (j.error.message || j.error)) || (j.message) || ""; } catch (e) { msg = String(res.text || "").slice(0, 100); }
-      const H = res.h || {}, lim = H["x-ratelimit-remaining-requests"] !== undefined ? " | left today: " + H["x-ratelimit-remaining-requests"] + " of " + H["x-ratelimit-limit-requests"] + " requests, left this minute: " + H["x-ratelimit-remaining-tokens"] + " of " + H["x-ratelimit-limit-tokens"] + " tokens" : "";
-      lines.push(name + " thinking: " + (res.status >= 200 && res.status < 300 ? "works" + lim : res.status === 0 ? "no connection (" + res.text + ")" : "failed, " + res.status + " " + String(msg).slice(0, 110)));
-    } catch (e) { lines.push(name + " thinking: " + (e.message || e.code || "failed")); }
+    for (const model of GroqMind.ladder(r, "main", false)) {
+      try {
+        const url = r.p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : PROV[r.p].url;
+        const body = JSON.stringify({ model, messages: [{ role: "user", content: "Say ok." }], max_completion_tokens: 40, ...(/gpt-oss/.test(model) ? { reasoning_effort: "low", include_reasoning: false } : {}) });
+        const res = await NativeNet.post(url, { Authorization: "Bearer " + r.k, "Content-Type": "application/json" }, body);
+        let msg = ""; try { const j = JSON.parse(res.text); msg = (j.error && (j.error.message || j.error)) || (j.message) || ""; } catch (e) { msg = String(res.text || "").slice(0, 100); }
+        const H = res.h || {}, lim = H["x-ratelimit-remaining-requests"] !== undefined ? " (requests left today " + H["x-ratelimit-remaining-requests"] + ", tokens left this minute " + H["x-ratelimit-remaining-tokens"] + ")" : "";
+        lines.push(model.replace(/^[^/]+\//, "") + ": " + (res.status >= 200 && res.status < 300 ? "works" + lim : res.status === 0 ? "no connection (" + res.text + ")" : "refused, " + res.status + " " + String(msg).slice(0, 150)));
+      } catch (e) { lines.push(model + ": " + (e.message || e.code || "failed")); }
+      out.textContent = lines.join("\n") + "\nTesting…";
+    }
     if (r.p === "groq" && window.DummyApp && DummyApp.testWhisper) {
       const h = await new Promise(ok => { window.__keyTest = window.__keyTest || {}; window.__keyTest[i] = ok; DummyApp.testWhisper(i, r.k); setTimeout(() => ok("no answer in 30 s"), 30000); });
       lines.push(name + " hearing: " + (h === "ok" ? "works" : "failed, " + h));
     }
     out.textContent = lines.join("\n") + "\nTesting…";
   }
+  if (Energy.why) lines.push("Last real refusal she got: " + Energy.why.m.replace(/^[^/]+\//, "") + ", " + Energy.why.s + ", " + Energy.why.t + " (" + Math.round((Date.now() - Energy.why.at) / 60000) + " min ago)");
   out.textContent = lines.join("\n");
 }
 function renderKeyRows() {
@@ -1438,6 +1466,7 @@ try { if (window.DummyApp && DummyApp.takeTurns) setTimeout(() => { for (const [
 window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
 function syncBrain() { try { if (window.DummyApp && DummyApp.dataUsage) DummyApp.dataUsage(); } catch (e) {} try { GroqMind.syncEars(); } catch (e) {} try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
 setInterval(() => { try { Life.tick(); } catch (e) {} }, 90000); setTimeout(() => { try { Life.tick(); } catch (e) {} }, 6000);
+setTimeout(() => { try { GroqMind.discover(); } catch (e) {} }, 5000); setInterval(() => { try { GroqMind.discover(); } catch (e) {} }, 6 * 3600000);
 setInterval(syncBrain, 60000); setTimeout(syncBrain, 1500);
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
@@ -1563,6 +1592,7 @@ const errText = e => {
   if (e && e.code === "bad_key") return (/^(Mistral|Groq|Google|Cerebras)/.test(e.message || "") ? String(e.message).slice(0, 140) : ERR.bad_key);
   if (e && e.code === "rate_limited" && /Mistral/.test(e.message || "")) return "Mistral asked me to slow down for a second. Say that again.";
   if (e && (e.code === "rate_limited" || e.code === "resting")) return "";      // out of energy: she says nothing, like someone who is gone
+  if (e && e.code === "too_large") return "That was too much for me to take in at once. Say it in a shorter piece.";
   if (e && e.code === "upstream_error" && /^(Mistral|Groq|Google|Cerebras)/.test(e.message || "")) return String(e.message).slice(0, 140);
   return ERR[e && e.code] || "Something went wrong on the way. Try again.";
 };
