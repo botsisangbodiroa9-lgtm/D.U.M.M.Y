@@ -33,6 +33,7 @@ object NotifChat {
             .setStyle(android.app.Notification.BigTextStyle().bigText(text))
             .setContentIntent(pi).setAutoCancel(false).addAction(act)
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(ID, b.build()) } catch (e: Exception) { }
+        try { OverlayService.instance?.showCard(text) } catch (e: Exception) { }      // the same message, over any app, with a reply box
     }
 
     // she answers by herself, without the page: used when the app is not open

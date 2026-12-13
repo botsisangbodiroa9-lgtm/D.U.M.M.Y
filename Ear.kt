@@ -324,7 +324,7 @@ class Ear(
         if (mode == "off") return
         if (mode == "rest" && !heardName) return                // not for her: never sent anywhere
         val keys = keyList()
-        if (keys.isEmpty()) { say("error", "Hearing needs a Groq key saved in any row of Personality."); return }
+        if (keys.isEmpty()) { say("error", "Hearing needs a Groq key saved in Settings."); return }
         if (mode != "rest") say("process", "")
         main.removeCallbacks(flushTask)
         val wasRest = mode == "rest"

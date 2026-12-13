@@ -149,6 +149,82 @@ class OverlayService : Service() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    // ---- her message card: appears over any app, with a reply box and a Send button ----
+    private var card: View? = null
+    private var cardP: WindowManager.LayoutParams? = null
+    private var cardText: TextView? = null
+    private val cardGone = Runnable { hideCard() }
+
+    fun hideCard() { main.post { main.removeCallbacks(cardGone); card?.let { try { wm.removeView(it) } catch (e: Exception) { } }; card = null } }
+
+    fun showCard(text: String) {
+        main.post {
+            if (!canDraw(this)) return@post
+            main.removeCallbacks(cardGone); main.postDelayed(cardGone, 10 * 60_000L)
+            val existing = card
+            if (existing != null) { cardText?.text = text; return@post }
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(14), dp(18), dp(14))
+                background = GradientDrawable().apply { setColor(Color.parseColor("#F2081B24")); cornerRadius = dp(26).toFloat(); setStroke(dp(1), Color.parseColor("#4DB8D0")) }
+                elevation = dp(10).toFloat()
+            }
+            val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            head.addView(TextView(this).apply { this.text = "D.U.M.M.Y"; setTextColor(Color.parseColor("#7FD6E8")); textSize = 12f; letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            head.addView(TextView(this).apply { this.text = "✕"; setTextColor(Color.parseColor("#9FD3DC")); textSize = 18f; setPadding(dp(12), 0, 0, 0); setOnClickListener { hideCard() } })
+            box.addView(head)
+            val msg = TextView(this).apply { this.text = text; setTextColor(Color.parseColor("#E6F7FA")); textSize = 16f; maxLines = 8; setPadding(0, dp(8), 0, dp(10)) }
+            cardText = msg; box.addView(msg)
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val edit = android.widget.EditText(this).apply {
+                hint = "Reply"; setHintTextColor(Color.parseColor("#6F9AA6")); setTextColor(Color.WHITE); textSize = 15f
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                maxLines = 3; setPadding(dp(16), dp(8), dp(16), dp(8))
+                background = GradientDrawable().apply { setColor(Color.parseColor("#06151E")); cornerRadius = dp(22).toFloat(); setStroke(dp(1), Color.parseColor("#2A6577")) }
+            }
+            val send = TextView(this).apply {
+                this.text = "Send"; setTextColor(Color.parseColor("#031018")); textSize = 15f; gravity = Gravity.CENTER; setPadding(dp(20), dp(10), dp(20), dp(10))
+                background = GradientDrawable().apply { setColor(Color.parseColor("#7FE3F2")); cornerRadius = dp(22).toFloat() }
+            }
+            row.addView(edit, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(send, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(10) })
+            box.addView(row)
+            val dm = resources.displayMetrics
+            val p = WindowManager.LayoutParams(
+                minOf((dm.widthPixels * 0.94f).toInt(), dp(560)), WindowManager.LayoutParams.WRAP_CONTENT,
+                if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT)
+            p.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; p.y = dp(56)
+            p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+            // not focusable until she is tapped, so she never steals the keyboard from the app underneath
+            edit.setOnTouchListener { _, ev ->
+                if (ev.action == MotionEvent.ACTION_DOWN && (p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) {
+                    p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv(); try { wm.updateViewLayout(box, p) } catch (e: Exception) { }
+                    edit.post { edit.requestFocus(); (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(edit, 0) }
+                }
+                false
+            }
+            send.setOnClickListener {
+                val said = edit.text.toString().trim(); if (said.isEmpty()) return@setOnClickListener
+                edit.setText(""); msg.text = "…"
+                p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE; try { wm.updateViewLayout(box, p) } catch (e: Exception) { }
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(edit.windowToken, 0)
+                val app = applicationContext
+                Thread {
+                    try {
+                        val act = MainActivity.instance
+                        if (act != null && act.pageAlive()) act.runJs("window.dummyNotifReply&&dummyNotifReply(" + org.json.JSONObject.quote(said) + ")")
+                        else NotifChat.answer(app, said)
+                    } catch (e: Exception) { }
+                }.start()
+            }
+            cardP = p; card = box
+            try { wm.addView(box, p) } catch (e: Exception) { card = null }
+        }
+    }
+
+
     // her orb, the same one as in the app. mode: listening | thinking | talking | rest
     fun orb(mode: String, force: Boolean = false) {
         main.post {
