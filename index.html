@@ -326,7 +326,7 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MAIN_MODEL = "openai/gpt-oss-120b", QUICK_MODEL = "openai/gpt-oss-20b";
 const Energy = {
   LIM: { rpd: 1000, tpd: 200000, tpm: 8000 },   // free plan, PER MODEL. Groq's headers and refusals correct these
-  log: [], hdr: {}, rest: {},
+  log: [], hdr: {}, rest: {}, dead: {},
   eid(model, slot) { return slot ? model + "#" + slot : model; },
   rid(p, model, i) { return p === "groq" ? this.eid(model, i) : p + ":" + model + "#" + i; },
   lim(id) {
@@ -337,8 +337,8 @@ const Energy = {
   },
   slots() { try { return Math.max(1, GroqMind.rows().length); } catch (e) { return 1; } },
   rowIds(s, tier) { const rows = GroqMind.rows(), row = rows[s] || { p: "groq" }; return this.rid(row.p, PROV[row.p][tier], s); },
-  load() { try { const o = JSON.parse(localStorage.getItem("dummy:energy2") || "{}"); this.log = o.log || []; this.rest = o.rest || {}; if (o.lim) this.LIM = { ...this.LIM, ...o.lim }; } catch (e) {} this.prune(); },
-  save() { try { localStorage.setItem("dummy:energy2", JSON.stringify({ log: this.log, rest: this.rest, lim: this.LIM })); } catch (e) {} },
+  load() { try { const o = JSON.parse(localStorage.getItem("dummy:energy2") || "{}"); this.log = o.log || []; this.rest = o.rest || {}; this.dead = o.dead || {}; if (o.lim) this.LIM = { ...this.LIM, ...o.lim }; } catch (e) {} this.prune(); },
+  save() { try { localStorage.setItem("dummy:energy2", JSON.stringify({ log: this.log, rest: this.rest, dead: this.dead, lim: this.LIM })); } catch (e) {} },
   prune() { const cut = Date.now() - 86400000; this.log = this.log.filter(x => x.t > cut); },
   snapshot() { this.prune(); return { log: this.log, lim: this.LIM }; },
   restore(o) { try { if (o && Array.isArray(o.log) && o.log.length > this.log.length) { this.log = o.log; this.save(); this.render(); } } catch (e) {} },
@@ -527,8 +527,9 @@ const GroqMind = {
         const row = rows[i]; if (webOnly && row.p !== "groq") continue;
         for (const model of this.ladder(row, tier, webOnly)) {
           const id = Energy.rid(row.p, model, i), left = (Energy.rest[id] || 0) - Date.now();
+          if ((Energy.dead[id] || 0) > Date.now()) { fails.push("no_model"); continue; }       // this key cannot use that model at all
           if (pass === 0 && left > 0) { fails.push("resting"); last = last || { code: "resting", message: Energy.restText(id) }; continue; }
-          if (pass === 1 && (left <= 0 || left > 3600000)) continue;
+          if (pass === 1 && left <= 0) continue;                                              // a "wait" is only advice: before giving up she tries it anyway
           tried = true;
           try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); Energy.out = false; if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
           catch (e) {
@@ -570,7 +571,7 @@ const GroqMind = {
       Energy.why = { m: model, s: res.status, t: String(em).slice(0, 220), at: Date.now() };
       if (res.status === 429) Energy.refused(res, t, eid);
       if (res.status === 413 || /request too large|reduce your message size/i.test(t)) throw { code: "too_large", message: em };
-      if (res.status === 404 || res.status === 403 || (res.status === 400 && /model/i.test(em) && /(not found|does not exist|decommission|not available|no access|permission|not supported)/i.test(em))) { Energy.rest[eid] = Date.now() + 12 * 3600000; Energy.save(); throw { code: "no_model", message: em }; }
+      if (res.status === 404 || res.status === 403 || (res.status === 400 && /model/i.test(em) && /(not found|does not exist|decommission|not available|no access|permission|not supported)/i.test(em))) { Energy.dead[eid] = Date.now() + 12 * 3600000; Energy.save(); throw { code: "no_model", message: em }; }
       throw { code: res.status === 401 ? "bad_key" : res.status === 429 ? "rate_limited" : "upstream_error", message: t };
     }
     const tidy = t => oss ? t : String(t).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").replace(/^\s+/, "");
@@ -1346,6 +1347,7 @@ async function testKeys() {
         const res = await NativeNet.post(url, { Authorization: "Bearer " + r.k, "Content-Type": "application/json" }, body);
         let msg = ""; try { const j = JSON.parse(res.text); msg = (j.error && (j.error.message || j.error)) || (j.message) || ""; } catch (e) { msg = String(res.text || "").slice(0, 100); }
         const H = res.h || {}, lim = H["x-ratelimit-remaining-requests"] !== undefined ? " (requests left today " + H["x-ratelimit-remaining-requests"] + ", tokens left this minute " + H["x-ratelimit-remaining-tokens"] + ")" : "";
+        if (res.status >= 200 && res.status < 300) { const tid = Energy.rid(r.p, model, i); delete Energy.rest[tid]; delete Energy.dead[tid]; Energy.out = false; Energy.save(); }
         lines.push(model.replace(/^[^/]+\//, "") + ": " + (res.status >= 200 && res.status < 300 ? "works" + lim : res.status === 0 ? "no connection (" + res.text + ")" : "refused, " + res.status + " " + String(msg).slice(0, 150)));
       } catch (e) { lines.push(model + ": " + (e.message || e.code || "failed")); }
       out.textContent = lines.join("\n") + "\nTesting…";
