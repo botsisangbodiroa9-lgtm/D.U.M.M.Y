@@ -465,7 +465,7 @@ const NativeNet = {
     });
   }
 };
-window.dummyNet = (id, status, text) => { const f = NativeNet.wait[id]; if (f) { delete NativeNet.wait[id]; f({ status, text }); } };
+window.dummyNet = (id, status, text, h) => { const f = NativeNet.wait[id]; if (f) { delete NativeNet.wait[id]; let hh = {}; try { hh = JSON.parse(h || "{}"); } catch (e) {} f({ status, text, h: hh }); } };
 
 const GroqMind = {
   name: "groq", needsKey: true, images: false, ready: true,
@@ -1295,7 +1295,8 @@ async function testKeys() {
       const body = JSON.stringify({ model: PROV[r.p].quick, messages: [{ role: "user", content: "Say ok." }], max_tokens: 5 });
       const res = await NativeNet.post(url, { Authorization: "Bearer " + r.k, "Content-Type": "application/json" }, body);
       let msg = ""; try { const j = JSON.parse(res.text); msg = (j.error && (j.error.message || j.error)) || (j.message) || ""; } catch (e) { msg = String(res.text || "").slice(0, 100); }
-      lines.push(name + " thinking: " + (res.status >= 200 && res.status < 300 ? "works" : res.status === 0 ? "no connection (" + res.text + ")" : "failed, " + res.status + " " + String(msg).slice(0, 110)));
+      const H = res.h || {}, lim = H["x-ratelimit-remaining-requests"] !== undefined ? " | left today: " + H["x-ratelimit-remaining-requests"] + " of " + H["x-ratelimit-limit-requests"] + " requests, left this minute: " + H["x-ratelimit-remaining-tokens"] + " of " + H["x-ratelimit-limit-tokens"] + " tokens" : "";
+      lines.push(name + " thinking: " + (res.status >= 200 && res.status < 300 ? "works" + lim : res.status === 0 ? "no connection (" + res.text + ")" : "failed, " + res.status + " " + String(msg).slice(0, 110)));
     } catch (e) { lines.push(name + " thinking: " + (e.message || e.code || "failed")); }
     if (r.p === "groq" && window.DummyApp && DummyApp.testWhisper) {
       const h = await new Promise(ok => { window.__keyTest = window.__keyTest || {}; window.__keyTest[i] = ok; DummyApp.testWhisper(i, r.k); setTimeout(() => ok("no answer in 30 s"), 30000); });
@@ -1749,6 +1750,24 @@ function scheduleReminder(r) {
 
 /* ---- questions she may ask back (am or pm, what time) ---- */
 let phPending = null;
+// the clock time she herself just suggested (for "call me at the time you suggested")
+function sugTime() {
+  for (let i = state.history.length - 1, n = 0; i >= 0 && n < 6; i--) {
+    const m = state.history[i]; if (m.role !== "assistant") continue; n++;
+    if (Date.now() - (m.t || 0) > 15 * 60000) return null;
+    if (/what time should i|do you mean .* or /i.test(m.content)) continue;
+    const x = /\b(\d{1,2})[:.h](\d\d)\s*(am|pm)?\b/i.exec(m.content) || /\b(\d{1,2})()\s*(am|pm)\b/i.exec(m.content);
+    if (x) return x[1] + (x[2] ? ":" + x[2] : "") + (x[3] ? " " + x[3] : "");
+  }
+  return null;
+}
+const SUG_REF = /\b(time|hour) (you|that you) (suggest|said|gave|mention|recommend|propos|told|picked|chose)|\b(that|the same|your) time\b|\bwhen you (said|suggest)|\bas you (said|suggest)|\bwhat you (said|suggest)/i;
+function phTimed(text, base) {
+  const st = sugTime(); if (!st) return null;
+  const r = parseReminder((base || text) + " at " + st); if (!r || r.error || r.need) return null;
+  if (r.ask) { phPending = { type: "ampm", options: r.options, base: r }; return "Do you mean " + clock12(new Date(r.options[0])) + " or " + clock12(new Date(r.options[1])) + "? Say morning or evening."; }
+  return scheduleReminder(r);
+}
 function phResolve(text) {
   const p = phPending; if (!p) return null;
   const t = String(text).toLowerCase().trim();
@@ -1762,6 +1781,7 @@ function phResolve(text) {
     return scheduleReminder({ ...p.base, at: pick });
   }
   if (p.type === "time") {
+    if (SUG_REF.test(t)) { phPending = null; const b = p.base; const rr = phTimed(text, (b.kind === "call" ? "call me" : "remind me") + (b.what ? " to " + b.what : "")); if (rr) return rr; }
     if (!/\d|noon|midnight|\bin (a|an|half|one|two|three|four|five|ten|fifteen|twenty|thirty)\b/.test(t)) { phPending = null; return null; }
     phPending = null;
     const b = p.base, bits = [b.kind === "call" ? "call me" : "remind me"];
@@ -1850,7 +1870,7 @@ async function localCommand(raw) {
     const r = parseReminder(text);
     if (r) {
       if (r.error) return r.error;
-      if (r.need) { phPending = { type: "time", base: r }; return r.kind === "call" ? "Okay. What time should I call you?" : "Okay. What time?"; }
+      if (r.need) { const rr = phTimed(text); if (rr) return rr; phPending = { type: "time", base: r }; return r.kind === "call" ? "Okay. What time should I call you?" : "Okay. What time?"; }
       if (r.ask) { phPending = { type: "ampm", options: r.options, base: r }; return "Do you mean " + clock12(new Date(r.options[0])) + " or " + clock12(new Date(r.options[1])) + "? Say morning or evening."; }
       return scheduleReminder(r);
     }
@@ -2058,7 +2078,6 @@ async function send(text) {
     let lc = null; try { lc = await localCommand(text); } catch (e) { lc = null; }
     if (lc !== null) { herSay(lc); busy = false; earDone(false); setTimeout(() => { if (!speaking) restOrb(); }, 1200); await saveHist(); return; }
   }
-  if (!f && isFragment(text)) { await askBack(); return; }
   state.recallQ = text;
   appraise(text);
   busy = true; busySince = Date.now(); $("#send").disabled = true; Orb.set("thinking");

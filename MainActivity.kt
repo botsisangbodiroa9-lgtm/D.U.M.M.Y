@@ -87,16 +87,16 @@ class MainActivity : Activity() {
         // calls other AI providers from the phone itself (no browser limits). The answer comes back to dummyNet(id, status, text).
         @JavascriptInterface fun netPost(id: Int, url: String, headers: String, body: String) {
             Thread {
-                var status = 0; var text = ""
+                var status = 0; var text = ""; val hdr = org.json.JSONObject()
                 try {
                     val h = org.json.JSONObject(headers)
                     val rb = okhttp3.Request.Builder().url(url)
                     for (key in h.keys()) rb.header(key, h.getString(key))
                     val req = rb.post(body.toRequestBody("application/json".toMediaType())).build()
                     val c = okhttp3.OkHttpClient.Builder().callTimeout(90, java.util.concurrent.TimeUnit.SECONDS).build()
-                    c.newCall(req).execute().use { res -> status = res.code; text = res.body?.string() ?: "" }
+                    c.newCall(req).execute().use { res -> status = res.code; text = res.body?.string() ?: ""; for (n in res.headers.names()) if (n.lowercase().startsWith("x-ratelimit") || n.lowercase() == "retry-after") hdr.put(n.lowercase(), res.header(n)) }
                 } catch (e: Exception) { status = 0; text = e.message ?: "network problem" }
-                runOnUiThread { web.evaluateJavascript("window.dummyNet&&dummyNet(" + id + "," + status + "," + org.json.JSONObject.quote(text) + ")", null) }
+                runOnUiThread { web.evaluateJavascript("window.dummyNet&&dummyNet(" + id + "," + status + "," + org.json.JSONObject.quote(text) + "," + org.json.JSONObject.quote(hdr.toString()) + ")", null) }
             }.start()
         }
         // tests one Groq key for hearing; the answer comes back to dummyKeyTest(index, text)
