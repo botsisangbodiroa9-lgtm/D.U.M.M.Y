@@ -55,6 +55,8 @@
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <activity android:name=".PinActivity" android:exported="false" android:excludeFromRecents="true"
+            android:launchMode="singleTask" android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
         <receiver android:name=".ReplyReceiver" android:exported="false" />
         <service
             android:name=".ScreenService"

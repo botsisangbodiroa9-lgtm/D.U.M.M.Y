@@ -523,7 +523,7 @@ const GroqMind = {
         }
       }
     }
-    if (tried && last && (last.code === "rate_limited" || last.code === "resting") && !webOnly) Energy.out = true;
+    if (tried && last && (last.code === "rate_limited" || last.code === "resting") && !webOnly) { const was = Energy.out; Energy.out = true; if (!was) { try { Juice.bye(); } catch (e) {} } }
     throw last || (webOnly && !tried ? { code: "no_web", message: "Internet search needs a Groq key with energy." } : { code: "resting", message: Energy.restText() });
   },
   async once(row, eid, model, messages, tier, signal, onText, extra) {
@@ -1432,7 +1432,7 @@ window.dummyNotifReply = async function (t) {
 };
 try { if (window.DummyApp && DummyApp.takeTurns) setTimeout(() => { for (const [q, a] of JSON.parse(DummyApp.takeTurns() || "[]")) state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); }, 3000); } catch (e) {}
 window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
-function syncBrain() { try { GroqMind.syncEars(); } catch (e) {} try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
+function syncBrain() { try { if (window.DummyApp && DummyApp.dataUsage) DummyApp.dataUsage(); } catch (e) {} try { GroqMind.syncEars(); } catch (e) {} try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
 setInterval(() => { try { Life.tick(); } catch (e) {} }, 90000); setTimeout(() => { try { Life.tick(); } catch (e) {} }, 6000);
 setInterval(syncBrain, 60000); setTimeout(syncBrain, 1500);
 window.dummyEar = function (st, detail) {
@@ -1551,14 +1551,23 @@ const Juice = {
     if (!a.length) return "I am out of energy for now" + (t ? ". Give me about " + t : ". Give me a few minutes") + ".";
     return a[Math.floor(Math.random() * a.length)].replace(/\{t\}/g, t || "a few minutes");
   },
+  bye() {
+    const last = +(localStorage.getItem("dummy:byeAt") || 0); if (Date.now() - last < 30 * 60000) return;
+    localStorage.setItem("dummy:byeAt", String(Date.now()));
+    const a = (this.get().byes || []).filter(x => typeof x === "string" && x.length > 2), t = Energy.restText ? String(Energy.restText()).replace(/^.*?(\d)/, "$1") : "";
+    const line = a.length ? a[Math.floor(Math.random() * a.length)].replace(/\{t\}/g, t || "a while") : "I am really out of energy, so I have to go quiet for a while. Bye for now.";
+    try { if (window.DummyApp && DummyApp.notifyNow) DummyApp.notifyNow("D.U.M.M.Y", line.slice(0, 200)); } catch (e) {}
+    Act.add("said goodbye, out of energy");
+  },
   async ensure() {
     const j = this.get();
-    if ((j.lines || []).length >= 20 && Date.now() - (j.at || 0) < 3 * 86400000) return;
+    if ((j.lines || []).length >= 20 && (j.byes || []).length >= 8 && Date.now() - (j.at || 0) < 3 * 86400000) return;
     if (Energy.out || !GroqMind.hasKey()) return;
     try {
-      const r = await Mind.json({ prompt: "You are Dummy, the witty, expressive companion living in his phone. Write 30 different short things you would say out loud to him when you are truly out of energy and must rest. Each one is in your own voice and mood, a different style and length (some playful, some dramatic, some flustered, some plain), never the same shape twice, no emojis. Where it fits, put {t} where the waiting time goes. Reply JSON only: {\"lines\":[\"...\"]}", tier: "quick" });
+      const r = await Mind.json({ prompt: "You are Dummy, the witty, expressive companion living in his phone. Write 30 different short things you would say out loud to him when you are truly out of energy and must rest. Each one is in your own voice and mood, a different style and length (some playful, some dramatic, some flustered, some plain), never the same shape twice, no emojis. Where it fits, put {t} where the waiting time goes. Also write 20 different goodbye messages for the moment you have to go quiet because you are out of energy: warm, in your voice, each different. Reply JSON only: {\"lines\":[\"...\"],\"byes\":[\"...\"]}", tier: "quick" });
       const lines = ((r && r.lines) || []).filter(x => typeof x === "string").map(x => x.trim().slice(0, 160)).filter(x => x.length > 3).slice(0, 40);
-      if (lines.length >= 8) localStorage.setItem("dummy:juice", JSON.stringify({ lines, at: Date.now() }));
+      const byes = ((r && r.byes) || []).filter(x => typeof x === "string").map(x => x.trim().slice(0, 160)).filter(x => x.length > 2).slice(0, 30);
+      if (lines.length >= 8) localStorage.setItem("dummy:juice", JSON.stringify({ lines, byes, at: Date.now() }));
     } catch (e) {}
   }
 };
@@ -1916,6 +1925,7 @@ async function localCommand(raw) {
   const pr = phResolve(text); if (pr) return pr;
   phPending = null;
 
+  if (/\b(deep sleep|turn (yourself )?off|shut (yourself )?down|switch (yourself )?off|go offline|sleep (for )?(the night|a while|for hours|till|until)|stop everything)\b/.test(t)) { Sleep.set(true); return "Sleeping now. I stopped listening and I will not message you. Open me and press Wake her when you want me back."; }
   // her eyes and hands on the screen
   if (Eyes.pending && /^(yes|yeah|yep|do it|go ahead|go on|confirm|sure|okay|ok|send it|proceed)\b/.test(t)) { const g = Eyes.pending.goal; Eyes.pending = null; return await Eyes.run(g, true); }
   if (Eyes.pending && /^(no|nope|don'?t|cancel|stop|leave it)\b/.test(t)) { Eyes.pending = null; return "Okay, I left it."; }
@@ -2046,9 +2056,21 @@ function phoneTagsPrompt() {
 }
 
 /* ---- her surprises: she decides when, and whether, to reach out ---- */
+
+/* sleep: she stops listening, stops reaching out, and stops using the screen until he wakes her */
+const Sleep = {
+  is() { try { return localStorage.getItem("dummy:asleep") === "1"; } catch (e) { return false; } },
+  set(v) {
+    try { localStorage.setItem("dummy:asleep", v ? "1" : "0"); } catch (e) {}
+    try { if (window.DummyApp && DummyApp.setWake) DummyApp.setWake(!v); } catch (e) {}
+    if (v) { try { Eyes.abort = true; Pulse.stop(); } catch (e) {} } else { try { Pulse.start(); } catch (e) {} }
+    try { renderPowers(); } catch (e) {}
+  }
+};
+setTimeout(() => { try { if (Sleep.is() && window.DummyApp && DummyApp.setWake) DummyApp.setWake(false); } catch (e) {} }, 2500);
 const Pulse = {
   timer: null,
-  on() { return phGet("dummy:pulseOff", "0") !== "1" && !!PH(); },
+  on() { return phGet("dummy:pulseOff", "0") !== "1" && !!PH() && !Sleep.is(); },
   stop() { clearTimeout(this.timer); this.timer = null; },
   plan() { const ms = (25 + Math.random() * 80) * 60000; phSet("dummy:pulseNext", String(Date.now() + ms)); return ms; },
   start() {
@@ -2088,6 +2110,8 @@ const Eyes = {
   apps() { try { return JSON.parse(DummyApp.screenApps() || "[]"); } catch (e) { return []; } },
   async nameOf(pkg) { try { const l = JSON.parse(DummyApp.launchables()).find(x => x.p === pkg); return l ? l.n : pkg; } catch (e) { return pkg; } },
   wait(ms) { return new Promise(r => setTimeout(r, ms)); },
+  // the PIN box is a phone dialog: what he types never reaches the page or the AI
+  pin(why) { return new Promise(res => { window.dummyPin = r => { window.dummyPin = null; res(r === "ok"); }; try { DummyApp.askPin(why); } catch (e) { res(false); } setTimeout(() => { if (window.dummyPin) { window.dummyPin = null; res(false); } }, 60000); }); },
   async run(goal, confirmed) {
     if (this.running) return "I am already busy with the screen. Say stop if you want me to quit.";
     if (!this.ok()) return "I can only do that inside my Android app.";
@@ -2106,20 +2130,28 @@ const Eyes = {
         const lines = (scr.items || []).map(n => n.i + ": " + (n.t || n.d) + (n.edit ? " [text box]" : n.click ? " [button]" : n.scroll ? " [scrolls]" : "")).join("\n").slice(0, 4200);
         const prompt = "You control his Android phone for him, one step at a time. Be careful and precise.\nHIS REQUEST: " + goal + "\nApp on screen: " + scr.pkg + "\nWhat you did so far: " + (done.join("; ") || "nothing yet") + "\nTHE SCREEN NOW (item number: text):\n" + lines
           + "\n\nRules: answer ONLY from what is on the screen, never guess. To act, give a list called do with up to 3 actions in order, each one of: {\"a\":\"tap\",\"t\":\"exact text of the item\"}, {\"a\":\"type\",\"text\":\"...\"}, {\"a\":\"swipe\",\"dir\":\"up|down|left|right\"} (up scrolls the page down), {\"a\":\"back\"}, {\"a\":\"home\"}. "
-          + (confirmed ? "He already said yes to the risky step. " : "Anything that sends, posts, pays, buys, deletes or confirms something for good: do NOT do it, put what you want to do in ask and wait for his yes. ")
+          + (confirmed ? "He already said yes to the risky step. " : "Anything that sends, posts, pays, buys, deletes or confirms something for good: do NOT do it yet, put what you want to do in ask and wait for his yes; after his yes the phone will also ask him for his PIN. ")
           + "Never type passwords, codes or card numbers. If the request is only a question about the screen, answer it in say and set done true. If you cannot find something, say so in say or ask him to check it, and set done true. When the request is finished set done true and say what you did, short and in your own voice. Reply with only JSON: {\"do\":[],\"say\":\"\",\"ask\":\"\",\"done\":false}";
         let out; try { out = await GroqMind.json({ prompt, tier: "default" }); } catch (e) { said = errText(e); break; }
         if (!out || typeof out !== "object") { said = "I got lost reading that screen."; break; }
         if (out.ask) { this.pending = { goal }; said = String(out.ask); break; }
         const acts = Array.isArray(out.do) ? out.do.slice(0, 3) : [];
+        let halt = false;
         for (const a of acts) {
-          if (this.abort) break;
+          if (this.abort || halt) break;
           let r; try { r = DummyApp.screenDo(JSON.stringify(a)); } catch (e) { r = "failed"; }
+          if (r === "no pin set") { said = "I need a PIN before I do anything like that. Set one under Her phone powers, then ask me again."; halt = true; break; }
+          if (r === "needs pin") {
+            const okPin = await this.pin("For: " + (a.t || a.a) + ". " + goal.slice(0, 80));
+            if (!okPin) { said = "I needed your PIN for that, so I did not do it."; halt = true; break; }
+            try { r = DummyApp.screenDo(JSON.stringify(a)); } catch (e) { r = "failed"; }
+          }
           done.push(a.a + (a.t ? " " + a.t : a.dir ? " " + a.dir : a.text ? " (typed)" : "") + " → " + r);
           Act.add("screen: " + a.a + (a.t ? " " + String(a.t).slice(0, 30) : "") + " → " + r);
           if (r !== "ok") { await this.wait(300); break; }
           await this.wait(450);
         }
+        if (halt) break;
         if (out.done || !acts.length) { said = String(out.say || "") || (out.done ? "Done." : "I am not sure what to do next."); break; }
         await this.wait(700);
       }
@@ -2169,6 +2201,19 @@ function renderPowers() {
     const add = el("button", "sec", "Allow"); add.type = "button";
     add.onclick = () => { const q = inp.value.trim().toLowerCase(); const hit = list.find(x => x.n.toLowerCase() === q) || list.find(x => x.n.toLowerCase().startsWith(q)); if (!q || !hit) { inp.value = ""; inp.placeholder = "I could not find that app"; return; } const a = Eyes.apps(); if (!a.includes(hit.p)) a.push(hit.p); DummyApp.setScreenApps(JSON.stringify(a)); inp.value = ""; paint(); };
     ar.append(inp, dl, add);
+  }
+  // sleep, data and PIN
+  { const sr = row(), sb = el("button", "sec", Sleep.is() ? "Wake her" : "Let her sleep"); sb.type = "button"; sb.onclick = () => Sleep.set(!Sleep.is()); sr.append(sb);
+    box.append(el("p", "hint", Sleep.is() ? "She is asleep: not listening, not messaging. Your own reminders and alarms still ring." : "Sleep stops her listening and her surprise messages. Your own reminders and alarms still ring. You can also say: deep sleep."));
+    try { if (DummyApp.dataUsage) { const d = JSON.parse(DummyApp.dataUsage()), mb = b => b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB"; box.append(el("p", "hint", "Data she used (as Android counts it for this app): today " + mb(d.today) + ", last 7 days " + mb(d.week) + ". It counts from now.")); } } catch (e) {}
+    if (DummyApp.hasPin) {
+      const has = DummyApp.hasPin(), pr = row(); box.append(el("label", "l", has ? "Change her PIN (needed for sending, paying, posting, deleting)" : "Set a PIN (needed for sending, paying, posting, deleting)"));
+      const oi = el("input"); oi.type = "password"; oi.inputMode = "numeric"; oi.placeholder = "old PIN"; oi.style.maxWidth = "100px"; oi.hidden = !has;
+      const ni = el("input"); ni.type = "password"; ni.inputMode = "numeric"; ni.placeholder = "new PIN, 4 to 8 digits"; ni.style.maxWidth = "190px";
+      const sv = el("button", "sec", has ? "Change" : "Save PIN"); sv.type = "button"; const msg = el("span", "hint");
+      sv.onclick = () => { const r = DummyApp.setPin(oi.value, ni.value); msg.textContent = r === "ok" ? "PIN saved." : r === "bad" ? "Use 4 to 8 digits." : r === "locked" ? "Too many wrong tries. Wait 5 minutes." : "Old PIN is wrong."; if (r === "ok") setTimeout(renderPowers, 900); };
+      pr.append(oi, ni, sv, msg);
+    }
   }
   const lg = Act.all().slice(0, 8);
   if (lg.length) { box.append(el("label", "l", "What she did lately")); const ul = el("div", "hint"); ul.style.cssText = "line-height:1.5;margin-bottom:6px"; ul.textContent = lg.map(a => new Date(a.t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + "  " + a.w).join("\n"); ul.style.whiteSpace = "pre-wrap"; box.append(ul); }

@@ -29,6 +29,7 @@ jobs:
           cp screen_service.xml app/src/main/res/xml/screen_service.xml
           cp screen_strings.xml app/src/main/res/values/screen_strings.xml
           cp ScreenService.kt app/src/main/java/com/dummy/home/ScreenService.kt
+          cp PinGate.kt app/src/main/java/com/dummy/home/PinGate.kt
           cp NotifChat.kt app/src/main/java/com/dummy/home/NotifChat.kt
           cp PageUpdate.kt app/src/main/java/com/dummy/home/PageUpdate.kt
           cp Powers.kt app/src/main/java/com/dummy/home/Powers.kt

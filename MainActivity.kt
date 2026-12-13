@@ -93,6 +93,10 @@ class MainActivity : Activity() {
             return arr.toString()
         }
         @JavascriptInterface fun beat() { lastBeat = System.currentTimeMillis() }
+        @JavascriptInterface fun hasPin(): Boolean = PinGate.has(applicationContext)
+        @JavascriptInterface fun setPin(old: String, new: String): String = PinGate.set(applicationContext, old, new)
+        @JavascriptInterface fun askPin(why: String) { runOnUiThread { startActivity(android.content.Intent(this@MainActivity, PinActivity::class.java).putExtra("why", why).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        @JavascriptInterface fun dataUsage(): String = PinGate.data(applicationContext)
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
         @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
         @JavascriptInterface fun torch(on: Boolean): Boolean = Powers.torch(applicationContext, on)

@@ -25,6 +25,7 @@ class ScreenService : AccessibilityService() {
         @Volatile var instance: ScreenService? = null
         private val NEVER = listOf("bank", "wallet", "pay", "finance", "authenticator", "password", "vault", "keepass", "lastpass", "bitwarden")
 
+        private val RISKY = Regex("\\b(send|post|pay|buy|purchase|delete|remove|erase|confirm|submit|transfer|order|checkout|publish|share|subscribe|install|uninstall|clear|reset|sign out|log out|tweet|reply|forward|donate|accept|agree|allow|grant|call|dial|withdraw|book|reserve)\\b")
         fun enabled() = instance != null
 
         fun allowed(ctx: Context): Set<String> = try {
@@ -73,6 +74,9 @@ class ScreenService : AccessibilityService() {
             val root = s.rootInActiveWindow ?: return "I cannot see the screen."
             val pkg = root.packageName?.toString()
             if (!ok(ctx, pkg)) return "blocked: " + pkg
+            // anything that sends, pays, posts or deletes needs the PIN, checked here and not in the page
+            val risky = a == "tapxy" || (a == "tap" && RISKY.containsMatchIn(j.optString("t").lowercase())) || j.optBoolean("risky")
+            if (risky && !PinGate.valid()) return if (PinGate.has(ctx)) "needs pin" else "no pin set"
             when (a) {
                 "back" -> return if (s.performGlobalAction(GLOBAL_ACTION_BACK)) "ok" else "failed"
                 "tap" -> {
