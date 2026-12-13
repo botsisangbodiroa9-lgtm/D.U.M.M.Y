@@ -262,7 +262,7 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
       <div hidden><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
       <div hidden><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
-      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Free keys: Groq (console.groq.com/keys), Google Gemini (aistudio.google.com/apikey), Cerebras (cloud.cerebras.ai). Hearing you and internet search need a Groq key. A second key on the same provider must be from a different account.</p><div id="keyRows"></div><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
+      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">She uses them from the top down and moves to the next when one runs out. Groq keys only (console.groq.com/keys). They also give her hearing and internet search. A second key must be from a different Groq account, or it shares the same limit.</p><div id="keyRows"></div><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <div id="powers" hidden style="margin-bottom:10px"></div>
       <div id="earRow" hidden><div class="row" style="margin-bottom:8px"><button class="sec" id="earTog" type="button">Always listening: off</button></div>
@@ -432,7 +432,7 @@ const PROV = {
   gemini:   { label: "Google Gemini", hint: "aistudio.google.com/apikey", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", main: "gemini-flash-latest", quick: "gemini-flash-lite-latest" },
   cerebras: { label: "Cerebras", hint: "cloud.cerebras.ai", url: "https://api.cerebras.ai/v1/chat/completions", main: "gpt-oss-120b", quick: "gpt-oss-120b" }
 };
-const PROV_ORDER = ["groq", "gemini", "cerebras", "groq"];
+const PROV_ORDER = ["groq", "groq", "groq", "groq"];
 
 // other providers are called from the phone's own network layer (no browser limits)
 const NativeNet = {
@@ -454,7 +454,7 @@ const GroqMind = {
   rows() {
     try {
       const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
-      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).slice(0, 4);
+      if (Array.isArray(a)) return a.filter(x => x && x.k && x.p === "groq").slice(0, 4);   // Groq only
       const old = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null") || (localStorage.getItem("dummy:groqkey") ? [localStorage.getItem("dummy:groqkey")] : []);
       return old.filter(Boolean).slice(0, 2).map(k => ({ p: "groq", k }));
     } catch (e) { return []; }
@@ -1212,10 +1212,9 @@ function renderKeyRows() {
   for (let k = 0; k < 4; k++) {
     const row = rows[k], wrap = el("div"); wrap.style.cssText = "display:flex;gap:6px;margin-bottom:6px";
     const sel = el("select"); sel.id = "kp" + k; sel.style.cssText = "flex:0 0 38%";
-    for (const p of Object.keys(PROV)) { const o = el("option", null, PROV[p].label); o.value = p; sel.append(o); }
-    sel.value = row ? row.p : PROV_ORDER[k];
+    const o = el("option", null, "Groq"); o.value = "groq"; sel.append(o); sel.value = "groq"; sel.style.display = "none";
     const inp = el("input"); inp.type = "password"; inp.id = "kk" + k; inp.autocomplete = "off"; inp.style.cssText = "flex:1;min-width:0";
-    inp.placeholder = row ? "saved ✓ (paste to replace)" : "key " + (k + 1) + " (optional)";
+    inp.placeholder = row ? "Groq key " + (k + 1) + " saved ✓ (paste to replace)" : "Groq key " + (k + 1) + (k ? " (optional)" : "");
     wrap.append(sel, inp);
     if (row) { const x = el("button", "ghost", "×"); x.type = "button"; x.title = "remove this key"; x.onclick = () => { GroqMind.clearRow(k); renderKeyRows(); }; wrap.append(x); }
     box.append(wrap);
