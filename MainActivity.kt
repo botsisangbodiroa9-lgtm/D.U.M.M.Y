@@ -148,9 +148,7 @@ class MainActivity : Activity() {
         Powers.channels(this)
         Powers.rearm(this)
 
-        val loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .build()
+        val loader = PageUpdate.loader(this)
 
         web = WebView(this)
         web.setBackgroundColor(0xFF020407.toInt())
@@ -218,6 +216,7 @@ class MainActivity : Activity() {
             }
         }
 
+        PageUpdate.check(this) { runOnUiThread { try { web.evaluateJavascript("window.dummyPageUpdated&&dummyPageUpdated()", null) } catch (e: Exception) { } } }
         pendingReply = intent?.getStringExtra("reply")
         handleExtras(intent)
 

@@ -264,7 +264,7 @@ class OverlayService : Service() {
         val w = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
-            val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@OverlayService)).build()
+            val loader = PageUpdate.loader(this@OverlayService)
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
                 override fun onPageFinished(view: WebView?, url: String?) { pageReady = true; setMode(curMode) }

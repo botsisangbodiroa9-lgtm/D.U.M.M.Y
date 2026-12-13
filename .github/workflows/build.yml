@@ -25,6 +25,7 @@ jobs:
           cp EdgeTts.kt app/src/main/java/com/dummy/home/EdgeTts.kt
           cp Gec.java app/src/main/java/com/dummy/home/Gec.java
           cp Ear.kt app/src/main/java/com/dummy/home/Ear.kt
+          cp PageUpdate.kt app/src/main/java/com/dummy/home/PageUpdate.kt
           cp Powers.kt app/src/main/java/com/dummy/home/Powers.kt
           cp AlarmReceiver.kt app/src/main/java/com/dummy/home/AlarmReceiver.kt
           cp BootReceiver.kt app/src/main/java/com/dummy/home/BootReceiver.kt
@@ -55,4 +56,5 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk DUMMY.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest DUMMY.apk --title "D.U.M.M.Y latest" --notes "Newest build. Tap DUMMY.apk to install."
+          echo "${{ github.run_number }}" > pageversion.txt
+          gh release create latest DUMMY.apk app/src/main/assets/index.html app/src/main/assets/orb.html pageversion.txt --title "D.U.M.M.Y latest" --notes "Newest build. Tap DUMMY.apk to install."
