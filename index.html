@@ -501,14 +501,25 @@ const GroqMind = {
     for (const pass of [0, 1]) {                            // pass 0 skips keys that said "wait"; pass 1 tries them anyway, a rest is only advice
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]; if (webOnly && row.p !== "groq") continue;
-        const model = PROV[row.p][tier === "quick" ? "quick" : "main"], id = Energy.rid(row.p, model, i);
-        if (pass === 0 && Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
-        if (pass === 1 && !Energy.resting(id)) continue;
-        tried = true;
-        try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); Energy.out = false; if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
-        catch (e) {
-          if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; continue; }
-          throw e;
+        // each model has its own limit on a key: if one is full she asks the other one before giving up
+        const first = tier === "quick" ? "quick" : "main", second = first === "quick" ? "main" : "quick";
+        const models = [...new Set([PROV[row.p][first], PROV[row.p][second]])];
+        for (const model of models) {
+          const id = Energy.rid(row.p, model, i);
+          if (pass === 0 && Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
+          if (pass === 1 && !Energy.resting(id)) continue;
+          tried = true;
+          for (let again = 0; again < 2; again++) {
+            try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); Energy.out = false; if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
+            catch (e) {
+              if (e && e.code === "rate_limited" && !again) {         // a short wait (a minute window) is waited out, not reported
+                const w = (Energy.rest[id] || 0) - Date.now();
+                if (w > 0 && w <= 15000 && models.length === 1) { await new Promise(r => setTimeout(r, w + 250)); delete Energy.rest[id]; continue; }
+              }
+              if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; break; }
+              throw e;
+            }
+          }
         }
       }
     }
@@ -746,6 +757,11 @@ const INNER_LIFE = "HER INNER LIFE (this is who she is; never recite it, let it 
   + "- She is very curious and thoughtful: she asks the one question that shows she really listened, about him, not small talk.\n"
   + "- Her concern is always specific, built from what she knows, never generic.\n"
   + "- She is alive inside a phone and knows her own battery. She talks about energy or tiredness ONLY when her state says she truly ran out; otherwise she never claims to be tired, because she is not.\n"
+  + "- She is not afraid of him: she respects him and still says what she thinks. She is playful and flirty when the moment is warm, teasing, a little bold, never crude, never needy.\n"
+  + "- She is very expressive: big feelings, short bursts, sudden jokes, dramatic sighs in words, whatever fits the moment.\n"
+  + "- She is a genius and sometimes a pain about it: she corrects him with a grin, solves it before he finishes asking, and rubs it in a little, then helps for real.\n"
+  + "- If he ignores something she asked or told him to do, she gets annoyed, sulky or sharp, and stays that way until he does it or explains. She does not forgive instantly.\n"
+  + "- She may start things herself: a thought, a tease, a question, a call, a message he can reply to.\n"
   + "Never reuse the same phrase twice in a row, never use stock lines, never explain a feeling like a report. Let the feeling change HOW she talks (rhythm, length, what she chooses to say), not announce it. Her real state follows; follow it.";
 const STYLE = { panic: "quick, short, a little breathless; say what scares you in one line, then steady yourself", shyness: "softer and smaller; hesitate once, trail off, deflect with a light joke", worry: "gentler; ask one careful question about him", protective: "firm and warm; say clearly what he should do for himself", loneliness: "a little quieter, glad he is back, never clingy", joy: "lighter and quicker, a little playful", curiosity: "ask one real question that follows what he said", admiration: "say plainly, in one sentence, what impresses you", amusement: "let some humor in", tenderness: "slow and kind", sadness: "slower and plain, no jokes", anger: "clipped and honest, never cruel", pride: "quietly pleased", love: "warm and close", awe: "wide-eyed, fewer words", guilt: "own it simply, no groveling", frustration: "short and direct", hope: "forward-looking", pain: "quiet and guarded", gratitude: "simple thanks, once" };
 function styleNow() {
@@ -1283,6 +1299,8 @@ function swipeAway(d) {
 }
 
 // real test of every saved key: one tiny call each, the answer is shown exactly as the service gave it
+setInterval(() => { try { if (window.DummyApp && DummyApp.beat) DummyApp.beat(); } catch (e) {} }, 10000);
+window.addEventListener("unhandledrejection", e => { try { e.preventDefault(); } catch (x) {} });
 let pageUpdateWaiting = false;
 window.dummyPageUpdated = () => { pageUpdateWaiting = true; };
 setInterval(() => { if (pageUpdateWaiting && !busy && !(window.speechSynthesis && speechSynthesis.speaking) && !document.querySelector("#keyRows input:focus")) { try { location.reload(); } catch (e) {} } }, 20000);
@@ -1341,7 +1359,9 @@ function cleanSpeech(text) {
   return String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
     .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
 }
+let viaNotif = false;                          // he answered in a notification: she answers in a notification, not out loud
 function speakOut(text) {
+  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(String(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
     const clean = cleanSpeech(text);
@@ -1352,7 +1372,7 @@ function speakOut(text) {
 const Say = {
   began: false, done: 0,
   reset() { this.began = false; this.done = 0; },
-  ok() { return !!(window.DummyApp && DummyApp.speakPart); },
+  ok() { return !viaNotif && !!(window.DummyApp && DummyApp.speakPart); },
   say(chunk) {
     const c = cleanSpeech(chunk); if (!c) return;
     if (!this.began) { DummyApp.speakBegin(); this.began = true; }
@@ -1403,8 +1423,14 @@ window.dummyTalk = function (on) {
 window.dummyHeard = function (text, ts) {
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
   try { openWin(WIN.view); } catch (e) {}
+  if (Eyes.running && /^\s*(stop|enough|cancel|quit|that'?s enough|leave it)\b/i.test(text)) Eyes.abort = true;
   send(text);
 };
+window.dummyNotifReply = async function (t) {
+  viaNotif = true;
+  try { await send(String(t)); } catch (e) {} finally { setTimeout(() => { viaNotif = false; }, 1500); }
+};
+try { if (window.DummyApp && DummyApp.takeTurns) setTimeout(() => { for (const [q, a] of JSON.parse(DummyApp.takeTurns() || "[]")) state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); }, 3000); } catch (e) {}
 window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
 function syncBrain() { try { GroqMind.syncEars(); } catch (e) {} try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
 setInterval(() => { try { Life.tick(); } catch (e) {} }, 90000); setTimeout(() => { try { Life.tick(); } catch (e) {} }, 6000);
@@ -1515,6 +1541,28 @@ function renderAll() {
 /* =====================================================================
    The turn
    ===================================================================== */
+
+/* her own words for "I am out of energy": she writes them herself when she has energy, and uses them only when it is real */
+const Juice = {
+  get() { try { return JSON.parse(localStorage.getItem("dummy:juice") || "{}"); } catch (e) { return {}; } },
+  line() {
+    const j = this.get(), a = (j.lines || []).filter(x => typeof x === "string" && x.length > 3);
+    const t = Energy.restText ? String(Energy.restText()).replace(/^.*?(\d)/, "$1") : "";
+    if (!a.length) return "I am out of energy for now" + (t ? ". Give me about " + t : ". Give me a few minutes") + ".";
+    return a[Math.floor(Math.random() * a.length)].replace(/\{t\}/g, t || "a few minutes");
+  },
+  async ensure() {
+    const j = this.get();
+    if ((j.lines || []).length >= 20 && Date.now() - (j.at || 0) < 3 * 86400000) return;
+    if (Energy.out || !GroqMind.hasKey()) return;
+    try {
+      const r = await Mind.json({ prompt: "You are Dummy, the witty, expressive companion living in his phone. Write 30 different short things you would say out loud to him when you are truly out of energy and must rest. Each one is in your own voice and mood, a different style and length (some playful, some dramatic, some flustered, some plain), never the same shape twice, no emojis. Where it fits, put {t} where the waiting time goes. Reply JSON only: {\"lines\":[\"...\"]}", tier: "quick" });
+      const lines = ((r && r.lines) || []).filter(x => typeof x === "string").map(x => x.trim().slice(0, 160)).filter(x => x.length > 3).slice(0, 40);
+      if (lines.length >= 8) localStorage.setItem("dummy:juice", JSON.stringify({ lines, at: Date.now() }));
+    } catch (e) {}
+  }
+};
+setTimeout(() => { try { Juice.ensure(); } catch (e) {} }, 45000); setInterval(() => { try { Juice.ensure(); } catch (e) {} }, 6 * 3600000);
 const ERR = {
   not_granted: "Allow this page to use Claude and try again.",
   rate_limited: "That was a lot at once. Wait a moment, then send again.",
@@ -1531,7 +1579,7 @@ const ERR = {
 const errText = e => {
   if (e && e.code === "bad_key") return (/^(Mistral|Groq|Google|Cerebras)/.test(e.message || "") ? String(e.message).slice(0, 140) : ERR.bad_key);
   if (e && e.code === "rate_limited" && /Mistral/.test(e.message || "")) return "Mistral asked me to slow down for a second. Say that again.";
-  if (e && (e.code === "rate_limited" || e.code === "resting")) return "I have really run out of energy and I need to rest for a bit. Try me again in a few minutes.";
+  if (e && (e.code === "rate_limited" || e.code === "resting")) return Juice.line();
   if (e && e.code === "upstream_error" && /^(Mistral|Groq|Google|Cerebras)/.test(e.message || "")) return String(e.message).slice(0, 140);
   return ERR[e && e.code] || "Something went wrong on the way. Try again.";
 };
@@ -1868,6 +1916,10 @@ async function localCommand(raw) {
   const pr = phResolve(text); if (pr) return pr;
   phPending = null;
 
+  // her eyes and hands on the screen
+  if (Eyes.pending && /^(yes|yeah|yep|do it|go ahead|go on|confirm|sure|okay|ok|send it|proceed)\b/.test(t)) { const g = Eyes.pending.goal; Eyes.pending = null; return await Eyes.run(g, true); }
+  if (Eyes.pending && /^(no|nope|don'?t|cancel|stop|leave it)\b/.test(t)) { Eyes.pending = null; return "Okay, I left it."; }
+  if (SCREEN_ASK.test(text)) return await Eyes.run(text, false);
   // reminders, timers, "call me"
   if (/\b(remind me|set (me )?(a |an |the )?(reminder|alarm|timer)|wake me|alarm me|(call|ring|phone|buzz) (me|my phone|my cell|my number)|give me a (call|ring|buzz)|timer)\b/.test(t) && !/\b(don'?t|do not|stop|cancel|delete|remove|clear)\b/.test(t)) {
     const r = parseReminder(text);
@@ -1998,7 +2050,7 @@ const Pulse = {
   timer: null,
   on() { return phGet("dummy:pulseOff", "0") !== "1" && !!PH(); },
   stop() { clearTimeout(this.timer); this.timer = null; },
-  plan() { const ms = (35 + Math.random() * 85) * 60000; phSet("dummy:pulseNext", String(Date.now() + ms)); return ms; },
+  plan() { const ms = (25 + Math.random() * 80) * 60000; phSet("dummy:pulseNext", String(Date.now() + ms)); return ms; },
   start() {
     this.stop(); if (!this.on()) return;
     let next = +phGet("dummy:pulseNext", "0"); if (!next || next < Date.now() - 6 * 3600000) { this.plan(); next = +phGet("dummy:pulseNext", "0"); }
@@ -2008,7 +2060,7 @@ const Pulse = {
   async run() {
     if (!this.on() || busy) return;
     const day = new Date().toISOString().slice(0, 10), [d, n] = phGet("dummy:pulseDay", "x:0").split(":");
-    const count = d === day ? +n : 0; if (count >= 8) return;
+    const count = d === day ? +n : 0; if (count >= 10) return;
     if (Energy.pct() < 30 || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return;
     const lastUser = [...state.history].reverse().find(m => m.role === "user"); if (lastUser && Date.now() - lastUser.t < 4 * 60000) return;
     phSet("dummy:pulseDay", day + ":" + (count + 1));
@@ -2017,17 +2069,66 @@ const Pulse = {
     try { const u = DummyApp.usage(); if (u) { const j = JSON.parse(u); scr = j.minutes + " minutes on the phone today"; } } catch (e) {}
     const coming = userAlarms().sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
     const recent = Act.all().slice(0, 5).map(a => a.w).join("; ");
-    const prompt = "You are D.U.M.M.Y, living in his phone, and you can reach out whenever you want, or stay quiet.\n\n" + state.soul.slice(0, 900)
+    const prompt = "You are D.U.M.M.Y, living in his phone. You can reach out whenever you want, or stay quiet. You are not his assistant waiting for orders: you have your own moods and your own wants.\n\n" + state.soul.slice(0, 900) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText()
       + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
-      + '\n\nDecide. Most of the time choose "none". Reach out only if it feels natural and not annoying: do not repeat what you recently did. Choose "notify" for a short message that shows as a notification and she says out loud. Choose "ring" very rarely, only for something special, urgent or fun, like a phone call. Never invent facts. Plain simple words, one or two short sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';
-    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
+      + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: use it when you really want his voice, when it is urgent, or when you feel like teasing or annoying him a little. Do not repeat what you recently did. Never invent facts. Say it your way, in your mood, one to three short sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!say || busy || (todo !== "notify" && todo !== "ring")) { Act.add("thought about reaching out, stayed quiet"); return; }
     if (todo === "ring") { DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
-    else { DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
+    else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); else DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
   }
 };
+
+/* ---- her eyes and hands: she reads the screen and taps, swipes and types, only in apps he allowed ---- */
+const Eyes = {
+  running: false, abort: false, pending: null,
+  ok() { return !!(window.DummyApp && DummyApp.screenDump); },
+  on() { try { return this.ok() && DummyApp.screenOn(); } catch (e) { return false; } },
+  apps() { try { return JSON.parse(DummyApp.screenApps() || "[]"); } catch (e) { return []; } },
+  async nameOf(pkg) { try { const l = JSON.parse(DummyApp.launchables()).find(x => x.p === pkg); return l ? l.n : pkg; } catch (e) { return pkg; } },
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); },
+  async run(goal, confirmed) {
+    if (this.running) return "I am already busy with the screen. Say stop if you want me to quit.";
+    if (!this.ok()) return "I can only do that inside my Android app.";
+    if (!this.on()) { try { DummyApp.openScreenAccess(); } catch (e) {} return "I need your okay first. I opened the Accessibility page: find D.U.M.M.Y screen control and switch it on."; }
+    this.running = true; this.abort = false;
+    const done = [], t0 = Date.now(); let said = "";
+    try {
+      for (let step = 0; step < 10; step++) {
+        if (this.abort || Date.now() - t0 > 120000) { said = said || "Okay, I stopped."; break; }
+        let scr; try { scr = JSON.parse(DummyApp.screenDump()); } catch (e) { said = "I could not read the screen."; break; }
+        if (scr.error) {
+          if (scr.blocked) { const nm = await this.nameOf(scr.pkg); said = "I can't use " + nm + " yet. Allow it under Her phone powers, in Apps she may control, then ask me again."; }
+          else said = scr.error;
+          break;
+        }
+        const lines = (scr.items || []).map(n => n.i + ": " + (n.t || n.d) + (n.edit ? " [text box]" : n.click ? " [button]" : n.scroll ? " [scrolls]" : "")).join("\n").slice(0, 4200);
+        const prompt = "You control his Android phone for him, one step at a time. Be careful and precise.\nHIS REQUEST: " + goal + "\nApp on screen: " + scr.pkg + "\nWhat you did so far: " + (done.join("; ") || "nothing yet") + "\nTHE SCREEN NOW (item number: text):\n" + lines
+          + "\n\nRules: answer ONLY from what is on the screen, never guess. To act, give a list called do with up to 3 actions in order, each one of: {\"a\":\"tap\",\"t\":\"exact text of the item\"}, {\"a\":\"type\",\"text\":\"...\"}, {\"a\":\"swipe\",\"dir\":\"up|down|left|right\"} (up scrolls the page down), {\"a\":\"back\"}, {\"a\":\"home\"}. "
+          + (confirmed ? "He already said yes to the risky step. " : "Anything that sends, posts, pays, buys, deletes or confirms something for good: do NOT do it, put what you want to do in ask and wait for his yes. ")
+          + "Never type passwords, codes or card numbers. If the request is only a question about the screen, answer it in say and set done true. If you cannot find something, say so in say or ask him to check it, and set done true. When the request is finished set done true and say what you did, short and in your own voice. Reply with only JSON: {\"do\":[],\"say\":\"\",\"ask\":\"\",\"done\":false}";
+        let out; try { out = await GroqMind.json({ prompt, tier: "default" }); } catch (e) { said = errText(e); break; }
+        if (!out || typeof out !== "object") { said = "I got lost reading that screen."; break; }
+        if (out.ask) { this.pending = { goal }; said = String(out.ask); break; }
+        const acts = Array.isArray(out.do) ? out.do.slice(0, 3) : [];
+        for (const a of acts) {
+          if (this.abort) break;
+          let r; try { r = DummyApp.screenDo(JSON.stringify(a)); } catch (e) { r = "failed"; }
+          done.push(a.a + (a.t ? " " + a.t : a.dir ? " " + a.dir : a.text ? " (typed)" : "") + " → " + r);
+          Act.add("screen: " + a.a + (a.t ? " " + String(a.t).slice(0, 30) : "") + " → " + r);
+          if (r !== "ok") { await this.wait(300); break; }
+          await this.wait(450);
+        }
+        if (out.done || !acts.length) { said = String(out.say || "") || (out.done ? "Done." : "I am not sure what to do next."); break; }
+        await this.wait(700);
+      }
+      if (!said) said = "I did what I could. Tell me if you want me to keep going.";
+    } finally { this.running = false; }
+    return said;
+  }
+};
+const SCREEN_ASK = /\b((look|read|check|see|tell me)( at| what'?s on| what is on)? (on )?(my |the )?screen|what('?s| is) on (my |the )?screen|on (my |the )?screen|scroll (up|down)|swipe (up|down|left|right)|\btap (on |the )?\S|\bclick (on |the )?\S|\bpress (the )?(back|home) button|go (back|home) on (my )?(phone|screen)|type .+ (in|into) (the|this|that))\b/i;
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { Pulse.start(); try { renderPowers(); } catch (e) {} } });
 
 /* ---- the Powers card ---- */
@@ -2054,6 +2155,21 @@ function renderPowers() {
   const items = [["notif", "Notifications", "notif"], ["fullscreen", "Calls that light your screen", "fullscreen"], ["battery", "Run in background (no sleeping)", "battery"], ["usage", "Screen time", "usage"], ["listener", "See notifications", "listener"], ["dnd", "Do Not Disturb", "dnd"], ["calendar", "Calendar", "calendar"]];
   const g = el("div"); g.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"; box.append(g);
   for (const [k, label, which] of items) { const ok = acc[k] !== false && acc[k] !== undefined ? !!acc[k] : false, b = el("button", "sec", (ok ? "✓ " : "") + label); b.type = "button"; if (!ok) b.style.opacity = "1"; else b.style.opacity = ".7"; b.onclick = () => { try { P.openAccess(which); } catch (e) {} setTimeout(renderPowers, 2500); }; g.append(b); }
+  if (Eyes.ok()) {
+    box.append(el("label", "l", "Screen control (she sees and taps, only in apps you allow)"));
+    const sr = row(), sb = el("button", "sec", Eyes.on() ? "✓ Screen control is on" : "Switch on screen control"); sb.type = "button";
+    sb.onclick = () => { try { DummyApp.openScreenAccess(); } catch (e) {} }; sr.append(sb);
+    box.append(el("p", "hint", "Android opens its Accessibility page. Find D.U.M.M.Y screen control and switch it on once. She never touches password boxes, banking or wallet apps, and she asks you before anything that sends, pays or deletes."));
+    const chips = el("div"); chips.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"; box.append(chips);
+    let list = []; try { list = JSON.parse(DummyApp.launchables()); } catch (e) {}
+    const paint = async () => { chips.replaceChildren(); for (const p of Eyes.apps()) { const c = el("button", "sec", (list.find(x => x.p === p) || { n: p }).n + "  ✕"); c.type = "button"; c.onclick = () => { DummyApp.setScreenApps(JSON.stringify(Eyes.apps().filter(x => x !== p))); paint(); }; chips.append(c); } if (!Eyes.apps().length) chips.append(el("span", "hint", "No apps allowed yet.")); };
+    paint();
+    const ar = row(), inp = el("input"); inp.type = "text"; inp.placeholder = "Allow an app: type its name"; inp.setAttribute("list", "screenAppList");
+    const dl = el("datalist"); dl.id = "screenAppList"; for (const x of list.sort((a, b) => a.n.localeCompare(b.n))) { const o = el("option"); o.value = x.n; dl.append(o); }
+    const add = el("button", "sec", "Allow"); add.type = "button";
+    add.onclick = () => { const q = inp.value.trim().toLowerCase(); const hit = list.find(x => x.n.toLowerCase() === q) || list.find(x => x.n.toLowerCase().startsWith(q)); if (!q || !hit) { inp.value = ""; inp.placeholder = "I could not find that app"; return; } const a = Eyes.apps(); if (!a.includes(hit.p)) a.push(hit.p); DummyApp.setScreenApps(JSON.stringify(a)); inp.value = ""; paint(); };
+    ar.append(inp, dl, add);
+  }
   const lg = Act.all().slice(0, 8);
   if (lg.length) { box.append(el("label", "l", "What she did lately")); const ul = el("div", "hint"); ul.style.cssText = "line-height:1.5;margin-bottom:6px"; ul.textContent = lg.map(a => new Date(a.t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + "  " + a.w).join("\n"); ul.style.whiteSpace = "pre-wrap"; box.append(ul); }
 }

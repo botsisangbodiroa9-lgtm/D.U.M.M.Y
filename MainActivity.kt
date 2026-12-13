@@ -30,6 +30,14 @@ class MainActivity : Activity() {
     private val pickCode = 4711
     private var pendingReply: String? = null
     private var pageReady = false
+    @Volatile private var lastBeat = 0L
+    // the page says "alive" every 10 s; if it goes quiet for 90 s (frozen), it is reloaded
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (lastBeat > 0 && System.currentTimeMillis() - lastBeat > 90_000) { lastBeat = 0; try { web.reload() } catch (e: Exception) { } }
+            web.postDelayed(this, 30_000)
+        }
+    }
     private lateinit var speaker: Speaker
     private lateinit var ear: Ear
     private var askedRestore = false
@@ -42,6 +50,7 @@ class MainActivity : Activity() {
         @Volatile var instance: MainActivity? = null
     }
 
+    fun pageAlive(): Boolean = pageReady
     fun runJs(js: String) { runOnUiThread { if (pageReady) web.evaluateJavascript(js, null) } }
 
     // lets the page hand her newest text to the floating bubble
@@ -67,6 +76,23 @@ class MainActivity : Activity() {
         @JavascriptInterface fun cancelAllAlarms() { Powers.cancelAll(applicationContext) }
         @JavascriptInterface fun alarms(): String = Powers.list(applicationContext)
         @JavascriptInterface fun notifyNow(title: String, text: String) { Powers.notify(applicationContext, (System.currentTimeMillis() % 100000).toInt() + 20000, title, text) }
+        @JavascriptInterface fun chatNotify(text: String) { NotifChat.post(applicationContext, text) }
+        // exchanges that happened in notifications while the page was closed
+        @JavascriptInterface fun takeTurns(): String { val p = getSharedPreferences("dummy", MODE_PRIVATE); val t = p.getString("nturns", "[]") ?: "[]"; p.edit().putString("nturns", "[]").apply(); return t }
+        // her eyes and hands (only in apps you allowed; the phone checks every action itself)
+        @JavascriptInterface fun screenOn(): Boolean = ScreenService.enabled()
+        @JavascriptInterface fun openScreenAccess() { runOnUiThread { try { startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } } }
+        @JavascriptInterface fun screenApps(): String = getSharedPreferences("dummy", MODE_PRIVATE).getString("screenApps", "[]") ?: "[]"
+        @JavascriptInterface fun setScreenApps(json: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("screenApps", json).apply() }
+        @JavascriptInterface fun screenDump(): String = ScreenService.dump(applicationContext)
+        @JavascriptInterface fun screenDo(spec: String): String = ScreenService.act(applicationContext, spec)
+        @JavascriptInterface fun launchables(): String {
+            val pm = packageManager; val arr = org.json.JSONArray()
+            val i = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            for (ri in pm.queryIntentActivities(i, 0)) arr.put(org.json.JSONObject().put("n", ri.loadLabel(pm).toString()).put("p", ri.activityInfo.packageName))
+            return arr.toString()
+        }
+        @JavascriptInterface fun beat() { lastBeat = System.currentTimeMillis() }
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
         @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
         @JavascriptInterface fun torch(on: Boolean): Boolean = Powers.torch(applicationContext, on)
@@ -188,6 +214,12 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "DummyApp")
 
         web.webViewClient = object : WebViewClient() {
+            // if the page's process is killed by the system, build a fresh one at once instead of staying blank
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                pageReady = false; lastBeat = 0
+                runOnUiThread { recreate() }
+                return true
+            }
             override fun onPageFinished(view: WebView, url: String) {
                 pageReady = true
                 deliverReply()
@@ -216,6 +248,7 @@ class MainActivity : Activity() {
             }
         }
 
+        web.postDelayed(watchdog, 60_000)
         PageUpdate.check(this) { runOnUiThread { try { web.evaluateJavascript("window.dummyPageUpdated&&dummyPageUpdated()", null) } catch (e: Exception) { } } }
         pendingReply = intent?.getStringExtra("reply")
         handleExtras(intent)

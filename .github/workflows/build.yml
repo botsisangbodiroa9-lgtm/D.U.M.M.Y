@@ -25,6 +25,11 @@ jobs:
           cp EdgeTts.kt app/src/main/java/com/dummy/home/EdgeTts.kt
           cp Gec.java app/src/main/java/com/dummy/home/Gec.java
           cp Ear.kt app/src/main/java/com/dummy/home/Ear.kt
+          mkdir -p app/src/main/res/xml
+          cp screen_service.xml app/src/main/res/xml/screen_service.xml
+          cp screen_strings.xml app/src/main/res/values/screen_strings.xml
+          cp ScreenService.kt app/src/main/java/com/dummy/home/ScreenService.kt
+          cp NotifChat.kt app/src/main/java/com/dummy/home/NotifChat.kt
           cp PageUpdate.kt app/src/main/java/com/dummy/home/PageUpdate.kt
           cp Powers.kt app/src/main/java/com/dummy/home/Powers.kt
           cp AlarmReceiver.kt app/src/main/java/com/dummy/home/AlarmReceiver.kt
