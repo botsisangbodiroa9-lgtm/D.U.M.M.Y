@@ -376,7 +376,8 @@ const Energy = {
     return Math.max(0, Math.min(100, Math.round(100 * Math.min(rpd, 1 - u.tok / L.tpd))));
   },
   slotPct(s) { return Math.min(this.pctOf(this.rowIds(s, "main")), this.pctOf(this.rowIds(s, "quick"))); },
-  pct() { const n = this.slots(); let best = 0; for (let s = 0; s < n; s++) { if (this.resting(this.rowIds(s, "main"))) continue; const p = this.slotPct(s); if (p >= 3) return p; best = Math.max(best, p); } return best; },   // what is left on the first key that still has some
+  out: false,                     // true only when every key really refused her on the last try
+  pct() { return this.out ? 0 : 100; },
   // Groq counts a rolling 24 hours, not a calendar day: this finds when the oldest use falls out and gives energy back
   regain() {
     const m = this.rowIds(0, "main"), L = this.lim(m), es = this.log.filter(x => (x.m || MAIN_MODEL) === m).sort((a, b) => a.t - b.t);
@@ -403,7 +404,7 @@ const Energy = {
     return "\n\nYOUR ENERGY: " + p + "% (about " + this.messagesLeft() + " messages left today). " + (p < 10 ? "You are nearly out: keep replies very short and say plainly that you may need to rest soon." : p < 25 ? "You are getting tired: keep replies short and mention it once, lightly." : "You feel fine; do not mention energy unless asked.");
   },
   render() {
-    const b = $("#energy"); if (!b) return;
+    const b = $("#energy"); if (!b) return; b.hidden = true; return;   // the energy bar is gone: she only talks about resting when she really cannot answer
     try { b.hidden = Mind.name !== "groq"; } catch (e) {}
     const p = this.pct(), rest = this.allResting();
     $("#eFill").style.width = (rest ? 0 : p) + "%";
@@ -503,13 +504,14 @@ const GroqMind = {
         if (pass === 0 && Energy.resting(id)) { last = last || { code: "resting", message: Energy.restText(id) }; continue; }
         if (pass === 1 && !Energy.resting(id)) continue;
         tried = true;
-        try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
+        try { const out = await this.once(row, id, model, messages, tier, signal, onText, extra); Energy.out = false; if (Energy.rest[id]) { delete Energy.rest[id]; Energy.save(); } return out; }
         catch (e) {
           if (e && (e.code === "rate_limited" || e.code === "bad_key" || e.code === "upstream_error" || e.code === "network")) { last = e; continue; }
           throw e;
         }
       }
     }
+    if (tried && last && (last.code === "rate_limited" || last.code === "resting") && !webOnly) Energy.out = true;
     throw last || (webOnly && !tried ? { code: "no_web", message: "Internet search needs a Groq key with energy." } : { code: "resting", message: Energy.restText() });
   },
   async once(row, eid, model, messages, tier, signal, onText, extra) {
@@ -752,7 +754,7 @@ function styleNow() {
 }
 function lifeNow() {
   const gap = (() => { const u = [...state.history].reverse().find(m => m.role === "user"); return u ? Math.round((Date.now() - u.t) / 60000) : -1; })();
-  let o = "\n\nHER STATE NOW: energy " + Energy.pct() + "%";
+  let o = "\n\nHER STATE NOW:" + (Energy.out ? " she has truly run out of energy and must rest a little;" : "");
   try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) o += ", battery " + b.level + "%" + (b.charging ? " (charging)" : ""); } catch (x) {}
   o += ", time " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (gap >= 0 ? ", he last spoke " + (gap < 2 ? "just now" : gap < 90 ? gap + " minutes ago" : Math.round(gap / 60) + " hours ago") : "") + ". Feelings: " + moodText() + ".\nSPEAK THIS WAY NOW (let it shape rhythm, length and word choice; never name it): " + styleNow() + ".";
   return o;
@@ -1501,7 +1503,7 @@ const ERR = {
 const errText = e => {
   if (e && e.code === "bad_key") return (/^(Mistral|Groq|Google|Cerebras)/.test(e.message || "") ? String(e.message).slice(0, 140) : ERR.bad_key);
   if (e && e.code === "rate_limited" && /Mistral/.test(e.message || "")) return "Mistral asked me to slow down for a second. Say that again.";
-  if (e && (e.code === "rate_limited" || e.code === "resting")) return "She is out of energy and is resting. She will be back in about " + Energy.restText() + ".";
+  if (e && (e.code === "rate_limited" || e.code === "resting")) return "I have really run out of energy and I need to rest for a bit. Try me again in a few minutes.";
   if (e && e.code === "upstream_error" && /^(Mistral|Groq|Google|Cerebras)/.test(e.message || "")) return String(e.message).slice(0, 140);
   return ERR[e && e.code] || "Something went wrong on the way. Try again.";
 };
