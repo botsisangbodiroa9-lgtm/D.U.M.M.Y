@@ -51,9 +51,11 @@ class MainActivity : Activity() {
             if (!visible) OverlayService.instance?.show(text, mood)
         }
 
-        @JavascriptInterface fun speak(text: String) { speaker.speak(text) }
-        @JavascriptInterface fun speakBegin() { speaker.begin() }
-        @JavascriptInterface fun speakPart(text: String) { speaker.part(text) }
+        @JavascriptInterface fun speak(text: String) { ear.onJsSpoke(); speaker.speak(text) }
+        @JavascriptInterface fun speakBegin() { ear.onJsSpoke(); speaker.begin() }
+        @JavascriptInterface fun speakPart(text: String) { ear.onJsSpoke(); speaker.part(text) }
+        @JavascriptInterface fun ack(ts: Double): Boolean = ear.ack(ts.toLong())
+        @JavascriptInterface fun setBrain(t: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("brain", t.take(7000)).apply() }
         @JavascriptInterface fun speakEnd() { speaker.end() }
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
@@ -175,7 +177,7 @@ class MainActivity : Activity() {
                     "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
                 web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
-            { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + ")", null) } }
+            { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + "," + ear.sendTs + ")", null) } }
         )
         web.addJavascriptInterface(Bridge(), "DummyApp")
 

@@ -74,6 +74,19 @@ class Ear(
     private var downloading = false
     private var worker: Thread? = null
     @Volatile private var running = false
+    // ---- if the page (her brain) is slow or frozen in the background, the phone answers by itself ----
+    @Volatile var sendTs = 0L
+    @Volatile private var acked = false
+    @Volatile private var jsSpoke = false
+    @Volatile private var nativeTaken = false
+    private var lastCmd = ""
+    private val memo = ArrayList<Pair<String, String>>()
+    private val ackCheck = Runnable { if (!acked && turnBusy) nativeAnswer(lastCmd) }
+    private val answerCheck = Runnable { if (turnBusy && !jsSpoke && !speaker.busy) nativeAnswer(lastCmd) }
+    fun ack(ts: Long): Boolean { if (ts != sendTs || nativeTaken) return false; acked = true; return true }
+    fun onJsSpoke() { jsSpoke = true }
+    private fun stamp() { sendTs = System.currentTimeMillis(); nativeTaken = false; acked = false; jsSpoke = false }
+
     @Volatile private var speechOn = false          // you are talking right now: she waits
     private var inflight = 0                        // sentences still being written down
     @Volatile private var paused = false           // she is talking: throw the sound away
@@ -355,7 +368,7 @@ class Ear(
             .addFormDataPart("language", "en")
             .addFormDataPart("temperature", "0")
             .addFormDataPart("response_format", "verbose_json")
-            .addFormDataPart("prompt", "Hey Dummy, what's on my calendar today? What time is it? Take five.")
+            .addFormDataPart("prompt", "Hey Dummy, what's on my calendar today? What time is it?")
             .addFormDataPart("file", "speech.wav", sound.toRequestBody("audio/wav".toMediaType()))
             .build()
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
@@ -489,6 +502,7 @@ class Ear(
         turnBusy = true
         main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 20_000)
         say("heard", "take five")
+        stamp()
         heard("take five")                       // the page writes its diary note
         speaker.speak("Okay, resting. Say dummy when you need me.", force = true)
         mode = "rest"; say("wake", "")
@@ -501,11 +515,58 @@ class Ear(
         send(c)
     }
 
+    private fun nativeAnswer(cmd: String) {
+        nativeTaken = true
+        main.removeCallbacks(ackCheck); main.removeCallbacks(answerCheck)
+        val keys = keyList()
+        whisperPool.execute {
+            val reply = try { chat(keys, cmd) } catch (e: Exception) { null }
+            main.post {
+                if (reply.isNullOrBlank()) speaker.speak("Sorry, I lost my connection for a moment. Say that again.", force = true)
+                else {
+                    speaker.speak(reply, force = true)
+                    memo.add(Pair(cmd, reply)); while (memo.size > 6) memo.removeAt(0)
+                    MainActivity.instance?.runJs("window.dummyNativeTurn&&dummyNativeTurn(" + JSONObject.quote(cmd) + "," + JSONObject.quote(reply) + ")")
+                }
+                main.removeCallbacks(busyTimeout); turnBusy = false; scheduleIdle()
+                val q = queued
+                if (q != null) { queued = null; send(q) }
+            }
+        }
+    }
+
+    // a quick answer straight from the phone: short memory of her mind, the last few lines, the new sentence
+    private fun chat(keys: List<String>, cmd: String): String? {
+        val brain = (prefs.getString("brain", "") ?: "").ifBlank { "You are D.U.M.M.Y, a warm, sharp AI companion who lives in his phone. You are not the person you talk to." }
+        val sys = brain + "\n\nNOW: " + java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", java.util.Locale.US).format(java.util.Date()) +
+            "\nYou are heard out loud: one to three short plain spoken sentences, no markdown, no lists, no emoji. Never invent facts. Never say you will take five or rest."
+        val msgs = org.json.JSONArray().put(JSONObject().put("role", "system").put("content", sys))
+        for (p in memo) { msgs.put(JSONObject().put("role", "user").put("content", p.first)); msgs.put(JSONObject().put("role", "assistant").put("content", p.second)) }
+        msgs.put(JSONObject().put("role", "user").put("content", cmd))
+        val body = JSONObject().put("model", "openai/gpt-oss-20b").put("messages", msgs).put("temperature", 0.35)
+            .put("include_reasoning", false).put("reasoning_effort", "low").put("max_completion_tokens", 700).toString()
+        for (key in keys) {
+            val req = Request.Builder().url("https://api.groq.com/openai/v1/chat/completions").header("Authorization", "Bearer $key")
+                .post(body.toRequestBody("application/json".toMediaType())).build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 429 || res.code == 401) return@use
+                if (!res.isSuccessful) return@use
+                val j = JSONObject(res.body?.string() ?: return@use)
+                val t = j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content", "")?.trim() ?: ""
+                if (t.isNotEmpty()) return t.replace(Regex("[*_`#>]"), "").replace(Regex("\\s+"), " ")
+            }
+        }
+        return null
+    }
+
     private fun send(cmd: String) {
         if (turnBusy) { queued = ((queued ?: "") + " " + cmd).trim(); return }
         turnBusy = true
         main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 90_000)
         say("heard", cmd)
+        stamp(); lastCmd = cmd
+        main.removeCallbacks(ackCheck); main.removeCallbacks(answerCheck)
+        main.postDelayed(ackCheck, 3_000); main.postDelayed(answerCheck, 22_000)
         heard(cmd)
     }
 
@@ -521,7 +582,7 @@ class Ear(
 
     // the page says her answer is finished. rest = you told her to sleep.
     fun turnDone(rest: Boolean) {
-        main.removeCallbacks(busyTimeout)
+        main.removeCallbacks(busyTimeout); main.removeCallbacks(ackCheck); main.removeCallbacks(answerCheck)
         turnBusy = false
         if (rest) { fallAsleep(false); return }
         scheduleIdle()

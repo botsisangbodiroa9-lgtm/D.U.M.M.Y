@@ -1297,7 +1297,14 @@ window.dummyTalk = function (on) {
   };
 })();
 /* her ears: the Android side listens and calls these */
-window.dummyHeard = function (text) { try { openWin(WIN.view); } catch (e) {} send(text); };
+window.dummyHeard = function (text, ts) {
+  try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
+  try { openWin(WIN.view); } catch (e) {}
+  send(text);
+};
+window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
+function syncBrain() { try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
+setInterval(syncBrain, 60000); setTimeout(syncBrain, 4000);
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
@@ -1934,7 +1941,7 @@ async function send(text) {
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
   bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog();
   ctl = new AbortController();
-  let th = null, reply = null, started = false;
+  let th = null, reply = null, started = false, failMsg = "";
   try {
     const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text) && !WEB_ASK.test(text) && (nWords <= 8 || Energy.pct() < 40);
     if (simple) th = { error: "skipped" };
@@ -1958,7 +1965,7 @@ async function send(text) {
     });
   } catch (e) {
     if (e && e.text && e.code !== "refused") reply = e.text;
-    if (!e || e.code !== "cancelled") note(errText(e));
+    if (!e || e.code !== "cancelled") { failMsg = errText(e); note(failMsg); }
   }
   reply = stripThoughts(reply);
   if (reply && !SLEEP.test(text)) reply = reply.replace(/[^.!?]*\b(take|taking) (5|five)\b[^.!?]*[.!?]?/gi, " ").replace(/[^.!?]*\b(I'?ll|I will|I'?m (gonna|going to)) (rest|sleep|go to sleep)\b[^.!?]*[.!?]?/gi, " ").replace(/\s+/g, " ").trim();
@@ -1967,7 +1974,7 @@ async function send(text) {
   if (reply && reply.trim()) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
-  } else { bubble.remove(); if (Say.began) hush(); }
+  } else { bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
   setTimeout(() => { if (Orb.mode() === "talking" && !speaking) restOrb(); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();
