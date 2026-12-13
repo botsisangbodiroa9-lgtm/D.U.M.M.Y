@@ -729,8 +729,10 @@ const Life = {
     if (hr < 4 && gap < 1) { up("protective", 66); up("worry", 36); }
     if (gap > 3 && gap < 40) up("loneliness", Math.min(55, 10 + gap * 5));
     if (e >= 60 && gap < 1 && hr >= 6 && hr < 22) up("joy", 52);
-    const ks = Object.keys(t); if (!ks.length) return;
-    moveMood(() => { for (const k of ks) if (t[k] > state.mood[k]) state.mood[k] = clamp(state.mood[k] + (t[k] - state.mood[k]) * 0.4); });
+    moveMood(() => {
+      for (const k in t) if (t[k] > state.mood[k]) state.mood[k] = clamp(state.mood[k] + (t[k] - state.mood[k]) * 0.4);
+      for (const k of ["panic", "worry", "protective", "loneliness"]) { const goal = Math.max(BASE[k], t[k] || 0); if (state.mood[k] > goal) state.mood[k] = clamp(state.mood[k] + (goal - state.mood[k]) * 0.3); }   // when the cause is gone, it fades within minutes
+    });
   },
   scare() { moveMood(() => { state.mood.panic = clamp(state.mood.panic + 28); state.mood.worry = clamp(state.mood.worry + 14); state.mood.joy = clamp(state.mood.joy - 6); }); }
 };
@@ -1754,8 +1756,8 @@ function phResolve(text) {
 
 /* ---- the brief ---- */
 const WCODE = c => c === 0 ? "clear sky" : c <= 2 ? "partly cloudy" : c === 3 ? "cloudy" : c <= 48 ? "foggy" : c <= 57 ? "drizzly" : c <= 67 ? "rainy" : c <= 77 ? "snowy" : c <= 82 ? "showery" : c <= 86 ? "snowy" : "stormy";
-async function phWeather() {
-  const town = phGet("dummy:town", "Dipetlwane");
+async function phWeather(place) {
+  const town = place || phGet("dummy:town", "Dipetlwane");
   let lat = -25.54, lon = 26.08, name = town;
   try {
     const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(town))).json();
@@ -1894,6 +1896,13 @@ async function localCommand(raw) {
     let l = []; try { l = JSON.parse(P.notifs() || "[]"); } catch (e) {}
     if (!l.length) return "Nothing new. Your notifications are quiet.";
     return "Latest: " + l.slice(0, 4).map(x => x.app + (x.title ? " from " + x.title : "") + (x.text ? ", " + x.text.slice(0, 90) : "")).join(". ") + ".";
+  }
+  // weather: from the weather service directly, so it is fast and needs no AI energy
+  if (/\b(weather|temperature|will it rain|is it going to rain|going to rain|how hot|how cold|forecast)\b/.test(t) && !/\b(remind|brief me)\b/.test(t)) {
+    const pm = /\b(?:in|at|for|near)\s+([a-z][a-z ]{2,28}?)(?:\s+(?:today|tomorrow|now|please|like|i|and)\b.*)?$/.exec(t);
+    let place = pm ? pm[1].trim() : ""; if (/^(my|the|this|here|your|a|an)\b/.test(place) || /\b(location|area|place|town|city)\b/.test(place)) place = "";
+    const w = await phWeather(place ? cap1(place) : "");
+    return w || "I could not reach the weather service. Try again in a moment.";
   }
   // morning brief now
   if (/\b(brief me|morning brief|my brief|daily brief|briefing)\b/.test(t)) return await phBrief();
