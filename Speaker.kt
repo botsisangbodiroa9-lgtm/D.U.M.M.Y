@@ -164,6 +164,8 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         return out
     }
 
+    private var lastToast = 0L
+
     private fun groqKeys(): List<String> {
         val raw = (prefs.getString("groqKey", "") ?: "").trim()
         if (raw.isEmpty()) return emptyList()
@@ -200,6 +202,10 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
             } catch (e: Exception) { why = e.message ?: "no connection" }
         }
         note = "Natural voice not used: $why. She used your Microsoft voice for this."
+        if (System.currentTimeMillis() - lastToast > 20000) {            // a pop-up, so the real reason can never be missed
+            lastToast = System.currentTimeMillis()
+            android.os.Handler(android.os.Looper.getMainLooper()).post { try { android.widget.Toast.makeText(ctx, "Natural voice failed: $why", android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
+        }
         val back = (prefs.getString("edgeVoice", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural").removePrefix("edge:")
         return try { EdgeTts.synth(text.take(700), back) } catch (e: Exception) { null }
     }
