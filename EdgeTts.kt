@@ -44,27 +44,55 @@ object EdgeTts {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&apos;")
 
-    // her sounds: {laugh} {giggle} {sigh} {shout} written in her words become real changes in the voice:
-    // a laugh is quick and bright, a giggle higher, a sigh slow and low with a breath of silence, a shout is loud and sharp until the end of the piece
-    private val SOUND = Regex("\\{(laugh|giggle|sigh|shout)\\}")
+    // She performs her speech: {directions} are acted and never read, WORDS IN CAPITALS are shouted.
+    private val DIRECTION = Regex("\\{([^{}]{1,40})\\}")
+    private val NOT_SHOUT = setOf("USB", "GPS", "SMS", "PIN", "APK", "WIFI", "LTE", "FAQ", "CEO", "PDF", "API", "TV", "DJ", "UK", "USA", "OK", "AI", "ID", "PC")
+    private class Style(val pitch: Int, val rate: Int, val vol: Int)
+    private val PLAIN = Style(0, 6, 0)
+    private val LOUD = Style(12, 12, 90)
+    private fun styleFor(d: String): Style? = when {
+        Regex("shout|scream|yell|roar|bellow|furious|rage").containsMatchIn(d) -> LOUD
+        Regex("panic|frantic|desperate").containsMatchIn(d) -> Style(14, 26, 40)
+        Regex("angr|mad|snap|escalat|rising|building").containsMatchIn(d) -> Style(8, 14, 60)
+        Regex("whisper|soft|quiet|tender|gentle|hushed").containsMatchIn(d) -> Style(-4, -10, -40)
+        Regex("tired|slow|exhaust|drain|weary|hurt|sad|breaking|broken|crying|sob|sorrow|defeat|low|swallow").containsMatchIn(d) -> Style(-10, -28, -15)
+        Regex("energ|excit|happy|cheer|bright|fast|eager|joy|playful").containsMatchIn(d) -> Style(8, 18, 10)
+        Regex("calm|normal|plain|neutral|steady").containsMatchIn(d) -> PLAIN
+        else -> null
+    }
+    private fun pauseFor(d: String): Int = when {
+        Regex("hold|long pause|silence").containsMatchIn(d) -> 900
+        Regex("pause|beat|breath|swallow|gulp|stops|silent").containsMatchIn(d) -> 500
+        else -> 0
+    }
+    private fun prosody(s: Style, t: String) = "<prosody pitch='" + (if (s.pitch >= 0) "+" else "") + s.pitch + "%' rate='" + (if (s.rate >= 0) "+" else "") + s.rate + "%' volume='" + (if (s.vol >= 0) "+" else "") + s.vol + "%'>" + esc(t) + "</prosody>"
+
     private fun body(text: String): String {
-        val sb = StringBuilder(); var pos = 0; var shout = false
+        val sb = StringBuilder(); var pos = 0; var style = PLAIN
         fun plain(s: String) {
-            val t = s.trim(); if (t.isEmpty()) return
-            sb.append(if (shout) "<prosody pitch='+12%' rate='+12%' volume='+90%'>" + esc(t) + "</prosody>"
-                      else "<prosody pitch='+0Hz' rate='+6%' volume='+0%'>" + esc(t) + "</prosody>")
+            val tokens = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }; if (tokens.isEmpty()) return
+            val caps = BooleanArray(tokens.size) { k -> val w = tokens[k].filter { it.isLetter() }; w.length >= 2 && w.all { it.isUpperCase() } && w !in NOT_SHOUT }
+            for (k in tokens.indices) if (caps[k] && tokens[k].count { it.isLetter() } < 3 && !(k > 0 && caps[k - 1]) && !(k < tokens.size - 1 && caps[k + 1])) caps[k] = false
+            var k = 0
+            while (k < tokens.size) {
+                var m = k; while (m < tokens.size && caps[m] == caps[k]) m++
+                val run = tokens.subList(k, m).joinToString(" ") { if (caps[k]) it.lowercase() else it }
+                sb.append(prosody(if (caps[k]) (if (style.vol > LOUD.vol - 1) style else LOUD) else style, run))
+                k = m
+            }
         }
-        for (m in SOUND.findAll(text)) {
+        for (m in DIRECTION.findAll(text)) {
             plain(text.substring(pos, m.range.first)); pos = m.range.last + 1
-            when (m.groupValues[1]) {
-                "laugh" -> sb.append("<prosody pitch='+14%' rate='+22%' volume='+8%'>Ha, ha, ha!</prosody><break time='160ms'/>")
-                "giggle" -> sb.append("<prosody pitch='+26%' rate='+28%' volume='+0%'>hee hee!</prosody><break time='120ms'/>")
-                "sigh" -> sb.append("<break time='280ms'/><prosody pitch='-14%' rate='-32%' volume='-22%'>haah.</prosody><break time='360ms'/>")
-                "shout" -> shout = true
+            val d = m.groupValues[1].lowercase()
+            when {
+                d.startsWith("laugh") -> sb.append("<prosody pitch='+14%' rate='+22%' volume='+8%'>Ha, ha, ha!</prosody><break time='160ms'/>")
+                d.startsWith("giggl") -> sb.append("<prosody pitch='+26%' rate='+28%' volume='+0%'>hee hee!</prosody><break time='120ms'/>")
+                d.contains("sigh") -> sb.append("<break time='280ms'/><prosody pitch='-14%' rate='-32%' volume='-22%'>haah.</prosody><break time='360ms'/>")
+                else -> { styleFor(d)?.let { style = it }; val p = pauseFor(d); if (p > 0) sb.append("<break time='" + p + "ms'/>") }
             }
         }
         plain(text.substring(pos))
-        return if (sb.isEmpty()) "<prosody>" + esc(SOUND.replace(text, "")) + "</prosody>" else sb.toString()
+        return if (sb.isEmpty()) "<prosody>" + esc(DIRECTION.replace(text, "")) + "</prosody>" else sb.toString()
     }
 
     fun synth(text: String, voice: String): ByteArray {

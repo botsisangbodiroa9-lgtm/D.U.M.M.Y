@@ -141,7 +141,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                 parts.add(Part(t, f))
             } else if (id.startsWith("orpheus:")) {
                 val voice = id.removePrefix("orpheus:")
-                for (chunk in chunks(t, 150)) {
+                for (chunk in chunks(t, 130)) {
                     parts.add(Part(chunk, pool.submit<ByteArray?> { orpheus(chunk, voice) }))
                 }
             } else parts.add(Part(t, null))
@@ -173,10 +173,24 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         return try { val a = JSONArray(raw); (0 until a.length()).map { a.getString(it).trim() }.filter { it.isNotEmpty() } } catch (x: Exception) { emptyList() }
     }
 
-    // her sounds become Orpheus directions: it plays a laugh, a giggle, a sigh or a shout as a real sound
-    private fun forOrpheus(t: String): String = t
-        .replace("{laugh}", "[laughing] Haha!").replace("{giggle}", "[giggling] Hehe!").replace("{sigh}", "[exasperated sigh] Haah.")
-        .replace(Regex("\\{shout\\}\\s*"), "[piercing shout] ").take(200)
+    // her {directions} become Orpheus directions (it acts them as real sound); WORDS IN CAPITALS are shouted
+    private fun forOrpheus(t: String): String {
+        var s = Regex("\\{([^{}]{1,40})\\}").replace(t) { m ->
+            val d = m.groupValues[1].trim().lowercase()
+            when {
+                d.startsWith("laugh") -> "[laughing] Haha!"
+                d.startsWith("giggl") -> "[giggling] Hehe!"
+                d.contains("sigh") -> "[exasperated sigh] Haah."
+                Regex("^(pause|hold|beat|breath)").containsMatchIn(d) -> "..."
+                d.contains("shout") || d.contains("scream") -> "[piercing shout]"
+                else -> "[$d]"
+            }
+        }
+        s = Regex("\\b[A-Z]{3,}\\b(?:[ ,.!?']+[A-Z]{2,}\\b)*").replace(s) { m ->
+            if (m.value.trim() in setOf("USB", "GPS", "SMS", "PIN", "APK", "LTE", "PDF", "API", "WIFI", "FAQ", "CEO")) m.value else "[shouting] " + m.value.lowercase()
+        }
+        return s.take(200)
+    }
 
     // the human voice; if Groq refuses for any reason she says why in the note and uses Ava for this piece
     private fun orpheus(text: String, voice: String): ByteArray? {
@@ -266,7 +280,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
         lastUtt = "dummy-" + System.nanoTime()
-        t.speak(text.replace(Regex("\\{(laugh|giggle|sigh|shout)\\}"), " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
+        t.speak(text.replace(Regex("\\{[^{}]{1,40}\\}"), " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 
     private fun stopSound() {
