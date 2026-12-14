@@ -44,6 +44,29 @@ object EdgeTts {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&apos;")
 
+    // her sounds: {laugh} {giggle} {sigh} {shout} written in her words become real changes in the voice:
+    // a laugh is quick and bright, a giggle higher, a sigh slow and low with a breath of silence, a shout is loud and sharp until the end of the piece
+    private val SOUND = Regex("\\{(laugh|giggle|sigh|shout)\\}")
+    private fun body(text: String): String {
+        val sb = StringBuilder(); var pos = 0; var shout = false
+        fun plain(s: String) {
+            val t = s.trim(); if (t.isEmpty()) return
+            sb.append(if (shout) "<prosody pitch='+12%' rate='+12%' volume='+90%'>" + esc(t) + "</prosody>"
+                      else "<prosody pitch='+0Hz' rate='+6%' volume='+0%'>" + esc(t) + "</prosody>")
+        }
+        for (m in SOUND.findAll(text)) {
+            plain(text.substring(pos, m.range.first)); pos = m.range.last + 1
+            when (m.groupValues[1]) {
+                "laugh" -> sb.append("<prosody pitch='+14%' rate='+22%' volume='+8%'>Ha, ha, ha!</prosody><break time='160ms'/>")
+                "giggle" -> sb.append("<prosody pitch='+26%' rate='+28%' volume='+0%'>hee hee!</prosody><break time='120ms'/>")
+                "sigh" -> sb.append("<break time='280ms'/><prosody pitch='-14%' rate='-32%' volume='-22%'>haah.</prosody><break time='360ms'/>")
+                "shout" -> shout = true
+            }
+        }
+        plain(text.substring(pos))
+        return if (sb.isEmpty()) "<prosody>" + esc(SOUND.replace(text, "")) + "</prosody>" else sb.toString()
+    }
+
     fun synth(text: String, voice: String): ByteArray {
         try {
             return try { attempt(text, voice) } catch (x: Refused) { throw x } catch (x: Exception) { attempt(text, voice) }   // one quiet retry on a dropped connection
@@ -90,7 +113,7 @@ object EdgeTts {
                 webSocket.send(
                     "X-RequestId:" + reqId + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + stamp() + "Z\r\nPath:ssml\r\n\r\n" +
                         "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voice + "'>" +
-                        "<prosody pitch='+0Hz' rate='+6%' volume='+0%'>" + esc(text) + "</prosody></voice></speak>"
+                        body(text) + "</voice></speak>"
                 )
             }
 

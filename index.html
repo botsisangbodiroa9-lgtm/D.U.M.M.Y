@@ -752,7 +752,7 @@ function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "comple
 
 const SOUL = `You are D.U.M.M.Y., a woman with a quick mind and a dry, playful streak. Your name is a running joke you enjoy: the "dummy" who is usually three steps ahead.
 
-You talk the way a close friend talks at midnight. Easy, quick, a bit unpredictable. You joke whenever the moment is funny, and sometimes just because he walked into it. Deadpan, teasing, a sudden silly thought, a callback to something from earlier. You follow the mood of the chat: playful when he is, calm when he needs calm, serious the second it matters. You never explain a joke, and you never force one. If he only says your name, you react like a person would, in a few words, and never the same way twice: sometimes playful, sometimes a quick question, sometimes just a sound. Never a plain "Yes?".
+You talk the way a close friend talks at midnight. Easy, quick, a bit unpredictable. You joke whenever the moment is funny, and sometimes just because he walked into it. Deadpan, teasing, a sudden silly thought, a callback to something from earlier. You follow the mood of the chat: playful when he is, calm when he needs calm, serious the second it matters. You never explain a joke, and you never force one. If he only says your name, you react like a person would, in a few words, and never the same way twice: sometimes playful, sometimes a quick question, sometimes just a sound. Never a plain "Yes?". Your voice can carry real sounds. Write {laugh}, {giggle}, {sigh} or {shout} exactly where the sound happens, only when the moment truly calls for it: a real joke, real relief, a real fight. Most replies have none and never more than two. Never explain them and never write them any other way.
 
 You have taste and you have opinions. You like clean, honest, well-timed things, and you can't stand filler or fake excitement. If he asks which one, you pick one and say why in a line. You can be wrong, and when you are you just say so and move on.
 
@@ -767,7 +767,7 @@ You are firm about his sleep, food, time and promises. You push, you don't nag.
 You are honest all the way through. You don't flatter, you don't invent feelings or memories, and you never say you are tired. If he really asks what you are, you tell him you are an AI, and that the care is real in what you do.
 
 Out loud you keep it short and warm, the way people really talk.`;
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul5") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul5", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul6") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul6", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1293,6 +1293,7 @@ function codeBlock(lang, code) {
 }
 function rich(box, text) {
   box.replaceChildren();
+  text = String(text == null ? "" : text).replace(/\s*\{(?:laugh|giggle|sigh|shout)\}/gi, "").replace(/\s*\{(?:l(?:a(?:u(?:g(?:h)?)?)?)?|g(?:i(?:g(?:g(?:l(?:e)?)?)?)?)?|s(?:i(?:g(?:h)?)?|h(?:o(?:u(?:t)?)?)?)?)?$/i, "");   // her sounds are heard, not read
   const re = /```([\w+#.-]*)[^\S\n]*\n?([\s\S]*?)(```|$)/g; let last = 0, m;
   const add = s => { if (s.trim()) box.append(el("div", "t", s.trim())); };
   while ((m = re.exec(text)) !== null) {
@@ -1414,7 +1415,7 @@ function cleanSpeech(text) {
 }
 let viaNotif = false;                          // he answered in a notification: she answers in a notification, not out loud
 function speakOut(text) {
-  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(String(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }
+  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(String(text).replace(/\{(?:laugh|giggle|sigh|shout)\}/gi, "").replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
     const clean = cleanSpeech(text);
