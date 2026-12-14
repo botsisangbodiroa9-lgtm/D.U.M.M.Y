@@ -66,7 +66,10 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         set(v) { prefs.edit().putBoolean("voiceOn", v).apply() }
 
     var voiceId: String
-        get() = prefs.getString("voiceId", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural"
+        get() = (prefs.getString("voiceId", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural").let {
+            // the paid natural voice is gone: anyone who had picked it goes back to the Microsoft voice they chose before
+            if (it.startsWith("orpheus:")) (prefs.getString("edgeVoice", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural") else it
+        }
         set(v) { prefs.edit().putString("voiceId", v).apply() }
 
     init {
@@ -95,7 +98,6 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     fun listJson(): String {
         val a = JSONArray()
-        for ((v, label) in ORPHEUS) a.put(JSONObject().put("id", "orpheus:$v").put("label", label))
         for ((name, label) in EDGE) a.put(JSONObject().put("id", "edge:$name").put("label", label))
         a.put(JSONObject().put("id", "phone").put("label", "Phone voice (works offline, more robotic)"))
         return a.toString()
