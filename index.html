@@ -288,7 +288,7 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
       <div hidden><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
       <div hidden><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
-      <div id="conn" hidden><label class="l">Her energy keys (up to 4)</label><p class="hint" style="margin:2px 0 8px">Groq keys only (console.groq.com/keys, they start with gsk_). She hears, thinks and searches with them, and uses the next key when one runs out.</p><div id="keyRows"></div>
+      <div id="conn" hidden><label class="l">Her energy keys (up to 6)</label><p class="hint" style="margin:2px 0 8px">Groq first (console.groq.com/keys, starts with gsk_): she hears, thinks and searches with it. Then, when Groq has no more, she thinks with Google Gemini (aistudio.google.com/apikey, starts with AIza) and OpenRouter (openrouter.ai/keys, starts with sk-or-). Free Google prompts may be used by Google for training. Never pay for a key.</p><div id="keyRows"></div>
       <div class="row" style="margin:6px 0"><button class="sec" id="keyTest" type="button">Test my keys</button></div><pre id="keyTestOut" class="hint" style="white-space:pre-wrap;margin:0 0 8px"></pre><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <details id="powers" hidden style="margin-bottom:8px"><summary class="l" style="cursor:pointer">Her phone powers</summary><div id="powersBody" style="margin-top:6px"></div></details>
@@ -349,7 +349,8 @@ const Energy = {
   eid(model, slot) { return slot ? model + "#" + slot : model; },
   rid(p, model, i) { return p === "groq" ? this.eid(model, i) : p + ":" + model + "#" + i; },
   lim(id) {
-    if (String(id).startsWith("gemini:")) return /lite/.test(id) ? { rpd: 1000, tpd: 1e9, tpm: 250000 } : { rpd: 250, tpd: 1e9, tpm: 250000 };
+    if (String(id).startsWith("gemini:")) return /gemma/i.test(id) ? { rpd: 14400, tpd: 1e9, tpm: 250000 } : /lite/.test(id) ? { rpd: 500, tpd: 1e9, tpm: 250000 } : { rpd: 20, tpd: 1e9, tpm: 250000 };
+    if (String(id).startsWith("openrouter:")) return { rpd: 50, tpd: 1e9, tpm: 250000 };      // free: 50 requests a day for the whole account
     if (String(id).startsWith("mistral:")) return { rpd: 80000, tpd: 33000000, tpm: 500000 };   // free plan: 1 request a second, 1 billion tokens a month
     if (String(id).startsWith("cerebras:")) return { rpd: 14400, tpd: 1000000, tpm: 60000 };
     return this.LIM;
@@ -466,13 +467,13 @@ const ClaudeMind = {
 /* the AI providers she can think with, in the order she tries them (your key rows, top to bottom) */
 const PROV = {
   groq:     { label: "Groq", hint: "console.groq.com/keys", main: "openai/gpt-oss-120b", quick: "openai/gpt-oss-20b" },
-  gemini:   { label: "Google Gemini", hint: "aistudio.google.com/apikey", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", main: "gemini-flash-latest", quick: "gemini-flash-lite-latest" },
-  mistral:  { label: "Mistral", hint: "console.mistral.ai/api-keys", url: "https://api.mistral.ai/v1/chat/completions", main: "mistral-large-latest", quick: "mistral-small-latest" },
-  cerebras: { label: "Cerebras", hint: "cloud.cerebras.ai", url: "https://api.cerebras.ai/v1/chat/completions", main: "gpt-oss-120b", quick: "gpt-oss-120b" }
+  gemini:   { label: "Google Gemini", hint: "aistudio.google.com/apikey", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", main: "gemini-flash-lite-latest", quick: "gemini-flash-lite-latest" },
+  openrouter: { label: "OpenRouter", hint: "openrouter.ai/keys", url: "https://openrouter.ai/api/v1/chat/completions", main: "openai/gpt-oss-120b:free", quick: "openai/gpt-oss-20b:free" }
 };
 // the key tells us whose it is: Groq keys start with gsk_, Mistral keys are plain 32 letters and numbers
-const keyOwner = (p, k) => "groq";      // Groq only
-const PROV_ORDER = ["groq", "groq", "groq", "groq"];
+const keyOwner = (p, k) => /^gsk_/.test(k) ? "groq" : /^AIza/.test(k) ? "gemini" : /^sk-or-/.test(k) ? "openrouter" : p;   // the key tells whose it is
+const PROV_ORDER = ["groq", "gemini", "openrouter", "groq", "groq", "groq"];
+const PROV_RANK = { groq: 0, gemini: 1, openrouter: 2 };
 
 // other providers are called from the phone's own network layer (no browser limits)
 const NativeNet = {
@@ -494,7 +495,7 @@ const GroqMind = {
   rows() {
     try {
       const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
-      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => /^gsk_/.test(x.k)).slice(0, 4);   // Groq and Mistral
+      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => /^(gsk_|AIza|sk-or-)/.test(x.k)).sort((a, b) => (PROV_RANK[a.p] || 0) - (PROV_RANK[b.p] || 0)).slice(0, 6);   // Groq first, then Google, then OpenRouter
       const old = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null") || (localStorage.getItem("dummy:groqkey") ? [localStorage.getItem("dummy:groqkey")] : []);
       return old.filter(Boolean).slice(0, 2).map(k => ({ p: "groq", k }));
     } catch (e) { return []; }
@@ -502,7 +503,7 @@ const GroqMind = {
   keys() { return this.rows().map(x => x.k); },
   key() { return this.keys()[0] || ""; },
   saveRows(a) {
-    const clean = a.filter(x => x && x.k && PROV[x.p]).slice(0, 4);
+    const clean = a.filter(x => x && x.k && PROV[x.p]).slice(0, 6);
     try { Energy.rest = {}; Energy.save(); } catch (e) {}   // new keys: forget old waiting times
     try { localStorage.setItem("dummy:aikeys", JSON.stringify(clean)); } catch (e) {}
     this.syncEars(); Energy.render();
@@ -517,7 +518,10 @@ const GroqMind = {
   async init() { return true; },
   // her free Groq minds, best first. Each one has its own daily allowance, so when one is full she moves to the next and is still herself.
   ladder(row, tier, webOnly) {
-    if (row.p !== "groq") { const f = tier === "quick" ? "quick" : "main", g = f === "quick" ? "main" : "quick"; return [...new Set([PROV[row.p][f], PROV[row.p][g]])]; }
+    if (row.p !== "groq") {                                       // Google and OpenRouter: what discoverOthers found, else the safe defaults
+      let found = null; try { const c = JSON.parse(localStorage.getItem("dummy:models2") || "{}"); if (c[row.p] && c[row.p].ids && c[row.p].ids.length) found = c[row.p].ids; } catch (e) {}
+      return found || [...new Set([PROV[row.p].main, PROV[row.p].quick])];
+    }
     let all = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "groq/compound-mini", "groq/compound"];
     try { const c = JSON.parse(localStorage.getItem("dummy:models") || "{}"); if (c.ids && c.ids.length) all = c.ids; } catch (e) {}
     if (webOnly) return all.filter(m => /gpt-oss/.test(m) && !/safeguard/.test(m));          // only these can use the built-in web search
@@ -536,6 +540,30 @@ const GroqMind = {
       add(/gpt-oss-120b$/); add(/gpt-oss-20b$/); add(/^qwen\//); add(/compound-mini$/); add(/compound$/);
       if (pick.length >= 2) localStorage.setItem("dummy:models", JSON.stringify({ ids: pick, at: Date.now() }));
     } catch (e) {}
+  },
+  // Google and OpenRouter: ask which free minds really exist right now (never a guess that can be gone)
+  async discoverOthers() {
+    let cache = {}; try { cache = JSON.parse(localStorage.getItem("dummy:models2") || "{}"); } catch (e) {}
+    const save = () => { try { localStorage.setItem("dummy:models2", JSON.stringify(cache)); } catch (e) {} };
+    for (const row of this.rows()) {
+      if (row.p === "groq" || (cache[row.p] && Date.now() - cache[row.p].at < 12 * 3600000)) continue;
+      try {
+        if (row.p === "gemini") {
+          const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/models", { headers: { Authorization: "Bearer " + row.k } }); if (!r.ok) continue;
+          const ids = ((await r.json()).data || []).map(m => String(m.id).replace(/^models\//, ""));
+          const size = id => { const m = id.match(/(\d+)b/i); return m ? +m[1] : 0; };
+          const gem = ids.filter(id => /^gemma-4/i.test(id) && !/embed|vision|e2b|e4b|-pt/i.test(id)).sort((a, b) => size(b) - size(a))[0];
+          const pick = ["gemini-flash-lite-latest"]; if (gem) pick.push(gem);
+          cache.gemini = { ids: pick, at: Date.now() }; save();
+        } else if (row.p === "openrouter") {
+          const r = await fetch("https://openrouter.ai/api/v1/models"); if (!r.ok) continue;
+          const free = ((await r.json()).data || []).filter(m => /:free$/.test(m.id) && m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0 && (m.context_length || 0) >= 16000 && !/vision|image|audio|embed|guard|router/i.test(m.id));
+          const pick = [];
+          for (const re of [/gpt-oss-120b/, /gpt-oss-20b/, /llama-3\.3-70b|llama-4/, /deepseek/, /qwen/, /gemma/, /mistral/]) { const hit = free.find(m => re.test(m.id) && !pick.includes(m.id)); if (hit) pick.push(hit.id); if (pick.length >= 4) break; }
+          if (pick.length) { cache.openrouter = { ids: pick, at: Date.now() }; save(); }
+        }
+      } catch (e) {}
+    }
   },
   // a live check: does any mind answer right now? She is "out" only when none does.
   async probe(rows) {
@@ -621,7 +649,13 @@ const GroqMind = {
   async other(row, eid, model, messages, tier, signal, onText, extra, urlOverride) {
     const eff = (extra && extra.reasoning_effort) || (tier === "complex" ? "high" : tier === "quick" ? "low" : "medium");
     const body = { model, messages, stream: false, temperature: (extra && extra.temperature) ?? 0.35 };
-    if (row.p !== "mistral" && (row.p !== "groq" || /gpt-oss/.test(model))) body.reasoning_effort = eff;   // Mistral and the non-gpt-oss minds refuse extra fields
+    if ((row.p === "gemini" && !/gemma/i.test(model)) || (row.p === "groq" && /gpt-oss/.test(model))) body.reasoning_effort = eff;
+    if (row.p !== "groq") body.max_tokens = 2000;
+    if (/gemma/i.test(model)) {                                    // Gemma takes no separate system message: it is folded into the first user message
+      const sys = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n"), rest = messages.filter(m => m.role !== "system").map(m => ({ ...m }));
+      if (rest[0] && rest[0].role === "user" && sys) rest[0].content = sys + "\n\n" + rest[0].content; else if (sys) rest.unshift({ role: "user", content: sys });
+      body.messages = rest;
+    }   // Mistral and the non-gpt-oss minds refuse extra fields
     if (row.p === "groq") { if (/gpt-oss/.test(model)) body.include_reasoning = false; body.max_completion_tokens = 2000; if (extra && extra.tools) { body.tools = extra.tools; body.tool_choice = extra.tool_choice; } }
     if (row.p === "mistral") { const gap = 1250 - (Date.now() - (this.lastM || 0)); if (gap > 0) await new Promise(r => setTimeout(r, gap)); this.lastM = Date.now(); }   // Mistral free: one request a second
     let r = await NativeNet.post(urlOverride || PROV[row.p].url, { Authorization: "Bearer " + row.k, "Content-Type": "application/json" }, JSON.stringify(body), signal);
@@ -633,7 +667,7 @@ const GroqMind = {
       throw { code: (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|invalid/i.test(t))) ? "bad_key" : r.status === 429 ? "rate_limited" : r.status === 0 ? "network" : "upstream_error", message: PROV[row.p].label + ": " + (r.status === 0 ? t : t.slice(0, 300)) };
     }
     let j; try { j = JSON.parse(r.text); } catch (e) { throw { code: "upstream_error", message: "bad reply from " + PROV[row.p].label }; }
-    const out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+    const out = String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").replace(/^\s+/, "");
     Energy.add((j.usage && j.usage.total_tokens) || JSON.stringify(messages).length / 4 + out.length / 4, eid);
     if (onText && out) onText({ text: out });
     return out;
@@ -1365,7 +1399,7 @@ async function testKeys() {
     for (const model of GroqMind.ladder(r, "main", false)) {
       try {
         const url = r.p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : PROV[r.p].url;
-        const body = JSON.stringify({ model, messages: [{ role: "user", content: "Say ok." }], max_completion_tokens: 40, ...(/gpt-oss/.test(model) ? { reasoning_effort: "low", include_reasoning: false } : {}) });
+        const body = JSON.stringify({ model, messages: [{ role: "user", content: "Say ok." }], ...(r.p === "groq" ? { max_completion_tokens: 40 } : { max_tokens: 40 }), ...(r.p === "groq" && /gpt-oss/.test(model) ? { reasoning_effort: "low", include_reasoning: false } : {}) });
         const res = await NativeNet.post(url, { Authorization: "Bearer " + r.k, "Content-Type": "application/json" }, body);
         let msg = ""; try { const j = JSON.parse(res.text); msg = (j.error && (j.error.message || j.error)) || (j.message) || ""; } catch (e) { msg = String(res.text || "").slice(0, 100); }
         const H = res.h || {}, lim = H["x-ratelimit-remaining-requests"] !== undefined ? " (requests left today " + H["x-ratelimit-remaining-requests"] + ", tokens left this minute " + H["x-ratelimit-remaining-tokens"] + ")" : "";
@@ -1386,10 +1420,10 @@ async function testKeys() {
 function renderKeyRows() {
   const box = $("#keyRows"); if (!box) return; box.replaceChildren();
   const rows = GroqMind.rows();
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 6; k++) {
     const row = rows[k], wrap = el("div"); wrap.style.cssText = "display:flex;gap:6px;margin-bottom:6px";
     const sel = el("select"); sel.id = "kp" + k; sel.style.cssText = "flex:0 0 38%";
-    for (const p of ["groq"]) { const o = el("option", null, PROV[p].label); o.value = p; sel.append(o); }
+    for (const p of Object.keys(PROV)) { const o = el("option", null, PROV[p].label); o.value = p; sel.append(o); }
     sel.value = row ? row.p : PROV_ORDER[k];
     const inp = el("input"); inp.type = "password"; inp.id = "kk" + k; inp.autocomplete = "off"; inp.style.cssText = "flex:1;min-width:0";
     inp.placeholder = row ? "saved ✓ (paste to replace)" : "key " + (k + 1) + (k ? " (optional)" : "");
@@ -1490,7 +1524,7 @@ try { if (window.DummyApp && DummyApp.takeTurns) setTimeout(() => { for (const [
 window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
 function syncBrain() { try { if (window.DummyApp && DummyApp.dataUsage) DummyApp.dataUsage(); } catch (e) {} try { GroqMind.syncEars(); } catch (e) {} try { if (window.DummyApp && DummyApp.setBrain) DummyApp.setBrain(identity().slice(0, 7000)); } catch (e) {} }
 setInterval(() => { try { Life.tick(); } catch (e) {} }, 90000); setTimeout(() => { try { Life.tick(); } catch (e) {} }, 6000);
-setTimeout(() => { try { GroqMind.discover(); } catch (e) {} }, 5000); setInterval(() => { try { GroqMind.discover(); } catch (e) {} }, 6 * 3600000);
+setTimeout(() => { try { GroqMind.discover(); GroqMind.discoverOthers(); } catch (e) {} }, 5000); setInterval(() => { try { GroqMind.discover(); GroqMind.discoverOthers(); } catch (e) {} }, 6 * 3600000);
 setInterval(syncBrain, 60000); setTimeout(syncBrain, 1500);
 window.dummyEar = function (st, detail) {
   const line = $("#earLine"), tog = $("#earTog");
@@ -2416,7 +2450,7 @@ $("#msg").addEventListener("input", ev => { Orb.wake(); const t = ev.target; t.s
 $("#endChat").onclick = () => endChat(false);
 $("#saveBrain").onclick = async () => {
   state.reasoning = $("#reasoning").value; state.tierPct = Number($("#tier").value); state.tier = tierFromPct(state.tierPct);
-  if (!$("#conn").hidden) { let n = 0; for (let k = 0; k < 4; k++) { const v = ($("#kk" + k) || {}).value; if (v && v.trim()) { GroqMind.setRow(k, $("#kp" + k).value, v); n++; } } renderKeyRows(); if (n) $("#keyMsg").textContent = GroqMind.rows().length + " key(s) saved on this device."; }
+  if (!$("#conn").hidden) { let n = 0; for (let k = 0; k < 6; k++) { const v = ($("#kk" + k) || {}).value; if (v && v.trim()) { GroqMind.setRow(k, $("#kp" + k).value, v); n++; } } renderKeyRows(); if (n) $("#keyMsg").textContent = GroqMind.rows().length + " key(s) saved on this device."; }
   await saveCfg(); $("#brainMsg").textContent = saved ? "Saved." : "Applied for this visit only.";
 };
 $("#tier").addEventListener("input", () => { $("#tierOut").textContent = $("#tier").value + "%"; });
