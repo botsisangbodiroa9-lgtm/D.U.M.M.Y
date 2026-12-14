@@ -495,7 +495,7 @@ const GroqMind = {
   rows() {
     try {
       const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
-      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => /^(gsk_|AIza|sk-or-)/.test(x.k)).sort((a, b) => (PROV_RANK[a.p] || 0) - (PROV_RANK[b.p] || 0)).slice(0, 6);   // Groq first, then Google, then OpenRouter
+      if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => x.p !== "groq" || /^gsk_/.test(x.k)).sort((a, b) => (PROV_RANK[a.p] || 0) - (PROV_RANK[b.p] || 0)).slice(0, 6);   // Groq first, then Google, then OpenRouter
       const old = JSON.parse(localStorage.getItem("dummy:groqkeys") || "null") || (localStorage.getItem("dummy:groqkey") ? [localStorage.getItem("dummy:groqkey")] : []);
       return old.filter(Boolean).slice(0, 2).map(k => ({ p: "groq", k }));
     } catch (e) { return []; }
@@ -973,7 +973,7 @@ function phoneNow() {
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
   return WHO + INNER_LIFE + "\n\n" + state.soul + "\n\nHOW YOU WORK\n" + state.reasoning
-    + "\n\n" + COMMON_SENSE
+    + "\n\n" + COMMON_SENSE + ACT_RULES
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
@@ -983,6 +983,23 @@ function identity() {
     + "\n\nYOUR DIARY (latest first):\n" + diary + lifeNow() + phoneNow() + phoneTagsPrompt();
 }
 const turnText = m => m.llm || m.content;
+const hhmm = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+const ago = ms => { const m = Math.round(ms / 60000); if (m < 60) return m + " minutes"; const h = Math.floor(m / 60), r = m % 60; if (h < 24) return h + (h === 1 ? " hour" : " hours") + (r ? " " + r + " minutes" : ""); const d = Math.round(h / 24); return d + (d === 1 ? " day" : " days"); };
+// the clock for the chat: every line carries its time, and a long break is stated, so "in two hours" and "earlier" mean what they mean
+function timeNote() {
+  const h = state.history, cur = h[h.length - 1], prev = h[h.length - 2];
+  let s = "\n\nTIME NOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false }) + ". Each line of the chat starts with the time it was said, in [brackets]: for you only, never write them.";
+  if (cur && prev && cur.t && prev.t && cur.t - prev.t >= 600000) s += " The line before his new message was " + ago(cur.t - prev.t) + " ago (at " + hhmm(prev.t) + "). He is speaking now, after a break: what came before was then, not this moment. If he has just come back, you may notice the break once.";
+  return s;
+}
+const ACT_RULES = `
+
+HOW TO BE SMART
+- Work out what he means from the chat, the time and what you know about him before you ask anything. Ask only when you truly cannot act. Otherwise take the most likely meaning, do it, and say in a few words what you did.
+- "Now" means now. Do not ask "what time" or "which one" when the answer is obvious or can be guessed.
+- Never ask something he has already told you. Never answer a request with a question about small details.
+- Think like a sharp friend: give a real opinion or a real next step, in plain words, with the point first.
+- Judge how long ago things were said by the times in the chat.`;
 
 /* feelings: apply, show, settle */
 function moveMood(fn) {
@@ -1755,6 +1772,7 @@ function parseReminder(raw, nowD) {
   else if ((m = strip(/\b(?:every (?:day|morning|evening|night)|daily|everyday)\b/))) { repeat = "daily"; if (/morning/.test(m[0])) part = "morning"; else if (/evening/.test(m[0])) part = "evening"; else if (/night/.test(m[0])) part = "night"; }
 
   let rel = null;
+  if (strip(/\b(?:right now|now|immediately|asap|at once|straight away|this (?:second|minute|moment))\b/)) rel = 5000;   // "call me now" means now
   const relRe1 = /\bin (half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (second|sec|minute|min|hour|hr|day)s?\b/, relRe2 = /\bfor (half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (second|sec|minute|min|hour|hr)s?\b/;
   for (const re of [relRe1, relRe2]) {
     const mm = re.exec(t); if (!mm || rel !== null) continue;
@@ -1793,6 +1811,7 @@ function parseReminder(raw, nowD) {
   const mk = (at) => ({ ...base, at });
 
   if (rel !== null) return mk(now.getTime() + rel);
+  if (hour === null && kind === "call" && !part && !explicitDay && repeat === "none" && !isTimer) return mk(now.getTime() + 5000);   // "call me" with no time: now
   if (hour === null) return { need: "time", ...base, part, dayOff: explicitDay ? dayOff : null };
 
   const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -2087,7 +2106,7 @@ async function localCommand(raw) {
 }
 
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
-function noTags(s) { return String(s || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
+function noTags(s) { return String(s || "").replace(/^\s*\[\d{1,2}:\d{2}\]\s*/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
 function takeActions(reply) {
   const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 2) };
@@ -2327,10 +2346,10 @@ async function send(text) {
     }
     stageEl.textContent = "writing…";
     const brainNote = webNote + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
-    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-4).map(m => ({ role: m.role, content: turnText(m) }));
+    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-4).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
-      system: identity() + dateFactsBlock(turnText(um)) + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 14) ? { reasoning_effort: "low" } : undefined,
+      system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
+      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 4) ? { reasoning_effort: "low" } : undefined,
       onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = noTags(stripThoughts(text)); rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
@@ -2450,7 +2469,17 @@ $("#msg").addEventListener("input", ev => { Orb.wake(); const t = ev.target; t.s
 $("#endChat").onclick = () => endChat(false);
 $("#saveBrain").onclick = async () => {
   state.reasoning = $("#reasoning").value; state.tierPct = Number($("#tier").value); state.tier = tierFromPct(state.tierPct);
-  if (!$("#conn").hidden) { let n = 0; for (let k = 0; k < 6; k++) { const v = ($("#kk" + k) || {}).value; if (v && v.trim()) { GroqMind.setRow(k, $("#kp" + k).value, v); n++; } } renderKeyRows(); if (n) $("#keyMsg").textContent = GroqMind.rows().length + " key(s) saved on this device."; }
+  if (!$("#conn").hidden) {
+    const notes = []; let n = 0;
+    for (let k = 0; k < 6; k++) {
+      const v = (($("#kk" + k) || {}).value || "").replace(/\s+/g, ""); if (!v) continue;
+      const p = keyOwner($("#kp" + k).value, v);
+      if (p === "groq" && !/^gsk_/.test(v)) { notes.push("Row " + (k + 1) + ": a Groq key starts with gsk_, so this one was not saved."); continue; }
+      GroqMind.setRow(k, p, v); n++; notes.push("Row " + (k + 1) + ": saved as " + PROV[p].label + ".");
+    }
+    renderKeyRows(); $("#keyMsg").textContent = notes.length ? notes.join(" ") : GroqMind.rows().length + " key(s) saved on this device.";
+    if (n) setTimeout(async () => { try { await GroqMind.discoverOthers(); } catch (e) {} testKeys(); }, 300);   // check the new keys at once and show the real answer
+  }
   await saveCfg(); $("#brainMsg").textContent = saved ? "Saved." : "Applied for this visit only.";
 };
 $("#tier").addEventListener("input", () => { $("#tierOut").textContent = $("#tier").value + "%"; });
