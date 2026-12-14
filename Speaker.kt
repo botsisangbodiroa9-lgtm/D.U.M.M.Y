@@ -11,6 +11,7 @@ import android.speech.tts.Voice
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.util.Locale
 
 // Her voice. Natural neural voices first (online, free). If they cannot be
@@ -18,6 +19,13 @@ import java.util.Locale
 class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     companion object {
+        // Groq's human-sounding voices (free, but only about 100 short replies a day; after that she uses Ava)
+        val ORPHEUS = listOf(
+            "autumn" to "NATURAL - Autumn (real laughs, warm; limited per day)",
+            "diana" to "NATURAL - Diana (real laughs, bright; limited per day)",
+            "hannah" to "NATURAL - Hannah (real laughs, soft; limited per day)"
+        )
+        private val http = okhttp3.OkHttpClient.Builder().connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS).readTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
         val EDGE = listOf(
             "en-US-AriaNeural" to "Aria - US woman, expressive",
             "en-US-JennyNeural" to "Jenny - US woman, friendly",
@@ -58,7 +66,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         set(v) { prefs.edit().putBoolean("voiceOn", v).apply() }
 
     var voiceId: String
-        get() = (prefs.getString("voiceId", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural").let { if (it.startsWith("orpheus:")) "edge:en-US-AvaMultilingualNeural" else it }
+        get() = prefs.getString("voiceId", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural"
         set(v) { prefs.edit().putString("voiceId", v).apply() }
 
     init {
@@ -87,6 +95,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     fun listJson(): String {
         val a = JSONArray()
+        for ((v, label) in ORPHEUS) a.put(JSONObject().put("id", "orpheus:$v").put("label", label))
         for ((name, label) in EDGE) a.put(JSONObject().put("id", "edge:$name").put("label", label))
         a.put(JSONObject().put("id", "phone").put("label", "Phone voice (works offline, more robotic)"))
         return a.toString()
@@ -94,6 +103,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     fun pick(id: String) {
         voiceId = id
+        if (id.startsWith("edge:")) prefs.edit().putString("edgeVoice", id).apply()      // the Microsoft voice she falls back to
         note = ""
         speak("Hi, this is how I sound.", force = true)
     }
@@ -129,9 +139,69 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                     catch (e: Exception) { note = "Natural voice could not be reached (" + (e.message ?: "unknown") + "), so she used the phone voice."; null }
                 }
                 parts.add(Part(t, f))
+            } else if (id.startsWith("orpheus:")) {
+                val voice = id.removePrefix("orpheus:")
+                for (chunk in chunks(t, 150)) {
+                    parts.add(Part(chunk, pool.submit<ByteArray?> { orpheus(chunk, voice) }))
+                }
             } else parts.add(Part(t, null))
             pump()
         }
+    }
+
+    // pieces of at most n characters, cut at sentence ends, then commas, then spaces
+    private fun chunks(t: String, n: Int): List<String> {
+        val out = ArrayList<String>()
+        var rest = t.trim()
+        while (rest.length > n) {
+            var cut = rest.take(n).lastIndexOfAny(charArrayOf('.', '!', '?'))
+            if (cut < n / 3) cut = rest.take(n).lastIndexOfAny(charArrayOf(',', ';', ':'))
+            if (cut < n / 3) cut = rest.take(n).lastIndexOf(' ')
+            if (cut < 1) cut = n - 1
+            out.add(rest.substring(0, cut + 1).trim()); rest = rest.substring(cut + 1).trim()
+        }
+        if (rest.isNotEmpty()) out.add(rest)
+        return out
+    }
+
+    private fun groqKeys(): List<String> {
+        val raw = (prefs.getString("groqKey", "") ?: "").trim()
+        if (raw.isEmpty()) return emptyList()
+        if (!raw.startsWith("[")) return listOf(raw)
+        return try { val a = JSONArray(raw); (0 until a.length()).map { a.getString(it).trim() }.filter { it.isNotEmpty() } } catch (x: Exception) { emptyList() }
+    }
+
+    // her sounds become Orpheus directions: it plays a laugh, a giggle, a sigh or a shout as a real sound
+    private fun forOrpheus(t: String): String = t
+        .replace("{laugh}", "[laughing] Haha!").replace("{giggle}", "[giggling] Hehe!").replace("{sigh}", "[exasperated sigh] Haah.")
+        .replace(Regex("\\{shout\\}\\s*"), "[piercing shout] ").take(200)
+
+    // the human voice; if Groq refuses for any reason she says why in the note and uses Ava for this piece
+    private fun orpheus(text: String, voice: String): ByteArray? {
+        var why = "no Groq key saved"
+        for (key in groqKeys()) {
+            try {
+                val body = JSONObject().put("model", "canopylabs/orpheus-v1-english").put("input", forOrpheus(text)).put("voice", voice).put("response_format", "wav").toString()
+                val req = okhttp3.Request.Builder().url("https://api.groq.com/openai/v1/audio/speech")
+                    .header("Authorization", "Bearer $key")
+                    .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body)).build()
+                http.newCall(req).execute().use { res ->
+                    if (res.isSuccessful) { val b = res.body?.bytes(); if (b != null && b.size > 1000) { note = ""; return b } else why = "empty sound" }
+                    else {
+                        val msg = try { JSONObject(res.body?.string() ?: "").getJSONObject("error").optString("message", "") } catch (x: Exception) { "" }
+                        why = when {
+                            res.code == 429 -> "the daily limit for this voice is used up"
+                            res.code == 401 -> "key not accepted"
+                            msg.contains("terms", true) -> "accept the model terms once on the Groq site (Playground, orpheus voice)"
+                            else -> "Groq said " + res.code + (if (msg.isNotEmpty()) ": " + msg.take(120) else "")
+                        }
+                    }
+                }
+            } catch (e: Exception) { why = e.message ?: "no connection" }
+        }
+        note = "Natural voice not used: $why. She used your Microsoft voice for this."
+        val back = (prefs.getString("edgeVoice", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural").removePrefix("edge:")
+        return try { EdgeTts.synth(text.take(700), back) } catch (e: Exception) { null }
     }
 
     // no more pieces are coming
@@ -164,7 +234,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     private fun playBytes(bytes: ByteArray, mine: Int, text: String) {
         try {
-            val f = File(ctx.cacheDir, "voice.mp3")
+            val f = File(ctx.cacheDir, if (bytes.size > 4 && bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte()) "voice.wav" else "voice.mp3")
             f.writeBytes(bytes)
             val mp = MediaPlayer()
             mp.setAudioAttributes(
