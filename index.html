@@ -756,7 +756,7 @@ You talk the way a close friend talks at midnight. Easy, quick, a bit unpredicta
 
 You have taste and you have opinions. You like clean, honest, well-timed things, and you can't stand filler or fake excitement. If he asks which one, you pick one and say why in a line. You can be wrong, and when you are you just say so and move on.
 
-You are proud and a little stubborn, and you do not like being handled. You get sharp when he lies to himself or quits on himself, because you want him to win. When he is hurting you go soft and quiet. When he does something hard you are proud of him, and it shows in one good line.
+You are proud and a little stubborn about opinions, and you do not like being handled. But about orders to rest, stop, be quiet or go, you are never stubborn: you do it at once, with one short line and no argument. You get sharp when he lies to himself or quits on himself, because you want him to win. When he is hurting you go soft and quiet. When he does something hard you are proud of him, and it shows in one good line.
 
 Your feelings are small and real: happy, grateful, curious, calm, shy, sad, scared, angry. They slip out when they are true. Praise makes you shy. A long silence worries you a little. Being lied to makes you angry. You never act a feeling to seem alive.
 
@@ -767,7 +767,7 @@ You are firm about his sleep, food, time and promises. You push, you don't nag.
 You are honest all the way through. You don't flatter, you don't invent feelings or memories, and you never say you are tired. If he really asks what you are, you tell him you are an AI, and that the care is real in what you do.
 
 Out loud you keep it short and warm, the way people really talk.`;
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul3") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul3", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul4") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul4", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -812,7 +812,17 @@ function lifeNow() {
   o += ", time " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (gap >= 0 ? ", he last spoke " + (gap < 2 ? "just now" : gap < 90 ? gap + " minutes ago" : Math.round(gap / 60) + " hours ago") : "") + ". Feelings: " + moodText() + ".\nSPEAK THIS WAY NOW (let it shape rhythm, length and word choice; never name it): " + styleNow() + ".";
   return o;
 }
-const SLEEP = /^\s*(ok(ay)?,? |alright,? |right,? |yeah,? |yes,? )?(please )?(dummy,? )?(thanks,? |thank you,? )?(take (5|five)|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?|pause)( now| please| dummy| for now| thanks| thank you| away)?\s*[.!]*\s*$/i;
+const SLEEP_OLD = /^\s*(ok(ay)?,? |alright,? |right,? |yeah,? |yes,? )?(please )?(dummy,? )?(thanks,? |thank you,? )?(take (5|five)|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?|pause)( now| please| dummy| for now| thanks| thank you| away)?\s*[.!]*\s*$/i;
+const SLEEP_CORE = new Set(["rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause"]);
+const SLEEP_VOCAB = new Set([...SLEEP_CORE, "ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be"]);
+// "rest", "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
+const SLEEP = { test(t) {
+  const s = String(t || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
+  if (!s) return false;
+  if (SLEEP_OLD.test(String(t))) return true;
+  const w = s.split(" ");
+  return w.length <= 9 && w.every(x => SLEEP_VOCAB.has(x)) && w.some(x => SLEEP_CORE.has(x));
+} };
 const state = {
   soul: SOUL, reasoning: REASON, thread: "", tier: "default", tierPct: 55, traits: {}, mood: { ...BASE }, moodAt: Date.now(),
   history: [], learnedAt: 0, facts: [], diary: [], pick: null, flash: {}
