@@ -483,12 +483,12 @@ class Ear(
             mode = "awake"; say("awake", "")
             scheduleIdle()
             w = after
-            if (w.isEmpty()) { say("heard", "dummy"); speaker.speak("Yes?", force = true); return }
+            if (w.isEmpty()) { send("dummy"); return }              // only her name: she reacts in her own way, not a fixed word
         } else {
             scheduleIdle()
             val after = withoutWake(w)
             if (after != null) w = after
-            if (w.isEmpty()) { speaker.speak("Yes?", force = true); return }
+            if (w.isEmpty()) { send("dummy"); return }
         }
         if (isSleep(w)) { goToSleep(); return }
         val all = carry + w
