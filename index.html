@@ -276,7 +276,7 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
     <div class="wh"><h2>Personality</h2><button class="wx" aria-label="Close">×</button></div>
     <div class="wb">
       <p class="hint">Her persona in a few lines: how she speaks and who she is. Keep it short and direct.</p>
-      <textarea id="soul" rows="12" maxlength="3000" aria-label="Her persona"></textarea>
+      <textarea id="soul" rows="12" maxlength="5000" aria-label="Her persona"></textarea>
       <div class="row"><button class="go" id="saveSoul" type="button">Save</button><button class="sec" id="resetSoul" type="button">Reset to default</button><span class="hint" id="soulMsg"></span></div>
     </div>
   </section>
@@ -2420,7 +2420,7 @@ $("#saveBrain").onclick = async () => {
   await saveCfg(); $("#brainMsg").textContent = saved ? "Saved." : "Applied for this visit only.";
 };
 $("#tier").addEventListener("input", () => { $("#tierOut").textContent = $("#tier").value + "%"; });
-$("#saveSoul").onclick = async () => { state.soul = $("#soul").value.slice(0, 3000); await saveCfg(); renderBrain(); $("#soulMsg").textContent = saved ? "Saved." : "Applied for this visit only."; };
+$("#saveSoul").onclick = async () => { state.soul = $("#soul").value.slice(0, 5000); await saveCfg(); renderBrain(); $("#soulMsg").textContent = saved ? "Saved." : "Applied for this visit only."; };
 $("#replyX").onclick = clearReply;
 $("#resetSoul").onclick = () => { $("#soul").value = SOUL; $("#soulMsg").textContent = "Default loaded. Press Save to keep it."; };
 
