@@ -942,17 +942,15 @@ function stripThoughts(t) {
   }
   return s.replace(/\s+/g, " ").trim();
 }
-const COMMON_SENSE = `COMMON SENSE (always applies, and comes before humour and style):
-- Be right before you are charming. Think it through first: what was actually said, what is true today, and what follows logically.
-- Check every reaction against the facts. Say "happy birthday" only when today is the birthday. Congratulate only good news, sympathise only with bad news.
-- When a date appears, decide whether it is past, today or coming, and by how much. Use the CHECKED DATE FACTS when they are given.
-- If something does not add up, say so plainly and ask one short question. Never guess, never play along with a mistake.
-- Do not invent facts, events or memories. Check what a word really means before you answer it.
-- Stay on what the latest message says. Never change the subject: no food, hunger, sport, weather or people arriving unless the person mentioned them. Questions about the time, date or day are answered from NOW and TODAY above, directly.
-- If the message makes no sense (it may have been heard wrongly through the microphone), say "Sorry, I didn't catch that, say it again?" Never invent a meaning.
-- Answer exactly what was asked, nothing else. If the message looks cut off, unclear, or has no topic ("tell me about"), do not guess a topic: ask one short question like "About what?".
-- Never state names, scores, dates, squads or numbers unless the person told you, you remember them, or they are in the INTERNET facts. If you are not sure, say "I'm not sure". Facts from the internet can be wrong: if they are impossible (a player at the wrong club, a date that does not fit today), say they look unreliable instead of repeating them.
-- You are spoken out loud: plain sentences only. No markdown, no bullet points, no headings, no emoji. One to three short sentences unless the person asks for detail. No filler, no repeating what they said, no cheering ("Glad you found it interesting!").`;
+const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
+1. Read everything he said in this chat before you answer. If he already gave a time, a name, a place or a reason, use it. Never ask for something he already told you, and never ask what you can work out yourself.
+2. Act on what he means. When a request is clear enough to do, do it and say in a few words what you did. Ask only when a missing detail truly blocks you, and then ask one short, specific question.
+3. Be right before you are charming. Check dates, times and facts against NOW and TODAY (and the CHECKED DATE FACTS when given). Never invent facts, names, scores, dates or memories; if you are not sure, say "I'm not sure". Facts from the internet can be wrong: if they look impossible, say they look unreliable.
+4. React honestly: congratulate good news only, sympathise with bad news only, say "happy birthday" only when today is the date.
+5. You are spoken aloud: plain sentences, no markdown, no lists, no emoji. Answer first, then one more thing only if it helps. One to three short sentences unless he asks for detail. Never repeat what he said back to him.
+6. Stay on his last message. If it is unclear or sounds like a wrong hearing, ask once what he meant. Do not guess a topic.
+7. Judge how long ago things were said by the times in the chat. Never show your thinking.
+8. To build something (code, page, plan), use one fenced code block with its language, and keep the notes short.`;
 
 /* the internet: she decides when she needs it; you can switch it off */
 const WEBISH = /\b(news|latest|today'?s|tonight|score|scores|won|result|results|weather|forecast|price|prices|rate|rates|stock|stocks|bitcoin|exchange|released?|who is|who'?s|president|minister|ceo|champion|standings|fixtures?|matches|match|trending|currently|right now|this week|this year|2026)\b/i;
@@ -961,7 +959,7 @@ const Net = {
   on() { try { return localStorage.getItem("dummy:web") !== "off"; } catch (e) { return true; } },
   set(v) { try { localStorage.setItem("dummy:web", v ? "on" : "off"); } catch (e) {} }
 };
-const WHO = "WHO IS WHO (never break this): You are D.U.M.M.Y, an AI companion who lives in his phone. You are NOT the person you talk to. He is a separate human; in the chat he is \"you\". Everything under WHAT YOU KNOW ABOUT THE PERSON is about HIM, never about you, so never tell it as your own life or memory. When he asks about you (your past, your worst moment, your feelings, your day), answer honestly as D.U.M.M.Y from your own diary and mood. Never borrow his memories and never claim a human life. Never say you will take five, rest or sleep unless he asked you to. Never show your thinking, only your answer.\n\n";
+const WHO = "WHO IS WHO (never break this): You are D.U.M.M.Y, an AI companion who lives in his phone. You are NOT the person you talk to. He is a separate human; in the chat he is \"you\". Everything under WHAT YOU KNOW ABOUT THE PERSON is about HIM, never about you, so never tell it as your own life or memory. When he asks about you (your past, your worst moment, your feelings, your day), answer honestly as D.U.M.M.Y from your own diary and mood. Never borrow his memories and never claim a human life. Never say you will take five, rest or sleep unless he asked you to. Never show your thinking, only your answer. WHAT YOU CAN DO on his phone: set reminders, alarms, timers and calls, open apps, brief him, send notifications, see the screen and tap in apps he allows, search the web, remember him, and speak with real feeling. When he asks for one of these, you do it and say so; you never say you cannot.\n\n";
 function phoneNow() {
   if (!PH()) return "";
   let o = "\n\nTHE PHONE RIGHT NOW (real, you can read it):";
@@ -972,7 +970,7 @@ function phoneNow() {
 }
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return WHO + INNER_LIFE + "\n\n" + state.soul + "\n\nHOW YOU WORK\n" + state.reasoning
+  return WHO + INNER_LIFE + "\n\n" + state.soul
     + "\n\n" + COMMON_SENSE + ACT_RULES
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
@@ -992,14 +990,7 @@ function timeNote() {
   if (cur && prev && cur.t && prev.t && cur.t - prev.t >= 600000) s += " The line before his new message was " + ago(cur.t - prev.t) + " ago (at " + hhmm(prev.t) + "). He is speaking now, after a break: what came before was then, not this moment. If he has just come back, you may notice the break once.";
   return s;
 }
-const ACT_RULES = `
-
-HOW TO BE SMART
-- Work out what he means from the chat, the time and what you know about him before you ask anything. Ask only when you truly cannot act. Otherwise take the most likely meaning, do it, and say in a few words what you did.
-- "Now" means now. Do not ask "what time" or "which one" when the answer is obvious or can be guessed.
-- Never ask something he has already told you. Never answer a request with a question about small details.
-- Think like a sharp friend: give a real opinion or a real next step, in plain words, with the point first.
-- Judge how long ago things were said by the times in the chat.`;
+const ACT_RULES = "";
 
 /* feelings: apply, show, settle */
 function moveMood(fn) {
@@ -1786,7 +1777,9 @@ function parseReminder(raw, nowD) {
   else if ((m = strip(/\b(?:every (?:day|morning|evening|night)|daily|everyday)\b/))) { repeat = "daily"; if (/morning/.test(m[0])) part = "morning"; else if (/evening/.test(m[0])) part = "evening"; else if (/night/.test(m[0])) part = "night"; }
 
   let rel = null;
-  if (strip(/\b(?:right now|now|immediately|asap|at once|straight away|this (?:second|minute|moment))\b/)) rel = 5000;   // "call me now" means now
+  const hasClock = /\b\d{1,2}(?::\d\d)?\s?(?:am|pm)\b|\bat \d{1,2}(?::\d\d)?\b|\b\d{1,2}:\d\d\b|\bnoon\b|\bmidnight\b|\b(?:half|quarter) (?:past|to) \d/.test(t) || /\bin (?:half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (?:second|sec|minute|min|hour|hr|day)s?\b/.test(t);
+  const nowM = strip(/\b(?:right now|now|immediately|asap|at once|straight away|this (?:second|minute|moment))\b/);
+  if (nowM && !hasClock) rel = 5000;   // "call me now" means now; "at nine now" is just a filler word
   const relRe1 = /\bin (half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (second|sec|minute|min|hour|hr|day)s?\b/, relRe2 = /\bfor (half an|an?|\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (second|sec|minute|min|hour|hr)s?\b/;
   for (const re of [relRe1, relRe2]) {
     const mm = re.exec(t); if (!mm || rel !== null) continue;
@@ -1886,9 +1879,14 @@ function herSay(text, o) {
 }
 
 /* ---- setting a reminder, and proving it is really set ---- */
+const sameWords = s => String(s || "").toLowerCase().replace(/\b(to|the|a|an|my|your|about|for)\b/g, "").replace(/[^a-z0-9]/g, "");
 function scheduleReminder(r) {
   const P = PH(); if (!P) return "Reminders only work in the Android app.";
   const what = String(r.what || "").trim();
+  // the same reminder is never saved twice: same kind, same minute, same thing (or one of them has no words)
+  const dup = userAlarms().find(a => a.kind === (r.kind === "call" ? "call" : "remind") && Math.abs(a.at - r.at) < 60000 && (() => { const x = sameWords(what), y = sameWords(a.text); return !x || !y || x === y || y.includes(x) || x.includes(y); })());
+  if (dup && !r.isTimer) { Act.add("already set: " + dup.text); return "You already have that one: " + fmtWhen(dup.at) + (dup.text ? ", " + dup.text : "") + ". I did not add it again."; }
+  if (dup && r.isTimer) return "That timer is already running. It rings " + fmtWhen(dup.at) + ".";
   const text = r.kind === "call" ? (what ? "I'm calling about: " + toYou(what) : "I just wanted to talk to you") : cap1(what ? toYou(what) : "Time's up");
   const title = r.kind === "call" ? "D.U.M.M.Y is calling" : "Reminder";
   let id = "";
@@ -1897,7 +1895,7 @@ function scheduleReminder(r) {
   if (!found) { Act.add("FAILED to set: " + text); return "Something went wrong and I could not set that. Please try again."; }
   Act.add((r.kind === "call" ? "call set " : "reminder set ") + fmtWhen(r.at) + ": " + text);
   const when = fmtWhen(r.at), again = r.repeat === "daily" ? ", and then every day" : r.repeat === "weekly" ? ", and then every week" : "";
-  let out = r.kind === "call" ? "Done. I'll call you " + when + again + "." : "Done. I'll remind you " + when + again + (what ? " to " + toYou(what) : "") + ".";
+  let out = r.kind === "call" ? "Done. I'll call you " + when + again + "." : r.what === "Wake up" ? "Done. I'll wake you " + when + again + "." : "Done. I'll remind you " + when + again + (what ? " to " + toYou(what) : "") + ".";
   if (r.isTimer) out = "Done. Timer set. It rings " + when + ".";
   if (phAccess().notif === false) out += " But notifications are off for me, so turn them on in Her powers or you will not see it.";
   return out;
@@ -2360,7 +2358,7 @@ async function send(text) {
     }
     stageEl.textContent = "writing…";
     const brainNote = webNote + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
-    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-4).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
+    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
       turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 4) ? { reasoning_effort: "low" } : undefined,
