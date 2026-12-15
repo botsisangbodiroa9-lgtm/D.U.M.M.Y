@@ -2497,14 +2497,14 @@ async function send(text) {
     bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
   } else { bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
-  if (th && th.error === "skipped" && reply && reply.trim() && Energy.pct() >= 12 && nWordsOf(um) > 3) {
+  if (th && th.error === "skipped" && reply && reply.trim() && Energy.real() >= 40 && nWordsOf(um) > 5) {   // the quiet thinking after a reply only runs when the day still has plenty left
     const lastAm = state.history[state.history.length - 1];
     think(um, new AbortController().signal, false).then(t => { if (t && typeof t === "object" && !t.error) { applyFeel(t.feel); if (lastAm) lastAm.thought = t; try { localStorage.setItem("dummy:thought", JSON.stringify(t)); } catch (x) {} } }).catch(() => {});
   }
   setTimeout(() => { if (Orb.mode() === "talking" && !speaking) restOrb(); }, 1200);
   if (brainPortal.classList.contains("open")) renderBrainPortal();
   await saveHist(); await saveCfg();
-  if (unlearned().length >= 4) endChat(true);
+  if (unlearned().length >= (Energy.real() >= 40 ? 6 : 12)) endChat(true);
 }
 
 async function endChat(silent) {
