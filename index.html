@@ -1529,9 +1529,9 @@ function cleanSpeech(text) {
     .replace(/\be\.g\./gi, "for example").replace(/\bi\.e\./gi, "that is").replace(/\bvs\.?(?=\s)/gi, "versus").replace(/\bw\//gi, "with ").replace(/\s&\s/g, " and ").replace(/(\d)\s?%/g, "$1 percent").replace(/(\d)\s?\+(?=\s|$)/g, "$1 plus")
     .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
 }
-let viaNotif = false;                          // he answered in a notification: she answers in a notification, not out loud
+let viaNotif = false;                          // he answered in a notification: she answers there in text and also out loud
 function speakOut(text) {
-  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }
+  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} }   // the text goes to the notification AND she says it out loud
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
     const clean = cleanSpeech(text);
