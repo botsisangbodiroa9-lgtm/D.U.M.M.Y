@@ -1750,8 +1750,22 @@ function toYou(s) {
 }
 
 // returns null (not a reminder), {need:"time",...}, {ask:"ampm",options:[..]}, {error}, or {at, repeat, what, kind}
+// how people really say a time: "9 o'clock p.m. sharp", "nine pm", "half past nine", "nine thirty in the evening"
+const HOURW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+function normTime(s) {
+  s = String(s).replace(/\b([ap])\s?\.\s?m\b\.?/gi, "$1m").replace(/\b([ap]) m\b/gi, "$1m");
+  s = s.replace(/\b(sharp|exactly|precisely|on the dot)\b/gi, " ");
+  const W = Object.keys(HOURW).join("|");
+  s = s.replace(new RegExp("\\b(half|quarter) (past|to) (" + W + ")\\b", "gi"), (m, a, b, w) => a + " " + b + " " + HOURW[w.toLowerCase()]);
+  s = s.replace(new RegExp("\\b(at|for|by|around|until|till) (" + W + ")\\b", "gi"), (m, a, w) => a + " " + HOURW[w.toLowerCase()]);
+  s = s.replace(new RegExp("\\b(" + W + ") (?=o'?clock|o clock|oclock|am\\b|pm\\b|thirty|fifteen|forty[ -]five|in the (?:morning|afternoon|evening)|tonight|at night)", "gi"), (m, w) => HOURW[w.toLowerCase()] + " ");
+  s = s.replace(/\b(\d{1,2}) (thirty|fifteen|forty[ -]five)\b/gi, (m, hh, w) => hh + ":" + ({ thirty: "30", fifteen: "15" }[w.toLowerCase()] || "45"));
+  s = s.replace(/\b(?:at |for |by |around )?(\d{1,2}(?::\d\d)?) ?(?:o'?clock|o clock|oclock)\b/gi, "at $1");
+  return s.replace(/\s+/g, " ");
+}
 function parseReminder(raw, nowD) {
   const now = nowD || new Date();
+  raw = normTime(raw);
   let o = " " + String(raw).replace(/[,!?]/g, " ").replace(/\s+/g, " ").trim() + " ";
   let t = o.toLowerCase();
   const BL = "\u0001";
@@ -1785,7 +1799,7 @@ function parseReminder(raw, nowD) {
   let hour = null, min = 0, ampm = null, exact24 = false;
   if (rel === null) {
     let mm;
-    if ((mm = strip(/\b(half|quarter) (past|to) (\d{1,2})\b/))) { hour = +mm[3]; min = mm[1] === "half" ? 30 : (mm[2] === "past" ? 15 : -15); if (min < 0) { hour -= 1; min = 45; } }
+    if ((mm = strip(/\b(half|quarter) (past|to) (\d{1,2})\b/))) { hour = +mm[3]; min = mm[1] === "half" ? 30 : (mm[2] === "past" ? 15 : -15); if (min < 0) { hour -= 1; min = 45; } const q = strip(/\b(am|pm)\b/); if (q) ampm = q[1]; }
     else if ((mm = strip(/\b(?:at|by|around|@) ?(\d{1,2})(?:[:.h](\d{2}))? ?(am|pm|a\.m\.|p\.m\.)?(?= |$|\u0001)/)) || (mm = strip(/\b(\d{1,2})[:.h](\d{2}) ?(am|pm|a\.m\.|p\.m\.)?(?= |$|\u0001)/)) || (mm = strip(/\b(\d{1,2}) ?(am|pm|a\.m\.|p\.m\.)(?= |$|\u0001)/))) {
       hour = +mm[1];
       min = mm[2] && /^\d/.test(mm[2]) ? +mm[2] : 0;
@@ -1803,7 +1817,7 @@ function parseReminder(raw, nowD) {
   else if (!dayOff && (m = strip(/\b(?:on |next |this )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/))) { dayOff = { weekday: DAYS.indexOf(m[1]) }; explicitDay = true; }
 
   // what to remind about: the leftover words, in the way you wrote them
-  let what = o.replace(/\u0001+/g, " ").replace(/\s+/g, " ").trim();
+  let what = o.replace(/\u0001+/g, " ").replace(/\s+/g, " ").trim().replace(/^[.\s]+/, "").replace(/^(?:it'?s|it is|its|that'?s|this is)\s+/i, "").replace(/[.\s]+$/, "");
   const EDGE = /^(?:(?:at|by|around|for|on|in|to|that|about|and|me|of|a|an|the)\s+)+|(?:\s+(?:at|by|around|for|on|in|to|that|about|and|of))+$/i;
   for (let k = 0; k < 4; k++) what = what.replace(EDGE, "").trim();
   if (/^(at|by|around|for|on|in|to|that|about|and|me|of)$/i.test(what)) what = "";
@@ -1835,7 +1849,6 @@ function parseReminder(raw, nowD) {
   const options = hours.map(nextFor).filter(x => x !== null).sort((a, b) => a - b);
   if (!options.length) return { error: "That time has already passed." };
   // two possible clocks (5 morning or 5 evening) far apart: ask instead of guessing
-  if (options.length > 1 && options[0] - now.getTime() > 5 * 3600000) return { ask: "ampm", options, ...base };
   return mk(options[0]);
 }
 
@@ -1924,14 +1937,15 @@ function phResolve(text) {
   }
   if (p.type === "time") {
     if (SUG_REF.test(t)) { phPending = null; const b = p.base; const rr = phTimed(text, (b.kind === "call" ? "call me" : "remind me") + (b.what ? " to " + b.what : "")); if (rr) return rr; }
-    if (!/\d|noon|midnight|\bin (a|an|half|one|two|three|four|five|ten|fifteen|twenty|thirty)\b/.test(t)) { phPending = null; return null; }
+    const tn = normTime(t);
+    if (!/\d|noon|midnight|\bin (a|an|half|one|two|three|four|five|ten|fifteen|twenty|thirty)\b/.test(tn)) { phPending = null; return null; }
     phPending = null;
     const b = p.base, bits = [b.kind === "call" ? "call me" : "remind me"];
     if (b.repeat === "daily") bits.push("every day"); 
     if (b.dayOff && b.dayOff.n === 1) bits.push("tomorrow"); else if (b.dayOff && b.dayOff.n === 0) bits.push("today");
     else if (b.dayOff && b.dayOff.weekday !== undefined) bits.push((b.repeat === "weekly" ? "every " : "on ") + DAYS[b.dayOff.weekday]);
     if (b.part) bits.push(b.part === "night" ? "tonight" : "in the " + b.part);
-    bits.push(/^\d{1,2}([:.]\d\d)?\s*(am|pm)?$/.test(t) ? "at " + t : t);
+    bits.push(/^\d{1,2}([:.]\d\d)?\s*(am|pm)?$/.test(tn) ? "at " + tn : tn);
     const r = parseReminder(bits.join(" "));
     if (!r || r.error) return (r && r.error) || "I did not get that time. Try again like this: remind me at 7pm.";
     if (r.need) return "I still did not get the time. Try: 7pm, or in 10 minutes.";
