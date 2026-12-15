@@ -46,6 +46,11 @@ object Powers {
         })
     }
 
+    // her picture (set from the Persona window), used on notifications and on the call screen
+    fun avatar(ctx: Context): android.graphics.Bitmap? = try {
+        val f = java.io.File(ctx.filesDir, "avatar.jpg"); if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.absolutePath) else null
+    } catch (e: Exception) { null }
+
     fun notify(ctx: Context, id: Int, title: String, text: String, channel: String = CH_ALERT, extra: String? = null) {
         channels(ctx)
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -53,6 +58,7 @@ object Powers {
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, channel)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_HIGH)
+        avatar(ctx)?.let { b.setLargeIcon(it) }
         b.setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(title)
             .setContentText(text)
@@ -176,7 +182,8 @@ object Powers {
         val pi = PendingIntent.getActivity(ctx, 77, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, CH_ALERT)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_MAX)
-        b.setSmallIcon(R.drawable.ic_launcher).setContentTitle("D.U.M.M.Y is calling").setContentText(reason)
+        avatar(ctx)?.let { b.setLargeIcon(it) }
+        b.setSmallIcon(R.drawable.ic_launcher).setContentTitle("D.U.M.M.Y").setContentText("Incoming call")
             .setCategory(android.app.Notification.CATEGORY_CALL).setContentIntent(pi).setAutoCancel(true)
             .setFullScreenIntent(pi, true)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

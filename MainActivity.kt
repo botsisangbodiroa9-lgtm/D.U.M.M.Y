@@ -76,6 +76,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun cancelAllAlarms() { Powers.cancelAll(applicationContext) }
         @JavascriptInterface fun alarms(): String = Powers.list(applicationContext)
         @JavascriptInterface fun notifyNow(title: String, text: String) { Powers.notify(applicationContext, (System.currentTimeMillis() % 100000).toInt() + 20000, title, text) }
+        @JavascriptInterface fun setAvatar(b64: String) { try { java.io.File(filesDir, "avatar.jpg").writeBytes(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)) } catch (e: Exception) { } }
         @JavascriptInterface fun chatNotify(text: String) { NotifChat.post(applicationContext, text) }
         // exchanges that happened in notifications while the page was closed
         @JavascriptInterface fun takeTurns(): String { val p = getSharedPreferences("dummy", MODE_PRIVATE); val t = p.getString("nturns", "[]") ?: "[]"; p.edit().putString("nturns", "[]").apply(); return t }

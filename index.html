@@ -1711,6 +1711,7 @@ function renderPersona() {
   state.adds.forEach((t, i) => { const c = el("div", "card padd"), p = el("p", null, t), x = el("button", "wx", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove"); x.onclick = async () => { state.adds.splice(i, 1); await saveCfg(); renderPersona(); }; c.append(p, x); ad.append(c); });
   paintAvatar();
 }
+function sendAvatar() { try { const a = localStorage.getItem("dummy:avatar"); if (a && window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(a.split(",")[1]); } catch (e) {} }
 function paintAvatar() {
   const b = $("#pAvatar"); if (!b) return; let a = ""; try { a = localStorage.getItem("dummy:avatar") || ""; } catch (e) {}
   b.style.backgroundImage = a ? "url(" + a + ")" : ""; b.classList.toggle("has", !!a);
@@ -1737,7 +1738,7 @@ $("#pAddIn").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.pr
 $("#resetSoul").onclick = async () => { state.soul = SOUL; state.adds = []; await saveCfg(); renderPersona(); $("#soulMsg").textContent = "Back to her original persona."; };
 function renderAll() {
   renderFeeling(); renderChat(); renderBrainPortal(); buildDials(); renderEmo(false); renderVault();
-  soulFix(); renderPersona(); $("#soul").value = state.soul; $("#reasoning").value = state.reasoning; $("#tier").value = state.tierPct ?? 55; $("#tierOut").textContent = (state.tierPct ?? 55) + "%";
+  soulFix(); renderPersona(); if (!window.__avSent) { window.__avSent = 1; sendAvatar(); } $("#soul").value = state.soul; $("#reasoning").value = state.reasoning; $("#tier").value = state.tierPct ?? 55; $("#tierOut").textContent = (state.tierPct ?? 55) + "%";
 }
 
 /* =====================================================================
@@ -2107,7 +2108,16 @@ window.dummyAnswered = async function (reason) {
   try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
   Act.add("you answered her call");
   if (/Answer and I will brief you/.test(String(reason))) { try { herSay(await phBrief()); } catch (e) { herSay("Good morning."); } return; }
-  herSay("Hey, it's me. " + String(reason || "I just wanted to talk to you").replace(/\.*$/, "."));
+  const why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
+  let line = "";
+  try {                                                  // her own brain words the call, with her own voice directions; the raw reason is only the fallback
+    const prompt = "You are D.U.M.M.Y. You just phoned him and he picked up. You called because: " + why + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
+      + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
+      + '\n\nSay your opening line out loud, as yourself, the way a real person says it when someone picks up: one to three short natural sentences. Use (round-bracket directions) for how you say it when the moment asks for it, and CAPITALS to shout if you truly mean it. Never read the reason like a notice. Reply with only JSON: {"say":"..."}';
+    const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 7000))]);
+    line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+  } catch (e) {}
+  herSay(line || ("Hey, it's me. " + why));
 };
 window.dummyDeclined = function () { Act.add("you declined her call"); };
 

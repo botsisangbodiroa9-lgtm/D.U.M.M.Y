@@ -29,6 +29,7 @@ object NotifChat {
         val act = android.app.Notification.Action.Builder(android.R.drawable.ic_menu_send, "Reply", rp).addRemoteInput(rin).build()
         val b = if (android.os.Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, Powers.CH_ALERT)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_HIGH)
+        Powers.avatar(ctx)?.let { b.setLargeIcon(it) }
         b.setSmallIcon(R.drawable.ic_launcher).setContentTitle("D.U.M.M.Y").setContentText(text)
             .setStyle(android.app.Notification.BigTextStyle().bigText(text))
             .setContentIntent(pi).setAutoCancel(false).addAction(act)
