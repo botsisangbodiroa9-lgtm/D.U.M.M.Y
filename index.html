@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* panels: always inside the screen, softly rounded, evenly padded */
-.panel.win{border-radius:22px;padding:18px 18px 16px;overflow:hidden;border-color:#2a6577;box-shadow:0 10px 34px #000b,inset 0 0 0 1px #ffffff06}
+.panel.win{border-radius:22px;padding:18px 18px 16px;overflow:hidden;border-color:#745e2d;box-shadow:0 10px 34px #000b,inset 0 0 0 1px #ffffff06}
 .panel.win:before,.panel.win:after{display:none}
 .win .wh{margin:0 0 12px;padding:0 0 10px}
 .win .wb{padding:2px 4px 4px 2px;scrollbar-width:thin}
@@ -19,63 +19,63 @@
 /* Concept: a HUD at night. Particle orb over stars, dock on the left, animated glass windows.
    Single dark look by choice. The orb's aura takes the color of her strongest feeling. */
 :root{
-  --bg:#020407; --ice:#b8f5ff; --cyan:#67e1f2; --dim:#608b99; --border:#285467;
-  --panel:#0b2633; --raise:#0d2a37; --ink:#b5e6ed; --muted:#78a8b3; --line:#204656;
-  --rose:#c9a6ff; --me:#123f52; --bad:#ff8a7a; --mood:#7fd8ff;
+  --bg:#070602; --ice:#fce7bb; --cyan:#ecc36d; --dim:#978762; --border:#64532b;
+  --panel:#31260d; --raise:#352a0f; --ink:#ebdab7; --muted:#b1a07a; --line:#544522;
+  --rose:#fbc8aa; --me:#4f3e15; --bad:#ff8a7a; --mood:#fad684;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace; --body:system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{min-height:100%;margin:0}
-body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407 100%) fixed #020407;color:var(--ink);font:15px/1.55 var(--body);letter-spacing:.02em;overscroll-behavior:none}
+body{background:radial-gradient(circle at 50% 42%,#211b0c 0%,#151106 55%,#070602 100%) fixed #070602;color:var(--ink);font:15px/1.55 var(--body);letter-spacing:.02em;overscroll-behavior:none}
 #stars{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .screen{position:relative;z-index:1;max-width:1450px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;
   padding-block:20px 8px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
 .top{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--border);padding-bottom:16px}
-#name{font:700 22px/1.1 "Cinzel",Georgia,serif;letter-spacing:.14em;background:linear-gradient(135deg,#bfe3ff,#7fd8ff 40%,#c9a6ff 75%,#f0d9ff);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 4s linear infinite}
+#name{font:700 22px/1.1 "Cinzel",Georgia,serif;letter-spacing:.14em;background:linear-gradient(135deg,#fcebc2,#fad684 40%,#fbc8aa 75%,#fde7db);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 4s linear infinite}
 .letters{margin:5px 0 0;font:9.5px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .letters b{color:var(--cyan);font-weight:500}
 .time{text-align:right;font:14px/1.4 var(--mono);color:var(--ice);white-space:nowrap}
 #mic.live{border-color:#9affc9;color:#9affc9;box-shadow:0 0 10px #9affc966}
-.energy{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#07182099;cursor:pointer;color:var(--dim)}
-.ebar{display:block;width:84px;height:6px;border-radius:6px;background:#0d2a37;overflow:hidden}
+.energy{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#1f180899;cursor:pointer;color:var(--dim)}
+.ebar{display:block;width:84px;height:6px;border-radius:6px;background:#352a0f;overflow:hidden}
 .ebar i{display:block;height:100%;width:100%;border-radius:6px;background:var(--cyan);transition:width .6s,background .4s}
 .energy.mid .ebar i{background:#f0c35a}.energy.low .ebar i{background:#ff6b6b}.energy.low{animation:ePulse 1.6s infinite}
 @keyframes ePulse{50%{box-shadow:0 0 10px #ff6b6b66}}
 .tiny{font:10px/1.6 var(--mono);color:var(--dim);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 
 .layout{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:24px 0;min-height:0}
-#menuBtn{display:flex;flex-direction:column;justify-content:center;gap:4px;width:34px;height:30px;padding:0;border-radius:9px;border:1px solid var(--line);background:linear-gradient(135deg,#0b2633cc,#07182099);cursor:pointer;z-index:7}
+#menuBtn{display:flex;flex-direction:column;justify-content:center;gap:4px;width:34px;height:30px;padding:0;border-radius:9px;border:1px solid var(--line);background:linear-gradient(135deg,#31260dcc,#1f180899);cursor:pointer;z-index:7}
 #menuBtn span{display:block;height:2px;width:18px;margin:0 auto;background:var(--cyan);border-radius:2px;transition:transform .2s,opacity .2s}
 #menuBtn[aria-expanded=true] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
 #menuBtn[aria-expanded=true] span:nth-child(2){opacity:0}
 #menuBtn[aria-expanded=true] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
 .tiles{position:fixed;right:max(24px,env(safe-area-inset-right,0px));top:62px;display:flex;flex-direction:column;gap:10px;z-index:8;opacity:0;visibility:hidden;transform:translateY(-6px);pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility 0s .18s}
 .tiles.show{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto;transition:opacity .18s ease,transform .18s ease}
-.tile{display:flex;align-items:center;gap:8px;width:clamp(84px,13vw,116px);padding:9px 11px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(135deg,#0b2633cc,#07182099);color:#9fd3dc;font:10px var(--mono);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(6px);transition:border-color .2s,background .2s,box-shadow .2s,transform .15s}
+.tile{display:flex;align-items:center;gap:8px;width:clamp(84px,13vw,116px);padding:9px 11px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(135deg,#31260dcc,#1f180899);color:#dac8a1;font:10px var(--mono);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(6px);transition:border-color .2s,background .2s,box-shadow .2s,transform .15s}
 .tile:active{transform:scale(.96)}
 .tile .g{color:var(--cyan);font-size:12px;width:12px;text-align:center}
-.tile:hover,.tile:focus-visible,.tile[aria-pressed=true]{border-color:#91f2ff;background:linear-gradient(135deg,#174657,#0d2a37);color:#d8faff;outline:none;box-shadow:0 0 15px #44c2dd44}
+.tile:hover,.tile:focus-visible,.tile[aria-pressed=true]{border-color:#fbda95;background:linear-gradient(135deg,#54421a,#352a0f);color:#fdf2da;outline:none;box-shadow:0 0 15px #d7aa4a44}
 .tile.clear{border-style:dashed;margin-top:4px}
-:focus-visible{outline:2px solid #91f2ff;outline-offset:2px}
+:focus-visible{outline:2px solid #fbda95;outline-offset:2px}
 
 /* orb */
 .core{width:100%;display:flex;flex-direction:column;align-items:center;min-width:0;transition:transform .6s cubic-bezier(.4,0,.2,1);will-change:transform}
 .core-wrap{position:relative;width:min(100%,62vh,560px);aspect-ratio:1;display:grid;place-items:center}
 .core-wrap>*{position:absolute}
 .orbit{border-radius:50%;aspect-ratio:1;pointer-events:none}
-.o1{width:92%;border:1px dashed #50d0e055;animation:spin 35s linear infinite}
-.o2{width:78%;border:1px solid #76e6f466;box-shadow:0 0 24px #1ca9c823,inset 0 0 22px #1ca9c823}
-.o2:before,.o2:after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:#99f5ff;border-bottom-color:#47b8cc;animation:spin 10s linear infinite}
-.o2:after{inset:15px;border-width:1px;border-left-color:#91f5ff;border-right-color:#4bc6d7;border-top-color:transparent;border-bottom-color:transparent;animation:spin 8s linear infinite reverse}
-.o3{width:58%;background:repeating-conic-gradient(from 0deg,#61d2e5 0deg 1deg,transparent 1deg 12deg);mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);-webkit-mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);animation:spin 28s linear infinite reverse}
+.o1{width:92%;border:1px dashed #dab05655;animation:spin 35s linear infinite}
+.o2{width:78%;border:1px solid #efca7b66;box-shadow:0 0 24px #c18f2323,inset 0 0 22px #c18f2323}
+.o2:before,.o2:after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:#fbdd9d;border-bottom-color:#c7a04c;animation:spin 10s linear infinite}
+.o2:after{inset:15px;border-width:1px;border-left-color:#fbda95;border-right-color:#d1a851;border-top-color:transparent;border-bottom-color:transparent;animation:spin 8s linear infinite reverse}
+.o3{width:58%;background:repeating-conic-gradient(from 0deg,#e0b966 0deg 1deg,transparent 1deg 12deg);mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);-webkit-mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);animation:spin 28s linear infinite reverse}
 #field{inset:0;width:100%;height:100%;cursor:pointer}
-.cross{width:100%;height:1px;background:linear-gradient(90deg,transparent,#5bd4e522,transparent);pointer-events:none}
-.cross.v{width:1px;height:100%;background:linear-gradient(transparent,#5bd4e522,transparent)}
-#modeLabel{margin-top:6px;padding-left:.35em;font:600 12px/1 var(--body);letter-spacing:.35em;text-transform:uppercase;text-align:center;background:linear-gradient(90deg,#7fd8ff,#c9a6ff,#7fd8ff);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3s linear infinite,pulseGlow 2.4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(130,190,255,.35))}
-#modeLabel.speaking{background:linear-gradient(90deg,rgba(200,230,255,.3) 0%,#fff 12%,rgba(200,230,255,.3) 24%,rgba(200,230,255,.3) 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:sweepText 5.5s linear infinite}
-#modeLabel.listening{background:linear-gradient(90deg,#9affc9,#7fd8ff,#9affc9);background-size:200% auto;-webkit-background-clip:text;background-clip:text;animation:shimmer 2.2s linear infinite,pulseGlow 1.8s ease-in-out infinite}
+.cross{width:100%;height:1px;background:linear-gradient(90deg,transparent,#dfb76122,transparent);pointer-events:none}
+.cross.v{width:1px;height:100%;background:linear-gradient(transparent,#dfb76122,transparent)}
+#modeLabel{margin-top:6px;padding-left:.35em;font:600 12px/1 var(--body);letter-spacing:.35em;text-transform:uppercase;text-align:center;background:linear-gradient(90deg,#fad684,#fbc8aa,#fad684);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3s linear infinite,pulseGlow 2.4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(250,218,135,.35))}
+#modeLabel.speaking{background:linear-gradient(90deg,rgba(253,238,202,.3) 0%,#fff 12%,rgba(253,238,202,.3) 24%,rgba(253,238,202,.3) 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:sweepText 5.5s linear infinite}
+#modeLabel.listening{background:linear-gradient(90deg,#9affc9,#fad684,#9affc9);background-size:200% auto;-webkit-background-clip:text;background-clip:text;animation:shimmer 2.2s linear infinite,pulseGlow 1.8s ease-in-out infinite}
 #modeLabel.idle{opacity:.4;animation:none}
 #feeling{margin-top:10px;text-align:center}
 #feeling i{font-style:normal;color:var(--mood)}
@@ -87,7 +87,7 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 
 /* windows */
 #windows{position:fixed;inset:0;z-index:6;pointer-events:none}
-.panel{background:linear-gradient(135deg,#0b2633,#071820);border:1px solid var(--line);position:relative;padding:16px}
+.panel{background:linear-gradient(135deg,#31260d,#1f1808);border:1px solid var(--line);position:relative;padding:16px}
 .panel:before,.panel:after{content:'';position:absolute;width:12px;height:12px;pointer-events:none}
 .panel:before{left:-1px;top:-1px;border-left:2px solid var(--cyan);border-top:2px solid var(--cyan)}
 .panel:after{right:-1px;bottom:-1px;border-right:2px solid var(--cyan);border-bottom:2px solid var(--cyan)}
@@ -102,17 +102,17 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 .wh:active{cursor:grabbing}
 .wh::after{content:"";position:absolute;left:0;bottom:-1px;height:1px;width:40%;background:linear-gradient(90deg,transparent,var(--cyan),transparent);animation:sweep 3.6s linear infinite;will-change:transform}
 @keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-.wh h2{font:10px var(--mono);color:#7bb7c2;letter-spacing:.16em;margin:0;text-transform:uppercase;flex:1}
-.wx{width:24px;height:24px;border-radius:50%;border:1px solid #387387;background:var(--raise);color:#b5ecf4;font:15px/1 var(--body);cursor:pointer;padding:0}
-.mini{font:600 11px var(--mono);letter-spacing:.08em;background:transparent;border:1px solid #387387;color:var(--ice);border-radius:8px;padding:4px 9px;cursor:pointer}
-.mini b{display:inline-block;min-width:16px;margin-left:5px;padding:0 4px;border-radius:9px;background:var(--cyan);color:#031018;font-weight:600}
+.wh h2{font:10px var(--mono);color:#bfaa7e;letter-spacing:.16em;margin:0;text-transform:uppercase;flex:1}
+.wx{width:24px;height:24px;border-radius:50%;border:1px solid #846d3b;background:var(--raise);color:#f1dfb8;font:15px/1 var(--body);cursor:pointer;padding:0}
+.mini{font:600 11px var(--mono);letter-spacing:.08em;background:transparent;border:1px solid #846d3b;color:var(--ice);border-radius:8px;padding:4px 9px;cursor:pointer}
+.mini b{display:inline-block;min-width:16px;margin-left:5px;padding:0 4px;border-radius:9px;background:var(--cyan);color:#171104;font-weight:600}
 .wb{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:2px}
 .win[data-win=view] .wb{overflow:hidden;gap:10px}
 
 /* View: simple chat */
 .log{flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;scroll-behavior:smooth}
-.msg{max-width:88%;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#0a1e29;border:1px solid var(--line);align-self:flex-start;overflow-wrap:anywhere;min-width:0;animation:pop .28s ease-out}
-.msg.me{align-self:flex-end;background:var(--me);border-color:#2a6a82;border-radius:16px 16px 4px 16px}
+.msg{max-width:88%;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#281f0b;border:1px solid var(--line);align-self:flex-start;overflow-wrap:anywhere;min-width:0;animation:pop .28s ease-out}
+.msg.me{align-self:flex-end;background:var(--me);border-color:#7e662e;border-radius:16px 16px 4px 16px}
 .msg.static{animation:none}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
 .msg .t{white-space:pre-wrap}
@@ -123,7 +123,7 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 .typing span{margin-left:6px;font:11px var(--mono);color:var(--dim)}
 @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
-.code{margin:8px 0 2px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#04101a}
+.code{margin:8px 0 2px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#191305}
 .code .bar{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;background:var(--raise);font:11px var(--mono);color:var(--muted)}
 .code .bar span{flex:1}
 .code .bar button{font:600 11px var(--body);background:transparent;border:1px solid var(--line);color:var(--ice);border-radius:8px;padding:4px 10px;cursor:pointer}
@@ -135,14 +135,14 @@ body{background:radial-gradient(circle at 50% 42%,#0b1222 0%,#050a16 55%,#020407
 .chip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:1rem;line-height:1;padding:2px 6px}
 .composer{display:flex;gap:8px;align-items:flex-end}
 .composer textarea{flex:1;min-width:0;resize:none;max-height:120px}
-textarea,input[type=text],input[type=password],select{font:inherit;color:var(--ice);background:#06151e;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea,input[type=text],input[type=password],select{font:inherit;color:var(--ice);background:#1d1707;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:44px}
-.go,.sec{font:600 13px var(--body);letter-spacing:.06em;border-radius:10px;padding:10px 14px;min-height:42px;cursor:pointer;border:1px solid #387387;color:var(--ice)}
-.go{background:linear-gradient(135deg,#174657,#0d2a37);border-color:#91f2ff}
+.go,.sec{font:600 13px var(--body);letter-spacing:.06em;border-radius:10px;padding:10px 14px;min-height:42px;cursor:pointer;border:1px solid #846d3b;color:var(--ice)}
+.go{background:linear-gradient(135deg,#54421a,#352a0f);border-color:#fbda95}
 .sec{background:transparent}
-.go:hover,.sec:hover{box-shadow:0 0 14px #44c2dd44}
+.go:hover,.sec:hover{box-shadow:0 0 14px #d7aa4a44}
 button:disabled{opacity:.5;cursor:default}
-.mic.live{background:#9affc9;border-color:#9affc9;color:#031018}
+.mic.live{background:#9affc9;border-color:#9affc9;color:#171104}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .note{color:var(--bad);font-size:13px;margin:0}
 .hint{color:var(--muted);font-size:13px;margin:0}
@@ -162,7 +162,7 @@ label.l{font:500 10px var(--mono);letter-spacing:.16em;text-transform:uppercase;
 .dial label{display:flex;justify-content:space-between;font:13px var(--body);margin-bottom:3px}
 .dial label output{font:11px var(--mono);color:var(--cyan)}
 input[type=range]{width:100%;accent-color:var(--cyan)}
-details{background:#0a1e29;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+details{background:#281f0b;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 details summary{cursor:pointer;font:600 13px var(--body)}
 details .stack{margin-top:10px}
 details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.5 var(--mono);color:var(--muted);max-height:260px;overflow:auto}
@@ -172,7 +172,7 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 /* Core */
 .emo{display:grid;gap:8px 22px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
 .e{display:grid;grid-template-columns:86px 1fr 52px;gap:8px;align-items:center;font:12px var(--mono)}
-.e .bar{height:7px;border-radius:7px;background:#0d2a37;overflow:hidden}
+.e .bar{height:7px;border-radius:7px;background:#352a0f;overflow:hidden}
 .e .bar i{display:block;height:100%;width:0;border-radius:7px;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
 .e.l .bar i{background:var(--cyan)} .e.s .bar i{background:var(--rose)}
 .e em{font-style:normal;color:var(--muted);text-align:right}
@@ -181,13 +181,13 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 @keyframes fade{0%,70%{opacity:1}100%{opacity:0}}
 
 /* Vault */
-.card{background:#0a1e29;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;min-width:0;animation:rise .4s both}
+.card{background:#281f0b;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;min-width:0;animation:rise .4s both}
 .card p{margin:0;overflow-wrap:anywhere;min-width:0}
 .card small{display:block;color:var(--dim);font:11px var(--mono);margin-top:3px}
 .card button{flex:none;background:transparent;border:0;color:var(--bad);font:600 12px var(--body);cursor:pointer;padding:6px}
 .stack{display:grid;gap:8px}
 
-.soulSmoke{position:relative;height:140px;border-radius:16px;overflow:hidden;background:#030810;margin-bottom:2px}
+.soulSmoke{position:relative;height:140px;border-radius:16px;overflow:hidden;background:#0f0c04;margin-bottom:2px}
 .soulSmoke i{position:absolute;width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--mood) 0%,transparent 70%);filter:blur(28px);opacity:.55;mix-blend-mode:screen;animation:soulDrift 14s ease-in-out infinite}
 .soulSmoke i:nth-child(2){animation-duration:19s;animation-direction:reverse;opacity:.4;left:20%}
 .soulSmoke i:nth-child(3){animation-duration:11s;opacity:.35;left:-10%;top:20%}
@@ -200,13 +200,13 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 #bubbleLog .msg.fade{animation:bubbleFade .5s ease forwards}
 @keyframes bubbleFade{to{opacity:0;transform:translateY(-8px) scale(.96)}}
 
-#brainPortal{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 40%,#0c1830,#020407 70%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s;overflow:auto;padding:50px 20px}
+#brainPortal{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 40%,#2f260d,#070602 70%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s;overflow:auto;padding:50px 20px}
 #brainPortal.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s ease}
 .bstage{position:relative;width:min(96vw,74vh,740px);aspect-ratio:1;margin:10px auto;touch-action:none;cursor:grab}
 .bstage:active{cursor:grabbing}
 #bfield{position:absolute;inset:0;width:100%;height:100%}
 #bthoughtPts{position:absolute;inset:0;pointer-events:none}
-.bpop{position:absolute;transform:translate(-50%,-50%) scale(.6);max-width:200px;background:linear-gradient(135deg,#0b2633ee,#071820ee);border:1px solid var(--line);border-radius:14px;padding:8px 11px;font:12px/1.4 var(--body);color:var(--ink);box-shadow:0 0 22px #44c2dd55,0 8px 20px #000a;animation:popInOut 3.2s ease forwards}
+.bpop{position:absolute;transform:translate(-50%,-50%) scale(.6);max-width:200px;background:linear-gradient(135deg,#31260dee,#1f1808ee);border:1px solid var(--line);border-radius:14px;padding:8px 11px;font:12px/1.4 var(--body);color:var(--ink);box-shadow:0 0 22px #d7aa4a55,0 8px 20px #000a;animation:popInOut 3.2s ease forwards}
 .bpop b{display:block;font:10px var(--mono);color:var(--cyan);letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}
 @keyframes popInOut{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.7)}}
 
@@ -218,11 +218,38 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
   .core{flex:1;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-#brainMem{position:absolute;left:0;right:0;bottom:0;max-height:48%;overflow:auto;padding:10px 14px 18px;background:linear-gradient(180deg,rgba(2,6,14,.35),rgba(2,6,14,.9) 18%);z-index:1}
+#brainMem{position:absolute;left:0;right:0;bottom:0;max-height:48%;overflow:auto;padding:10px 14px 18px;background:linear-gradient(180deg,rgba(14,11,2,.35),rgba(14,11,2,.9) 18%);z-index:1}
 #brainMem .card{margin:6px 0;padding:8px 10px;font-size:13px}#brainMem .shelf summary{cursor:pointer;color:var(--ice);font:600 12px var(--mono);letter-spacing:.08em;padding:6px 0}#brainMem b{color:var(--cyan)}
 .tile[data-panel="vault"]{display:none!important}
 .win[data-win=personality] .wb{gap:8px}.win[data-win=personality] .panel,.win[data-win=personality]{font-size:13px}.win[data-win=personality] button.sec{padding:5px 9px;font-size:12px}.win[data-win=personality] .hint{font-size:11px;margin:2px 0}.win[data-win=personality] input{padding:5px 8px;font-size:13px}
 body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="view"]{display:none!important}
+
+/* ===== GOLD GLASS ===== */
+:root{--gold:#f2c768;--gold2:#ffe9b0}
+body{background:radial-gradient(1200px 800px at 50% 30%,#2a1f0a 0%,#120d04 55%,#050402 100%) fixed}
+.panel.win{background:linear-gradient(150deg,#4a38128c 0%,#1c140a73 48%,#0d09038f 100%);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid #f2c76850;box-shadow:0 18px 46px #000b,inset 0 1px 0 #ffe9b04a,inset 0 0 36px #f2c76810}
+.tile,#menuBtn{background:linear-gradient(145deg,#4a381299,#1c140a77);border-color:#f2c76844;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 #ffe9b030}
+#bubbleLog .msg{background:linear-gradient(145deg,#3a2c1099,#150f0577);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 #ffe9b033,0 8px 20px #000a}
+.energy{background:linear-gradient(145deg,#3a2c1099,#150f0577);border-color:#f2c76855;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.ebar i{background:linear-gradient(90deg,#c99a3a,#ffe9b0)}
+.go{background:linear-gradient(135deg,#ffe9b0,#f2c768 55%,#c99a3a);color:#2a1d05;font-weight:700;border-color:#ffe9b0}
+.card{background:linear-gradient(145deg,#3a2c1066,#150f0555);border:1px solid #f2c76833}
+/* persona window */
+.phero{display:flex;gap:14px;align-items:center}
+.pavatar{width:84px;height:84px;border-radius:50%;border:2px solid #f2c768aa;background:radial-gradient(circle at 35% 30%,#5a4416,#1a1206) center/cover;color:var(--gold2);font:300 30px/1 var(--body);cursor:pointer;box-shadow:0 0 22px #f2c76844,inset 0 0 14px #000a;flex:none;padding:0}
+.pavatar.has span{display:none}
+.pname{display:block;font:700 18px/1.2 "Cinzel",Georgia,serif;letter-spacing:.12em;color:var(--gold2)}
+.mini{display:block;margin-top:8px;padding:5px 12px;border-radius:999px;border:1px solid #f2c76866;background:transparent;color:var(--gold2);font:11px var(--mono);cursor:pointer}
+.eyebrow{margin:0 0 6px;font:10px/1.4 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.pwho{margin:0;font-size:15px;line-height:1.6;color:var(--ink)}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{padding:5px 11px;border-radius:999px;border:1px solid #f2c76855;background:#f2c76812;color:var(--gold2);font-size:12px}
+.pdoes{display:flex;flex-direction:column;gap:6px}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#f2c76810;border:1px solid #f2c7681f;font-size:13px}
+.prow span{flex:1;color:var(--ink)}.prow em{font-style:normal;color:var(--dim);font:11px var(--mono)}
+.pdot{width:8px;height:8px;border-radius:50%;background:#5c4a24;flex:none}.pdot.on{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.padd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.padd p{margin:0;font-size:14px}
+.e.learned span{color:var(--gold2)}
 </style>
 
 <canvas id="stars"></canvas>
@@ -236,7 +263,7 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
   </header>
   <nav class="tiles" aria-label="Rooms">
     <button class="tile" data-panel="view" aria-pressed="false"><span class="g">◎</span>Chats</button>
-    <button class="tile" data-panel="persona" aria-pressed="false"><span class="g">⬖</span>Personality</button>
+    <button class="tile" data-panel="persona" aria-pressed="false"><span class="g">⬖</span>Persona</button>
     <button class="tile" data-panel="personality" aria-pressed="false"><span class="g">⚙</span>Settings</button>
     <button class="tile" data-panel="brain" aria-pressed="false"><span class="g">✵</span>Brain</button>
     <button class="tile" data-panel="core" aria-pressed="false"><span class="g">◌</span>Feelings</button>
@@ -273,11 +300,18 @@ body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="vi
   </section>
 
   <section class="panel win" data-win="persona">
-    <div class="wh"><h2>Personality</h2><button class="wx" aria-label="Close">×</button></div>
-    <div class="wb">
-      <p class="hint">Her persona in a few lines: how she speaks and who she is. Keep it short and direct.</p>
-      <textarea id="soul" rows="12" maxlength="5000" aria-label="Her persona"></textarea>
-      <div class="row"><button class="go" id="saveSoul" type="button">Save</button><button class="sec" id="resetSoul" type="button">Reset to default</button><span class="hint" id="soulMsg"></span></div>
+    <div class="wh"><h2>Persona</h2><button class="wx" aria-label="Close">×</button></div>
+    <div class="wb" id="personaBody">
+      <div class="phero"><button class="pavatar" id="pAvatar" type="button" aria-label="Change her picture"><span>+</span></button>
+        <div><b class="pname">D.U.M.M.Y.</b><span class="tiny" id="pNow">settled</span><button class="mini" id="pPicBtn" type="button">Her picture</button></div>
+        <input type="file" id="pPic" accept="image/*" hidden></div>
+      <div><p class="eyebrow">Who she is</p><p class="pwho">A quick mind with a dry, playful streak. Talks like a close friend at midnight. Honest before charming, a little stubborn about opinions, never about a rest order. Proud when you win, soft when you hurt.</p></div>
+      <div><p class="eyebrow">How she speaks</p><div class="pchips" id="pSpeak"></div></div>
+      <div><p class="eyebrow">What she does, right now</p><div id="pDoes" class="pdoes"></div></div>
+      <div><p class="eyebrow">What you added to her</p><div id="pAdds" class="stack"></div>
+        <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="pAddIn" maxlength="220" placeholder="Tell her something about who she is…" aria-label="Add to her persona" style="flex:1;min-width:0"><button class="go" id="pAddBtn" type="button">Add</button></div></div>
+      <div class="row"><button class="sec" id="resetSoul" type="button">Reset persona</button><span class="hint" id="soulMsg"></span></div>
+      <textarea id="soul" hidden></textarea><button id="saveSoul" type="button" hidden>Save</button>
     </div>
   </section>
 
@@ -746,7 +780,7 @@ const EMO = {
 };
 const ALL = EMO.light.concat(EMO.shadow);
 const BASE = { happy:40, grateful:20, curious:45, calm:55, shy:30, sad:8, scared:5, angry:4 };
-const HUE = { happy:"#ffd24a", grateful:"#9be39b", curious:"#5fd3e8", calm:"#86a8ff", shy:"#ff9ec2", sad:"#6f89d8", scared:"#ff5f7a", angry:"#ff4d4d" };
+const HUE = { happy:"#ffd24a", grateful:"#9be39b", curious:"#f0b95a", calm:"#f4e3b0", shy:"#ff9ec2", sad:"#b59a6a", scared:"#ff5f7a", angry:"#ff4d4d" };
 
 /* what a message does to her, read straight from the words (works with no network) */
 const LEX = [
@@ -871,16 +905,18 @@ const $ = s => document.querySelector(s);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function note(t) { const n = $("#note"); n.hidden = !t; n.textContent = t || ""; }
 function fmt(ts) { try { return new Date(ts).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
-const cfgObj = () => ({ profile: state.profile || "", soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
+state.adds = []; state.extra = {};
+const cfgObj = () => ({ adds: state.adds, extra: state.extra, profile: state.profile || "", soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
 
-function deltas() { return ALL.map(k => [k, state.mood[k] - BASE[k]]).sort((a, b) => b[1] - a[1]); }
+const feelVal = k => ALL.includes(k) ? state.mood[k] : (state.extra[k] || 0);
+function deltas() { return ALL.concat(Object.keys(state.extra)).map(k => [k, feelVal(k) - (BASE[k] || 0)]).sort((a, b) => b[1] - a[1]); }
 function traitText() {
   const w = v => v < 20 ? "barely" : v < 40 ? "a little" : v < 60 ? "moderately" : v < 80 ? "strongly" : "deeply";
   const L = "- Reply length (" + (state.traits.length ?? 50) + "/100): " + lengthText(state.traits.length ?? 50);
   return DIALS.filter(d => d[0] !== "length").map(d => { const v = state.traits[d[0]] ?? d[2]; return "- " + d[1] + " (" + v + "/100, " + w(v) + "): " + d[3] + "."; }).concat(L).join("\n");
 }
 function moodText() {
-  const items = deltas().filter(d => state.mood[d[0]] >= 35 || d[1] >= 8).slice(0, 7).map(d => d[0] + " " + state.mood[d[0]]);
+  const items = deltas().filter(d => feelVal(d[0]) >= 35 || d[1] >= 8).slice(0, 7).map(d => d[0] + " " + feelVal(d[0]));
   return items.join(", ") || "calm and settled";
 }
 function factsText() {                       // her library: the notes that matter for what he just said, plus the newest
@@ -971,7 +1007,7 @@ function phoneNow() {
 }
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return WHO + INNER_LIFE + "\n\n" + state.soul
+  return WHO + INNER_LIFE + "\n\n" + soulText()
     + "\n\n" + COMMON_SENSE + ACT_RULES
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
@@ -992,6 +1028,7 @@ function timeNote() {
   return s;
 }
 const ACT_RULES = "";
+function soulText() { return state.soul + (state.adds.length ? "\n\nHE ALSO TOLD YOU WHO YOU ARE (part of you now, he asked for it):\n" + state.adds.map(a => "- " + a).join("\n") : ""); }
 
 /* feelings: apply, show, settle */
 function moveMood(fn) {
@@ -1005,20 +1042,25 @@ function appraise(text) {
 }
 function applyFeel(feel) {
   if (!feel || typeof feel !== "object") return;
-  moveMood(() => { for (const k of Object.keys(feel)) {
-    if (!ALL.includes(k)) continue; const v = Number(feel[k]); if (!isFinite(v)) continue;
-    const cur = state.mood[k]; state.mood[k] = clamp(Math.max(cur - 25, Math.min(cur + 25, v)));
+  moveMood(() => { for (const key of Object.keys(feel)) {
+    const k = String(key).toLowerCase().trim(), v = Number(feel[key]); if (!isFinite(v)) continue;
+    if (ALL.includes(k)) { const cur = state.mood[k]; state.mood[k] = clamp(Math.max(cur - 25, Math.min(cur + 25, v))); }
+    else if (/^[a-z]{3,14}$/.test(k) && v >= 15 && (k in state.extra || Object.keys(state.extra).length < 6)) {   // a genuinely new feeling she learned from a real moment
+      const cur = state.extra[k] || 0; state.extra[k] = clamp(Math.max(cur - 25, Math.min(cur + 25, v)));
+    }
   } });
+  saveCfg();
 }
 function settle() { moveMood(() => { for (const k of ALL) state.mood[k] = clamp(state.mood[k] + (BASE[k] - state.mood[k]) * 0.05); }); }
 function decayMood() {
   const hrs = Math.max(0, (Date.now() - (state.moodAt || Date.now())) / 3600000), f = Math.pow(0.5, hrs / 4);
   for (const k of ALL) state.mood[k] = clamp(BASE[k] + (state.mood[k] - BASE[k]) * f);
+  for (const k of Object.keys(state.extra)) { state.extra[k] = clamp(state.extra[k] * f); if (state.extra[k] < 6) delete state.extra[k]; }
   state.moodAt = Date.now();
 }
 function renderFeeling() {
   const top = deltas().filter(d => d[1] >= 8).slice(0, 2);
-  document.documentElement.style.setProperty("--mood", HUE[top[0] ? top[0][0] : "calm"]);
+  document.documentElement.style.setProperty("--mood", HUE[top[0] ? top[0][0] : "calm"] || "#e8c277");
   const f = $("#feeling"); f.replaceChildren(document.createTextNode("feeling "));
   f.append(el("i", null, top.length ? top.map(t => t[0]).join(" + ") : "settled"));
 }
@@ -1029,6 +1071,10 @@ function renderEmo(grow) {
     const em = el("em", null, String(v)); const d = state.flash[k];
     if (d) em.append(el("u", d > 0 ? "up" : "dn", (d > 0 ? "+" : "") + d));
     r.append(el("span", null, k), bar, em); box.append(r); bars.push([i, v]);
+  }
+  for (const k of Object.keys(state.extra)) {
+    const v = state.extra[k], r = el("div", "e l learned"), bar = el("div", "bar"), i = el("i"); bar.append(i);
+    r.append(el("span", null, k), bar, el("em", null, String(v))); box.append(r); bars.push([i, v]);
   }
   if (grow) requestAnimationFrame(() => requestAnimationFrame(() => bars.forEach(b => b[0].style.width = b[1] + "%")));
   else bars.forEach(b => b[0].style.width = b[1] + "%");
@@ -1081,6 +1127,7 @@ function openWin(o) {
   o.placed = true; sizeWin(o); clampWin(o); applyWin(o);
   o.open = true; o.el.classList.add("open"); o.tile.setAttribute("aria-pressed", "true"); o.el.style.zIndex = ++zTop;
   if (o.k === "core") renderEmo(true);
+  if (o.k === "persona") renderPersona();
   afterChange();
 }
 function closeWin(o) { o.open = false; o.el.classList.remove("open"); o.tile.setAttribute("aria-pressed", "false"); afterChange(); }
@@ -1149,13 +1196,13 @@ const Orb = (function () {
     const d = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
     bg.width = W * d; bg.height = H * d; bctx.setTransform(d, 0, 0, d, 0, 0);
     const n = Math.min(160, Math.floor(W * H / 9000) + 60); stars = [];
-    for (let i = 0; i < n; i++) stars.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(.4, 1.6), a: rnd(.15, .75), ph: rnd(0, TAU), sp: rnd(.3, 1.1), tint: Math.random() < .7 ? "255,255,255" : (Math.random() < .5 ? "190,210,255" : "220,195,255") });
+    for (let i = 0; i < n; i++) stars.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(.4, 1.6), a: rnd(.15, .75), ph: rnd(0, TAU), sp: rnd(.3, 1.1), tint: Math.random() < .7 ? "255,255,255" : (Math.random() < .5 ? "255,232,170" : "255,205,140") });
   }
   addEventListener("resize", sizeBg); sizeBg();
 
   const COUNT = 1400; let w, h, R, ps = [], beams = [], nextCh = 0, activeN = 1400;
   let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
-  const STOPS = [[127, 216, 255], [166, 201, 255], [201, 166, 255], [255, 179, 217], [154, 255, 201], [127, 216, 255]];
+  const STOPS = [[255, 214, 102], [255, 236, 170], [255, 190, 90], [255, 226, 150], [240, 170, 70], [255, 214, 102]];
   function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), t = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   const TBL = []; for (let ti = 0; ti < 96; ti++) { const tc = siri(ti / 96); TBL.push("rgb(" + (tc[0] | 0) + "," + (tc[1] | 0) + "," + (tc[2] | 0) + ")"); }
   function shape(a, t) { const v = .24 * Math.sin(a * 3 + t * .45) + .17 * Math.cos(a * 5 - t * .33) + .13 * Math.sin(a * 2 + t * .21) + .1 * Math.cos(a * 7 + t * .52) + .07 * Math.sin(a * 4 - t * .38); return Math.max(.35, 1 - Math.abs(v) * .7); }
@@ -1244,7 +1291,7 @@ const BrainField = (function () {
     }
   }
   new ResizeObserver(resize).observe(cv); resize();
-  const STOPS = [[127, 216, 255], [166, 201, 255], [201, 166, 255], [255, 179, 217], [154, 255, 201], [127, 216, 255]];
+  const STOPS = [[255, 214, 102], [255, 236, 170], [255, 190, 90], [255, 226, 150], [240, 170, 70], [255, 214, 102]];
   function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), tt = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt, a[2] + (b[2] - a[2]) * tt]; }
   const TBL = []; for (let i = 0; i < 96; i++) { const c = siri(i / 96); TBL.push("rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")"); }
   let pulses = [];
@@ -1640,9 +1687,57 @@ function renderVault() {
   if (!state.diary.length) box.append(el("p", "hint", "Empty. It writes itself as you talk."));
   for (const d of state.diary.slice(0, 12)) { const c = el("div", "card"), p = el("p", null, d.text); p.append(el("small", null, fmt(d.ts) + (d.mins != null ? " · " + d.mins + " min" : ""))); c.append(p); box.append(c); }
 }
+/* the Persona window: who she is and what she really does, never her instruction text */
+function renderPersona() {
+  const sp = $("#pSpeak"); if (!sp) return; sp.replaceChildren();
+  for (const t of ["short and natural", "jokes when it is funny", "swears when it fits", "acts her voice", "shouts in CAPITALS", "obeys rest and stop at once"]) sp.append(el("span", "pchip", t));
+  const top = deltas().filter(d => d[1] >= 8).slice(0, 2).map(d => d[0]); $("#pNow").textContent = top.length ? "feeling " + top.join(" + ") : "settled";
+  const does = $("#pDoes"); does.replaceChildren();
+  const tx = id => { const e = $(id); return e ? e.textContent : ""; };
+  let pow = ""; try { const acc = phAccess(), n = Object.values(acc || {}).filter(v => v === true).length; pow = n + " switched on"; } catch (e) { pow = "on the phone only"; }
+  const app = !!(window.DummyApp && DummyApp.addAlarm);
+  const rows = [
+    ["Talks out loud", /on$/.test(tx("#voiceTog")), tx("#voiceTog").replace(/^Voice: /, "") || "off"],
+    ["Listens for her name", /on$/.test(tx("#earTog")), tx("#earTog").replace(/^Always listening: /, "") || "off"],
+    ["Looks things up online", /on$/.test(tx("#webTog")), tx("#webTog").replace(/^Internet: /, "") || "on"],
+    ["Reminders, alarms, timers, calls", app, app ? "ready" : "phone app only"],
+    ["Phone powers", app, pow],
+    ["Thinks with", GroqMind.rows().length > 0, GroqMind.rows().length + " key" + (GroqMind.rows().length === 1 ? "" : "s") + " · energy " + Energy.real() + "%"],
+    ["Keeps a library", true, state.facts.length + " notes · " + state.diary.length + " diary"]
+  ];
+  for (const [label, on, st] of rows) { const r = el("div", "prow"), d = el("i", "pdot" + (on ? " on" : "")); r.append(d, el("span", null, label), el("em", null, st)); does.append(r); }
+  const ad = $("#pAdds"); ad.replaceChildren();
+  if (!state.adds.length) ad.append(el("p", "hint", "Nothing yet. Whatever you add here becomes part of her."));
+  state.adds.forEach((t, i) => { const c = el("div", "card padd"), p = el("p", null, t), x = el("button", "wx", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove"); x.onclick = async () => { state.adds.splice(i, 1); await saveCfg(); renderPersona(); }; c.append(p, x); ad.append(c); });
+  paintAvatar();
+}
+function paintAvatar() {
+  const b = $("#pAvatar"); if (!b) return; let a = ""; try { a = localStorage.getItem("dummy:avatar") || ""; } catch (e) {}
+  b.style.backgroundImage = a ? "url(" + a + ")" : ""; b.classList.toggle("has", !!a);
+}
+function setAvatarFile(file) {
+  if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const S = 384, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), m = Math.min(img.width, img.height);
+    g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); URL.revokeObjectURL(url);
+    const d = c.toDataURL("image/jpeg", 0.86); try { localStorage.setItem("dummy:avatar", d); } catch (e) { note("That picture is too big to keep."); return; }
+    try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(d.split(",")[1]); } catch (e) {}
+    paintAvatar(); $("#soulMsg").textContent = "Her picture is set.";
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); note("I could not open that picture."); }; img.src = url;
+}
+$("#pAvatar").onclick = $("#pPicBtn").onclick = () => $("#pPic").click();
+$("#pPic").onchange = ev => { setAvatarFile(ev.target.files[0]); ev.target.value = ""; };
+$("#pAddBtn").onclick = async () => {
+  const t = $("#pAddIn").value.replace(/\s+/g, " ").trim().slice(0, 220); if (!t) return;
+  if (state.adds.length >= 8) { $("#soulMsg").textContent = "That is enough for now. Remove one first."; return; }
+  state.adds.push(t); $("#pAddIn").value = ""; await saveCfg(); renderPersona(); $("#soulMsg").textContent = "She has it.";
+};
+$("#pAddIn").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("#pAddBtn").click(); } });
+$("#resetSoul").onclick = async () => { state.soul = SOUL; state.adds = []; await saveCfg(); renderPersona(); $("#soulMsg").textContent = "Back to her original persona."; };
 function renderAll() {
   renderFeeling(); renderChat(); renderBrainPortal(); buildDials(); renderEmo(false); renderVault();
-  soulFix(); $("#soul").value = state.soul; $("#reasoning").value = state.reasoning; $("#tier").value = state.tierPct ?? 55; $("#tierOut").textContent = (state.tierPct ?? 55) + "%";
+  soulFix(); renderPersona(); $("#soul").value = state.soul; $("#reasoning").value = state.reasoning; $("#tier").value = state.tierPct ?? 55; $("#tierOut").textContent = (state.tierPct ?? 55) + "%";
 }
 
 /* =====================================================================
@@ -1681,12 +1776,12 @@ async function saveHist() {
 
 async function think(um, signal, hasImage) {
   const recent = state.history.slice(-4, -1).map(m => (m.role === "user" ? "PERSON: " : "D.U.M.M.Y: ") + m.content.slice(0, 300)).join("\n") || "(start of the conversation)";
-  const prompt = "You are the private mind of D.U.M.M.Y, thinking before she speaks.\n\n" + state.soul
+  const prompt = "You are the private mind of D.U.M.M.Y, thinking before she speaks.\n\n" + soulText()
     + "\n\n" + COMMON_SENSE + "\nTODAY (exact date): " + fmtDate(new Date()) + dateFactsBlock(turnText(um))
     + "\n\nHOW SHE FEELS NOW (0 to 100): " + moodText() + "\n\nWHAT SHE KNOWS ABOUT THE PERSON:\n" + factsText()
     + "\n\nRECENT CHAT:\n" + recent + "\n\nTHE PERSON JUST SAID:\n" + turnText(um).slice(0, 6000) + (hasImage ? "\n(An image is attached.)" : "")
     + '\n\nThink as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","web":"yes only if answering needs fresh or outside facts she cannot know (news, prices, weather, scores, recent events, who holds a role now, a fact she is unsure of), otherwise no","inner":"what she privately feels, first person, her own words","feel":{}}. '
-    + "Each text field is one short plain sentence. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25.";
+    + "Each text field is one short plain sentence. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25. If a real moment gives her a feeling that none of those names fit (proud, protective, embarrassed, nostalgic, relieved, jealous, hopeful), she may add ONE new feeling as a single lowercase word, only when it is truly new for this moment and only when it is real.";
   const first = (GroqMind.rows()[0] || {}).p;
   return Mind.json({ prompt, signal, tier: first === "mistral" ? "default" : "quick" });   // a stronger mind for thinking when the free allowance is big
 }
@@ -2192,7 +2287,7 @@ const Pulse = {
     try { const u = DummyApp.usage(); if (u) { const j = JSON.parse(u); scr = j.minutes + " minutes on the phone today"; } } catch (e) {}
     const coming = userAlarms().sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
     const recent = Act.all().slice(0, 5).map(a => a.w).join("; ");
-    const prompt = "You are D.U.M.M.Y, living in his phone. You may reach out to him, or stay quiet. Reach out only when it is useful or kind: something he told you matters today, a short check-in after a long silence, or something you noticed.\n\n" + state.soul.slice(0, 900) + "\n\n" + INNER_LIFE
+    const prompt = "You are D.U.M.M.Y, living in his phone. You may reach out to him, or stay quiet. Reach out only when it is useful or kind: something he told you matters today, a short check-in after a long silence, or something you noticed.\n\n" + soulText().slice(0, 900) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText()
       + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
       + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: use it only for something important or time-sensitive. Do not repeat what you recently did. Never invent facts. Say it in your direct, simple, formal voice: one to three short sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
@@ -2452,7 +2547,7 @@ async function exportHer() {
 async function importHer(file) {
   try {
     const j = JSON.parse(await file.text()); if (!j || j.app !== "dummy" || !j.cfg) throw 0;
-    const c = j.cfg; state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
+    const c = j.cfg; if (Array.isArray(c.adds)) state.adds = c.adds.slice(0, 8); state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
     if (c.traits) Object.assign(state.traits, c.traits); if (c.mood) Object.assign(state.mood, c.mood);
     state.history = (j.hist && Array.isArray(j.hist.messages)) ? j.hist.messages : []; state.learnedAt = (j.hist && j.hist.learnedAt) || 0;
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
@@ -2502,9 +2597,7 @@ $("#saveBrain").onclick = async () => {
   await saveCfg(); $("#brainMsg").textContent = saved ? "Saved." : "Applied for this visit only.";
 };
 $("#tier").addEventListener("input", () => { $("#tierOut").textContent = $("#tier").value + "%"; });
-$("#saveSoul").onclick = async () => { state.soul = $("#soul").value.slice(0, 5000); await saveCfg(); renderBrain(); $("#soulMsg").textContent = saved ? "Saved." : "Applied for this visit only."; };
 $("#replyX").onclick = clearReply;
-$("#resetSoul").onclick = () => { $("#soul").value = SOUL; $("#soulMsg").textContent = "Default loaded. Press Save to keep it."; };
 
 async function boot() {
   try {                                                  // one time: she starts from zero with the new persona and simple feelings
@@ -2542,7 +2635,7 @@ async function boot() {
   try {
     const { cfg, hist } = await Store.load();
     if (cfg) {
-      state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
+      state.adds = Array.isArray(cfg.adds) ? cfg.adds.slice(0, 8) : []; state.extra = (cfg.extra && typeof cfg.extra === "object") ? cfg.extra : {}; state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
       state.tierPct = cfg.tierPct ?? state.tierPct;
       if (cfg.traits) Object.assign(state.traits, cfg.traits); if (cfg.mood) Object.assign(state.mood, cfg.mood);
       state.moodAt = cfg.moodAt || Date.now(); decayMood();
