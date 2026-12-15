@@ -331,7 +331,13 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#2a1f0a 0%,#120d04 55%,#
       <div id="voiceRow" hidden><label class="l">Her voice</label>
         <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button></div>
         <select id="voicePick" aria-label="Choose her voice" style="margin-top:8px;width:100%"></select>
-        <p class="hint" id="voiceMsg" style="margin-top:6px"></p></div>
+        <p class="hint" id="voiceMsg" style="margin-top:6px"></p>
+        <div id="fishBox" hidden><label class="l" style="margin-top:12px">Fish Audio voice (free model only)</label>
+          <p class="hint">Make a free account at fish.audio, create an API key, and pick a voice there (optional: paste its voice ID). She uses only the free model, never a paid one. Do not add credit. If Fish ever refuses, she uses the Microsoft voice at once.</p>
+          <input type="password" id="fishKey" placeholder="Fish API key" autocomplete="off" style="width:100%;margin-top:6px" aria-label="Fish API key">
+          <input type="text" id="fishVoiceId" placeholder="Voice ID (optional)" autocomplete="off" style="width:100%;margin-top:6px" aria-label="Fish voice ID">
+          <div class="row" style="margin-top:8px"><button class="go" id="fishSave" type="button">Save and hear it</button><button class="sec" id="fishTog" type="button">Fish: on</button><button class="sec" id="fishDel" type="button">Remove key</button></div>
+          <p class="hint" id="fishMsg" style="margin-top:6px"></p></div></div>
       <div class="row"><button class="go" id="saveBrain" type="button">Save</button><span class="hint" id="brainMsg"></span></div>
     </div>
   </section>
@@ -1587,6 +1593,14 @@ window.dummyTalk = function (on) {
     msg.textContent = "Trying her new voice…"; DummyApp.pickVoice(pick.value);
     setTimeout(() => { msg.textContent = DummyApp.voiceNote() || "Voice saved."; }, 5000); setTimeout(() => { const n = DummyApp.voiceNote(); if (n) msg.textContent = n; }, 12000);
   };
+  if (DummyApp.fishState) {                                   // Fish Audio (needs the newest APK)
+    const fb = $("#fishBox"), fm = $("#fishMsg"); fb.hidden = false;
+    const fp = () => { try { const st = JSON.parse(DummyApp.fishState()); $("#fishTog").textContent = "Fish: " + (st.on ? "on" : "off"); $("#fishVoiceId").value = st.voice || ""; $("#fishKey").placeholder = st.has ? "saved ✓ (paste to replace)" : "Fish API key"; $("#fishDel").hidden = !st.has; } catch (e) {} };
+    fp();
+    $("#fishSave").onclick = () => { const k = $("#fishKey").value.replace(/\s+/g, ""), v = $("#fishVoiceId").value.replace(/\s+/g, ""); DummyApp.fishSave(k, v); $("#fishKey").value = ""; fp(); fm.textContent = "Trying the Fish voice…"; DummyApp.fishTry(); setTimeout(() => { fm.textContent = DummyApp.voiceNote() || "Fish voice is on."; }, 6000); };
+    $("#fishTog").onclick = () => { const st = JSON.parse(DummyApp.fishState()); DummyApp.fishOn(!st.on); fp(); };
+    $("#fishDel").onclick = () => { DummyApp.fishClear(); fp(); fm.textContent = "Key removed. She uses the Microsoft voice."; };
+  }
 })();
 /* her ears: the Android side listens and calls these */
 window.dummyHeard = function (text, ts) {

@@ -144,6 +144,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun voiceId(): String = speaker.voiceId
         @JavascriptInterface fun pickVoice(id: String) { speaker.pick(id) }
         @JavascriptInterface fun voiceNote(): String = speaker.note
+        @JavascriptInterface fun fishState(): String = "{\"has\":" + speaker.fishKey().isNotEmpty() + ",\"on\":" + speaker.fishOn + ",\"voice\":\"" + speaker.fishVoice().replace("\"", "") + "\"}"
+        @JavascriptInterface fun fishSave(key: String, voice: String) { speaker.fishSave(key, voice) }
+        @JavascriptInterface fun fishOn(on: Boolean) { speaker.fishOn = on }
+        @JavascriptInterface fun fishClear() { speaker.fishClear() }
+        @JavascriptInterface fun fishTry() { speaker.speak("Hi, this is my Fish voice. (softly) Can you hear the difference? (laughs) I hope so.", force = true) }
 
         // her memory, saved to Downloads after every change
         @JavascriptInterface fun backup(json: String) {

@@ -134,7 +134,9 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
             val t = text.trim()
             if (t.isEmpty() || !busy || ended) return@post
             val id = voiceId
-            if (id.startsWith("edge:")) {
+            if (fishReady() && !id.startsWith("phone")) {
+                parts.add(Part(t, pool.submit<ByteArray?> { fish(t.take(700)) }))
+            } else if (id.startsWith("edge:")) {
                 val name = id.removePrefix("edge:")
                 val f = pool.submit<ByteArray?> {
                     try { val b = EdgeTts.synth(t.take(700), name); note = ""; b }
@@ -192,6 +194,55 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
             if (m.value.trim() in setOf("USB", "GPS", "SMS", "PIN", "APK", "LTE", "PDF", "API", "WIFI", "FAQ", "CEO")) m.value else "[shouting] " + m.value.lowercase()
         }
         return s.take(200)
+    }
+
+    // ---- Fish Audio: the free developer model only. The model name is fixed, so nothing here can ever be billed ----
+    private val FISH_MODEL = "s3-pro-free"
+    @Volatile private var fishDownUntil = 0L
+    fun fishKey(): String = prefs.getString("fishKey", "") ?: ""
+    fun fishVoice(): String = prefs.getString("fishVoice", "") ?: ""
+    var fishOn: Boolean
+        get() = prefs.getBoolean("fishOn", true)
+        set(v) { prefs.edit().putBoolean("fishOn", v).apply() }
+    fun fishSave(key: String, voice: String) {
+        if (key.isNotBlank()) prefs.edit().putString("fishKey", key.trim()).apply()
+        prefs.edit().putString("fishVoice", voice.trim()).apply()
+        fishDownUntil = 0L; note = ""
+    }
+    fun fishClear() { prefs.edit().remove("fishKey").apply() }
+    private fun fishReady() = fishOn && fishKey().isNotEmpty() && System.currentTimeMillis() >= fishDownUntil
+
+    // her (directions) and {directions} become Fish's [tone cues]
+    private fun forFish(t: String): String = EdgeTts.DIRECTION.replace(t) { m -> "[" + (m.groupValues[1].ifEmpty { m.groupValues[2] }).trim().lowercase() + "]" }
+
+    private fun fish(text: String): ByteArray? {
+        var why: String
+        try {
+            val j = JSONObject().put("text", forFish(text)).put("format", "mp3").put("mp3_bitrate", 128).put("normalize", true)
+            if (fishVoice().isNotEmpty()) j.put("reference_id", fishVoice())
+            val req = okhttp3.Request.Builder().url("https://api.fish.audio/v1/tts")
+                .header("Authorization", "Bearer " + fishKey()).header("model", FISH_MODEL)
+                .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), j.toString())).build()
+            http.newCall(req).execute().use { res ->
+                if (res.isSuccessful) { val b = res.body?.bytes(); if (b != null && b.size > 1000) { note = ""; return b }; why = "empty sound" }
+                else {
+                    why = when (res.code) {
+                        401 -> "key not accepted"
+                        402 -> "the free allowance is used up (no money was taken)"
+                        429, 503 -> "Fish is busy or the free limit is reached"
+                        else -> "Fish said " + res.code
+                    }
+                    if (res.code == 401 || res.code == 402 || res.code == 429) fishDownUntil = System.currentTimeMillis() + 5 * 60_000L   // stop trying for 5 minutes
+                }
+            }
+        } catch (e: Exception) { why = e.message ?: "no connection" }
+        note = "Fish voice not used: $why. She used her Microsoft voice for this."
+        if (System.currentTimeMillis() - lastToast > 20000) {
+            lastToast = System.currentTimeMillis()
+            android.os.Handler(android.os.Looper.getMainLooper()).post { try { android.widget.Toast.makeText(ctx, "Fish voice failed: $why", android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
+        }
+        val back = (prefs.getString("edgeVoice", "edge:en-US-AvaMultilingualNeural") ?: "edge:en-US-AvaMultilingualNeural").removePrefix("edge:")
+        return try { EdgeTts.synth(text.take(700), back) } catch (e: Exception) { null }
     }
 
     // the human voice; if Groq refuses for any reason she says why in the note and uses Ava for this piece
