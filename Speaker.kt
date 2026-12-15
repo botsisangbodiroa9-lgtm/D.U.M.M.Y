@@ -282,7 +282,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
         lastUtt = "dummy-" + System.nanoTime()
-        t.speak(text.replace(Regex("\\{[^{}]{1,40}\\}"), " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
+        t.speak(EdgeTts.DIRECTION.replace(text, " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 
     private fun stopSound() {

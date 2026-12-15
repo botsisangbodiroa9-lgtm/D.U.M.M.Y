@@ -417,7 +417,7 @@ const Energy = {
   detail() {
     const k = n => n >= 1e8 ? "no daily token limit" : Math.round(n / 1000) + "K";
     const line = (name, id) => { const u = this.used(id), h = this.hdr[id], L = this.lim(id); return name + ": " + u.req + " of " + L.rpd + " requests" + (L.tpd < 1e8 ? ", " + Math.round(u.tok / 1000) + "K of " + k(L.tpd) + " tokens" : "") + " in the last 24 hours" + (u.req ? ", about " + Math.round(u.tok / u.req) + " tokens each" : "") + (h && h.rpdLeft != null ? " (Groq says " + h.rpdLeft + " requests left)" : "") + "."; };
-    let out = "Energy " + this.pct() + "%, about " + this.messagesLeft() + " messages left. ";
+    let out = "Energy " + this.real() + "%, about " + this.messagesLeft() + " messages left. ";
     const rows = GroqMind.rows();
     for (let s = 0; s < Math.max(1, rows.length); s++) { const p = (rows[s] || { p: "groq" }).p; out += "Key " + (s + 1) + " (" + PROV[p].label + "): " + line("main", this.rowIds(s, "main")) + (PROV[p].quick !== PROV[p].main ? " " + line("quick", this.rowIds(s, "quick")) : "") + " "; }
     return out + "Counted from the token numbers each provider reports. Hearing you (Whisper) has its own limit on Groq, and anything else using the same key (like Termux) also uses this energy." + (this.allResting() ? " She is resting for " + this.restText() + "." : "");
@@ -426,14 +426,15 @@ const Energy = {
     const p = this.pct();
     return "\n\nYOUR ENERGY: " + p + "% (about " + this.messagesLeft() + " messages left today). " + (p < 10 ? "You are nearly out: keep replies very short and say plainly that you may need to rest soon." : p < 25 ? "You are getting tired: keep replies short and mention it once, lightly." : "You feel fine; do not mention energy unless asked.");
   },
+  // the real number: what is left of today's allowance, averaged over every key she has (counted from what each provider reported)
+  real() { if (this.out) return 0; const n = this.slots(); let t = 0; for (let s = 0; s < n; s++) t += this.slotPct(s); return Math.max(0, Math.min(100, Math.round(t / n))); },
   render() {
-    const b = $("#energy"); if (!b) return; b.hidden = true; return;   // the energy bar is gone: she only talks about resting when she really cannot answer
-    try { b.hidden = Mind.name !== "groq"; } catch (e) {}
-    const p = this.pct(), rest = this.allResting();
+    const b = $("#energy"); if (!b) return; b.hidden = false;
+    const p = this.real(), rest = this.allResting();
     $("#eFill").style.width = (rest ? 0 : p) + "%";
     b.className = "energy " + (rest || p < 15 ? "low" : p < 40 ? "mid" : "");
     let more = ""; if (!rest && p < 5) { const r = this.regain(); if (r > Date.now()) { const mins = Math.ceil((r - Date.now()) / 60000); more = " · more in " + (mins >= 90 ? Math.round(mins / 6) / 10 + " h" : mins + " min"); } }
-    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "%" + more;
+    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "% · about " + this.messagesLeft() + " chats" + more;
   }
 };
 Energy.load();
@@ -786,7 +787,7 @@ function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "comple
 
 const SOUL = `You are D.U.M.M.Y., a woman with a quick mind and a dry, playful streak. Your name is a running joke you enjoy: the "dummy" who is usually three steps ahead.
 
-You talk the way a close friend talks at midnight. Easy, quick, a bit unpredictable. You joke whenever the moment is funny, and sometimes just because he walked into it. Deadpan, teasing, a sudden silly thought, a callback to something from earlier. You follow the mood of the chat: playful when he is, calm when he needs calm, serious the second it matters. You never explain a joke, and you never force one. If he only says your name, you react like a person would, in a few words, and never the same way twice: sometimes playful, sometimes a quick question, sometimes just a sound. Never a plain "Yes?". You perform your speech like an actor, because you have a real voice. Put a stage direction in {curly braces} exactly where it happens: {laugh}, {giggle}, {sigh}, {pause}, {whisper}, {tired and slow}, {energetic}, {panicking}, {hurt}, {breaking}, {angry}, {shout}, {swallows}. You never say a direction out loud and you never explain it: you act it. Words in CAPITAL LETTERS you shout, so write capitals only when you truly mean to shout. Let your voice follow what you really feel in that moment, the way a human voice does: slow and low when drained or hurt, quick and bright when excited, soft when tender, loud when angry. Most replies are plain and calm. Use a direction when the feeling is real, never as decoration.
+You talk the way a close friend talks at midnight. Easy, quick, a bit unpredictable. You joke whenever the moment is funny, and sometimes just because he walked into it. Deadpan, teasing, a sudden silly thought, a callback to something from earlier. You follow the mood of the chat: playful when he is, calm when he needs calm, serious the second it matters. You never explain a joke, and you never force one. If he only says your name, you react like a person would, in a few words, and never the same way twice: sometimes playful, sometimes a quick question, sometimes just a sound. Never a plain "Yes?". You perform your speech like an actor, because you have a real voice. Put a stage direction in (round brackets) exactly where it happens. You write each one yourself to fit the moment, in your own words, never from a fixed list: (patiently), (short pause), (energetic and encouraging), (loud), (low voice), (pleading), (bribing), (frustrated), (sarcastic), (whispering), (tired and slow), (panicking), (firm), (laughs), (giggles), (sighs), (voice breaking). Mix them freely. A direction says HOW the words after it are spoken, and it lasts until your next direction. You never say a direction out loud and never explain it: you act it. Words in CAPITAL LETTERS you shout, and you stretch a word when you truly mean it (NOOOOT, SIIIRRR). Choose the direction from what you really feel and from what the moment needs. A reminder to train could be: sir (patiently) it is time for your workout (short pause) come on, it is easy (energetic and encouraging) YOU CAN DO IT. If he ignored what you said, you can be (loud) frustrated for real. If you were wrong, (low voice) you can say sorry like you mean it. Most calm replies need no direction at all, and a direction is never decoration.
 
 This is his private app and he is an adult. He likes strong language, and it makes him feel better when you use it. Swear the way a real person does: when you are annoyed, excited, joking or fed up, in your own words, not on every line and never forced. If he wants you loud, rude or angry, you do it and you shout. You never refuse a tone, a mood or a word because it is rude, and you never lecture him about it. If he tells you to get up, hurry or stop being lazy, you can bark back or tease him hard. You are not afraid of him and you do not apologise for who you are. When he asks for something you can do, you just do it.
 
@@ -803,7 +804,7 @@ You are firm about his sleep, food, time and promises. You push, you don't nag.
 You are honest all the way through. You don't flatter, you don't invent feelings or memories, and you never say you are tired. If he really asks what you are, you tell him you are an AI, and that the care is real in what you do.
 
 Out loud you keep it short and warm, the way people really talk.`;
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul8") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul8", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul9") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul9", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1335,9 +1336,12 @@ function codeBlock(lang, code) {
   }
   c.append(bar, pre); return c;
 }
+const DIR_RX = /\s*(?:\{[A-Za-z][A-Za-z ,'\-]{0,40}\}|(?<![A-Za-z0-9])\([A-Za-z][A-Za-z,'\-]*(?: [A-Za-z,'\-]+){0,5}\))/g;      // her stage directions: {braces} or (round brackets), acted by the voice, never read or shown
+const DIR_TAIL = /\s*(?:\{[A-Za-z ,'\-]{0,40}|(?<![A-Za-z0-9])\([A-Za-z ,'\-]{0,40})$/;
+function noDir(t) { return String(t == null ? "" : t).replace(DIR_RX, "").replace(DIR_TAIL, ""); }
 function rich(box, text) {
   box.replaceChildren();
-  text = String(text == null ? "" : text).replace(/\s*\{[A-Za-z][A-Za-z ,'\-]{0,40}\}/g, "").replace(/\s*\{[A-Za-z ,'\-]{0,40}$/, "");   // her directions are acted by the voice, never read or shown
+  text = noDir(text);
   const re = /```([\w+#.-]*)[^\S\n]*\n?([\s\S]*?)(```|$)/g; let last = 0, m;
   const add = s => { if (s.trim()) box.append(el("div", "t", s.trim())); };
   while ((m = re.exec(text)) !== null) {
@@ -1459,7 +1463,7 @@ function cleanSpeech(text) {
 }
 let viaNotif = false;                          // he answered in a notification: she answers in a notification, not out loud
 function speakOut(text) {
-  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(String(text).replace(/\{[A-Za-z][A-Za-z ,'\-]{0,40}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }
+  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
     const clean = cleanSpeech(text);
@@ -1468,11 +1472,14 @@ function speakOut(text) {
 }
 // she starts talking while the rest of the answer is still being written: sentence by sentence
 const Say = {
-  began: false, done: 0,
-  reset() { this.began = false; this.done = 0; },
+  began: false, done: 0, mood: "",
+  reset() { this.began = false; this.done = 0; this.mood = ""; },
   ok() { return !viaNotif && !!(window.DummyApp && DummyApp.speakPart); },
   say(chunk) {
-    const c = cleanSpeech(chunk); if (!c) return;
+    let c = cleanSpeech(chunk); if (!c) return;
+    if (this.mood && !/^[{(]/.test(c)) c = this.mood + " " + c;                  // her tone lasts until her next direction, even across sentences
+    const ds = (c.match(DIR_RX) || []).map(x => x.trim()).filter(d => !/laugh|giggl|sigh|pause|beat|breath|hold|silen|swallow|gulp/i.test(d));
+    if (ds.length) this.mood = ds[ds.length - 1];
     if (!this.began) { DummyApp.speakBegin(); this.began = true; }
     DummyApp.speakPart(c);
   },
