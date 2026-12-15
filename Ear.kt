@@ -58,7 +58,7 @@ class Ear(
         private val WAKE = Regex("^(dumm?(y|ie|ies|i|ey)|dummy's|dumi|dhumi|tummy|tommy|tumi|thummy)$")
         private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a", "oh", "uh", "um")
         // Whisper sometimes invents these out of noise
-        private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "thanks for watching", "thank you for watching", "the end", "uh", "um", "hmm", "mm")
+        private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "bye bye", "thanks for watching", "thank you for watching", "thank you so much", "the end", "uh", "um", "hmm", "mm", "mhm", "music", "applause", "laughter", "subscribe", "please subscribe", "like and subscribe", "see you next time", "see you in the next video", "subtitles by the amara org community")
     }
 
     private val prefs = act.getSharedPreferences("dummy", android.content.Context.MODE_PRIVATE)
@@ -281,7 +281,7 @@ class Ear(
                 val level = rms(raw)
                 val loud = level > maxOf(110.0, floor * 1.8 + 40)         // quiet voices count too: no shouting
                 if (loud) speechLevel = (speechLevel * 0.97 + level * 0.03).coerceIn(150.0, 9000.0)
-                val gain = (4000.0 / speechLevel).coerceIn(1.0, 14.0)
+                val gain = (4000.0 / speechLevel).coerceIn(1.0, 6.0)
                 val chunk = amplify(raw, gain)
                 if (!inSeg) {
                     floor = (floor * 0.95 + level * 0.05).coerceIn(30.0, 3000.0)
@@ -406,13 +406,24 @@ class Ear(
     }
 
     // Groq Whisper writes down exactly what was said. "" means it was only noise; null means it failed.
+    // Most accurate model first (large-v3), the faster one only when the first is out of allowance.
+    // No priming prompt: a prompt makes Whisper invent its own words when the sound is unclear.
     private fun whisperOnce(key: String, sound: ByteArray): String? {
+        var last: String? = RETRY
+        for (model in listOf("whisper-large-v3", "whisper-large-v3-turbo")) {
+            val r = whisperModel(key, sound, model)
+            if (r != RETRY) return r
+            last = r
+        }
+        return last
+    }
+
+    private fun whisperModel(key: String, sound: ByteArray, model: String): String? {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("model", "whisper-large-v3-turbo")
+            .addFormDataPart("model", model)
             .addFormDataPart("language", "en")
             .addFormDataPart("temperature", "0")
             .addFormDataPart("response_format", "verbose_json")
-            .addFormDataPart("prompt", "Hey Dummy, what's on my calendar today? What time is it?")
             .addFormDataPart("file", "speech.wav", sound.toRequestBody("audio/wav".toMediaType()))
             .build()
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
@@ -424,18 +435,21 @@ class Ear(
                 return RETRY
             }
             val j = JSONObject(res.body?.string() ?: return null)
-            val text = j.optString("text", "").trim()
             val segs = j.optJSONArray("segments")
-            if (segs != null && segs.length() > 0) {
-                var allSilent = true; var lp = 0.0
-                for (k in 0 until segs.length()) {
-                    val s = segs.getJSONObject(k)
-                    if (s.optDouble("no_speech_prob", 0.0) < 0.6) allSilent = false
-                    lp += s.optDouble("avg_logprob", 0.0)
-                }
-                if (allSilent || lp / segs.length() < -1.4) return ""
+            if (segs == null || segs.length() == 0) return j.optString("text", "").trim()
+            // keep only the pieces Whisper is sure were really said: unsure pieces over a quiet background are the invented words
+            val kept = StringBuilder()
+            for (k in 0 until segs.length()) {
+                val s = segs.getJSONObject(k)
+                val ns = s.optDouble("no_speech_prob", 0.0)
+                val lp = s.optDouble("avg_logprob", 0.0)
+                val cr = s.optDouble("compression_ratio", 1.0)
+                if (ns > 0.5 && lp < -0.6) continue
+                if (lp < -1.1) continue
+                if (cr > 2.4) continue
+                kept.append(s.optString("text", "")).append(' ')
             }
-            return text
+            return kept.toString().replace(Regex("\\s+"), " ").trim()
         }
     }
 
@@ -475,7 +489,7 @@ class Ear(
         if (mode == "off") return
         if (text == null) { say("error", "Hearing failed: " + (if (whyFail.isEmpty()) "no answer from Groq and the offline ears are not ready" else whyFail)); kickCarry(); return }
         var w = norm(text)
-        if (w.isEmpty() || w.joinToString(" ") in PHANTOM) { say("ignored", ""); kickCarry(); return }
+        if (w.isEmpty() || w.joinToString(" ") in PHANTOM || Regex("^[\\[(*].*[\\])*]$").matches((text ?: "").trim())) { say("ignored", ""); kickCarry(); return }
         val shown = w.joinToString(" ")
         if (wasRest) {
             val after = withoutWake(w)
@@ -595,7 +609,7 @@ class Ear(
     private fun chat(keys: List<String>, cmd: String): String? {
         val brain = (prefs.getString("brain", "") ?: "").ifBlank { "You are D.U.M.M.Y, a warm, sharp AI companion who lives in his phone. You are not the person you talk to." }
         val sys = brain + "\n\nNOW: " + java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", java.util.Locale.US).format(java.util.Date()) +
-            "\nYou are heard out loud: one to three short plain spoken sentences, no markdown, no lists, no emoji. Never invent facts. Never say you will take five or rest."
+            "\nYou are heard out loud: one to three short plain spoken sentences, no markdown, no lists, no emoji. Never invent facts. Never say you will take five or rest. You are the phone backup: her main mind did not answer in time, so you cannot set reminders, alarms, timers or calls and you must never ask him what time for them; if he asks for one, say honestly that her main mind was slow and ask him to say it once more."
         val msgs = org.json.JSONArray().put(JSONObject().put("role", "system").put("content", sys))
         for (p in memo) { msgs.put(JSONObject().put("role", "user").put("content", p.first)); msgs.put(JSONObject().put("role", "assistant").put("content", p.second)) }
         msgs.put(JSONObject().put("role", "user").put("content", cmd))
@@ -622,7 +636,7 @@ class Ear(
         say("heard", cmd)
         stamp(); lastCmd = cmd
         main.removeCallbacks(ackCheck); main.removeCallbacks(answerCheck)
-        main.postDelayed(ackCheck, 3_000); main.postDelayed(answerCheck, 22_000)
+        main.postDelayed(ackCheck, 7_000); main.postDelayed(answerCheck, 22_000)
         heard(cmd)
     }
 

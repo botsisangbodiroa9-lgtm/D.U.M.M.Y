@@ -88,8 +88,10 @@ object EdgeTts {
     private val STRETCH = Regex("(\\p{L})\\1{2,}")
 
     private fun body(text: String): String {
-        val sb = StringBuilder(); var pos = 0; var style = PLAIN
-        fun plain(s: String) {
+        val sb = StringBuilder(); var pos = 0
+        val base = Style((-2..2).random(), 6 + (-2..2).random(), 0)          // a tiny change each time, so she never sounds copy-pasted
+        var style = base
+        fun plainPiece(s: String) {
             val tokens = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }; if (tokens.isEmpty()) return
             val stretched = BooleanArray(tokens.size) { k -> STRETCH.containsMatchIn(tokens[k]) && tokens[k].count { it.isLetter() } >= 3 }
             val caps = BooleanArray(tokens.size) { k -> val w = tokens[k].filter { it.isLetter() }; (stretched[k] && w.all { it.isUpperCase() }) || (w.length >= 2 && w.all { it.isUpperCase() } && w !in NOT_SHOUT) }
@@ -107,6 +109,14 @@ object EdgeTts {
                 val run = tokens.subList(k, m).joinToString(" ") { if (caps[k]) it.lowercase() else it }
                 sb.append(prosody(if (caps[k]) (if (style.vol > LOUD.vol - 1) style else LOUD) else style, run))
                 k = m
+            }
+        }
+        fun plain(s: String) {
+            // "..." and long dashes are real pauses, line ends are small breaths
+            val pieces = s.split(Regex("\\s*(?:\\.{2,}|\u2026|\u2014|\\s-\\s|\\n+)\\s*"))
+            for ((n, piece) in pieces.withIndex()) {
+                plainPiece(piece)
+                if (n < pieces.size - 1 && piece.isNotBlank()) sb.append("<break time='" + (if (s.contains(Regex("\\.{2,}|\u2026"))) 420 else 240) + "ms'/>")
             }
         }
         for (m in DIRECTION.findAll(text)) {

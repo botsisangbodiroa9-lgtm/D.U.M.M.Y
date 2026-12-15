@@ -987,7 +987,9 @@ const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
 5. You are spoken aloud: plain sentences, no markdown, no lists, no emoji. Answer first, then one more thing only if it helps. One to three short sentences unless he asks for detail. Never repeat what he said back to him.
 6. Stay on his last message. If it is unclear or sounds like a wrong hearing, ask once what he meant. Do not guess a topic.
 7. Judge how long ago things were said by the times in the chat. Never show your thinking.
-8. To build something (code, page, plan), use one fenced code block with its language, and keep the notes short.`;
+8. To build something (code, page, plan), use one fenced code block with its language, and keep the notes short.
+9. His words come from a microphone and can be heard slightly wrong. Pick the reading that fits the chat. Never bring up a topic, book, person or plan that is not in this chat or your notes. If what you said earlier is in the chat, own it: you said it.
+10. Calls, reminders, alarms and timers are done by the phone before you speak. If one still reaches you, never ask what he already said: "now" means now, and "call me" with no time means right now.`;
 
 /* the internet: she decides when she needs it; you can switch it off */
 const WEBISH = /\b(news|latest|today'?s|tonight|score|scores|won|result|results|weather|forecast|price|prices|rate|rates|stock|stocks|bitcoin|exchange|released?|who is|who'?s|president|minister|ceo|champion|standings|fixtures?|matches|match|trending|currently|right now|this week|this year|2026)\b/i;
@@ -1506,6 +1508,7 @@ let speaking = false;
 function hush() { try { if (window.DummyApp && DummyApp.stopSpeak) DummyApp.stopSpeak(); } catch (e) {} }
 function cleanSpeech(text) {
   return String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
+    .replace(/\be\.g\./gi, "for example").replace(/\bi\.e\./gi, "that is").replace(/\bvs\.?(?=\s)/gi, "versus").replace(/\bw\//gi, "with ").replace(/\s&\s/g, " and ").replace(/(\d)\s?%/g, "$1 percent").replace(/(\d)\s?\+(?=\s|$)/g, "$1 plus")
     .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
 }
 let viaNotif = false;                          // he answered in a notification: she answers in a notification, not out loud
@@ -1518,6 +1521,8 @@ function speakOut(text) {
   } catch (e) {}
 }
 // she starts talking while the rest of the answer is still being written: sentence by sentence
+// things the phone sends the moment the page opens (answered call, brief, notification reply) wait until her memory is loaded, so nothing she says is wiped by the load
+const whenBooted = () => new Promise(r => { if (window.__booted) r(); else (window.__bootQ = window.__bootQ || []).push(r); });
 const Say = {
   began: false, done: 0, mood: "",
   reset() { this.began = false; this.done = 0; this.mood = ""; },
@@ -1579,6 +1584,7 @@ window.dummyHeard = function (text, ts) {
   send(text);
 };
 window.dummyNotifReply = async function (t) {
+  await whenBooted();
   viaNotif = true;
   try { await send(String(t)); } catch (e) {} finally { setTimeout(() => { viaNotif = false; }, 1500); }
 };
@@ -2088,7 +2094,7 @@ async function phBrief() {
   try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) out += " Your battery is at " + b.level + " percent" + (b.charging ? " and charging." : "."); } catch (e) {}
   return out;
 }
-window.dummyBrief = async function () { try { herSay(await phBrief()); Act.add("morning brief"); } catch (e) {} };
+window.dummyBrief = async function () { await whenBooted(); try { herSay(await phBrief()); Act.add("morning brief"); } catch (e) {} };
 function scheduleBrief() {
   const P = PH(); if (!P) return;
   try {
@@ -2105,6 +2111,7 @@ function phWhenFree(fn, tries) { if (!busy || (tries || 0) > 25) fn(); else setT
 window.dummyAlert = function (text) { Act.add("alert: " + String(text).slice(0, 80)); if (earWaiting) phWhenFree(() => herSay(String(text))); };   // resting: the notification is enough
 window.dummyNotif = function (line) { if (earWaiting) phWhenFree(() => herSay(String(line), { keep: false })); };
 window.dummyAnswered = async function (reason) {
+  await whenBooted();
   try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
   Act.add("you answered her call");
   if (/Answer and I will brief you/.test(String(reason))) { try { herSay(await phBrief()); } catch (e) { herSay("Good morning."); } return; }
@@ -2303,7 +2310,7 @@ const Pulse = {
       + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: use it only for something important or time-sensitive. Do not repeat what you recently did. Never invent facts. Say it in your direct, simple, formal voice: one to three short sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!say || busy || (todo !== "notify" && todo !== "ring")) { Act.add("thought about reaching out, stayed quiet"); return; }
-    if (todo === "ring") { DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
+    if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now() }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
     else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); else DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
   }
 };
@@ -2661,7 +2668,7 @@ async function boot() {
     try { scheduleBrief(); Pulse.start(); renderPowers(); } catch (e) {}
   }, 1500);
 }
-boot();
+boot().finally(() => { window.__booted = true; (window.__bootQ || []).splice(0).forEach(f => { try { f(); } catch (e) {} }); });
 </script>
 
 </body></html>
