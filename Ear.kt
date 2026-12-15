@@ -217,7 +217,7 @@ class Ear(
             }
             running = true; paused = false
             mode = "rest"
-            val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"[unk]\"]")
+            val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"wait\", \"hold on\", \"hush\", \"stop it\", \"stop talking\", \"silence\", \"[unk]\"]")
             val t = Thread { loop(rec, wakeRec, cmdRec) }
             worker = t; t.start()
             say("wake", "")
@@ -275,8 +275,23 @@ class Ear(
                 if (n <= 0) continue
                 if (paused || mode == "off") {                // she is talking: forget everything
                     inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); pre.clear(); wakeSeen = false
+                    // ...but one thing still gets through: "stop", "wait", "hold on" cuts her off at once.
+                    // Only a whole short sentence made of those words counts, so her own voice cannot trigger it.
+                    if (mode == "awake" && speaker.busy) {
+                        if (!bargeOn) { cmdRec.reset(); bargeOn = true; lastPart = ""; partRun = 0 }
+                        val fin = cmdRec.acceptWaveForm(buf, n)
+                        val j = if (fin) cmdRec.result else cmdRec.partialResult
+                        val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
+                        val ws = norm(t)
+                        if (isBarge(ws)) {
+                            if (fin) partRun = 99 else if (t == lastPart) partRun++ else partRun = 1
+                            lastPart = t
+                            if (partRun >= 2) { bargeOn = false; cmdRec.reset(); interrupt() }
+                        } else { lastPart = ""; partRun = 0 }
+                    } else bargeOn = false
                     continue
                 }
+                bargeOn = false
                 val raw = buf.copyOf(n)
                 val level = rms(raw)
                 val loud = level > maxOf(110.0, floor * 1.8 + 40)         // quiet voices count too: no shouting
@@ -561,6 +576,20 @@ class Ear(
     private val SLEEP_CORE = setOf("rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause")
     private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
+    @Volatile private var bargeOn = false
+    private var lastPart = ""
+    private var partRun = 0
+    private val BARGE_CORE = setOf("stop", "wait", "hold", "quiet", "enough", "hush", "silence", "pause", "shut")
+    private val BARGE_VOCAB = BARGE_CORE + setOf("on", "it", "talking", "up", "be", "dummy", "please", "now")
+    private fun isBarge(w: List<String>): Boolean = w.size in 1..4 && w.all { it in BARGE_VOCAB } && w.any { it in BARGE_CORE }
+
+    // you cut her off (by voice or by tap): her mouth shuts now, the answer being written is dropped
+    fun interrupt() {
+        speaker.stop()
+        paused = false
+        main.post { say("interrupt", "") }
+    }
+
     private fun isSleep(w: List<String>): Boolean =
         w.size in 1..9 && (SLEEP.matches(w.joinToString(" ")) || (w.all { it in SLEEP_VOCAB } && w.any { it in SLEEP_CORE }))
 

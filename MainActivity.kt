@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     }
 
     fun pageAlive(): Boolean = pageReady
+    fun speakingNow(): Boolean = try { speaker.busy } catch (e: Exception) { false }
+    fun interrupt() { runOnUiThread { try { ear.interrupt() } catch (e: Exception) { try { speaker.stop() } catch (x: Exception) { } } } }
     fun runJs(js: String) { runOnUiThread { if (pageReady) web.evaluateJavascript(js, null) } }
 
     // lets the page hand her newest text to the floating bubble

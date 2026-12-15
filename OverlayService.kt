@@ -279,7 +279,7 @@ class OverlayService : Service() {
                     if (moved) { p.x = ox + dx.toInt(); p.y = (oy + dy.toInt()).coerceAtLeast(0); try { wm.updateViewLayout(box, p) } catch (x: Exception) { } }
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) openApp()
+                    if (!moved) { val sp = MainActivity.instance?.speakingNow() ?: false; if (sp) MainActivity.instance?.interrupt() else openApp() }
                     else if (Math.abs(p.x) > resources.displayMetrics.widthPixels * 0.35) hide()
 
                 }

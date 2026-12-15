@@ -1187,6 +1187,7 @@ const Orb = (function () {
   function wake() { lastInt = time; if (mode === "idle") set("thinking"); }
   const cv = document.getElementById("field"), ctx = cv.getContext("2d");
   cv.addEventListener("click", wake);
+  document.getElementById("orbcore").addEventListener("click", e => { if (e.target.closest("#energy")) return; if (speaking || busy) window.dummyInterrupt(); });   // tap her orb: she stops
   const layout = document.getElementById("layout"), coreEl = document.getElementById("orbcore");
   function clearance(cx, cy, r, obs) { let m = Infinity; for (const b of obs) { const dx = Math.max(b.left - cx, 0, cx - b.right), dy = Math.max(b.top - cy, 0, cy - b.bottom); m = Math.min(m, Math.hypot(dx, dy) - r); } return m; }
   function fit() {
@@ -1620,7 +1621,16 @@ function syncBrain() { try { if (window.DummyApp && DummyApp.dataUsage) DummyApp
 setInterval(() => { try { Life.tick(); } catch (e) {} }, 90000); setTimeout(() => { try { Life.tick(); } catch (e) {} }, 6000);
 setTimeout(() => { try { GroqMind.discover(); GroqMind.discoverOthers(); } catch (e) {} }, 5000); setInterval(() => { try { GroqMind.discover(); GroqMind.discoverOthers(); } catch (e) {} }, 6 * 3600000);
 setInterval(syncBrain, 60000); setTimeout(syncBrain, 1500);
+// you cut her off (voice "stop" / "wait", or a tap on her orb): she goes quiet at once and drops the answer being written
+window.dummyInterrupt = function () {
+  try { if (ctl) ctl.abort(); } catch (e) {}
+  try { Say.reset(); } catch (e) {}
+  hush(); speaking = false;
+  try { if (Eyes.running) Eyes.abort = true; } catch (e) {}
+  try { restOrb(); } catch (e) {}
+};
 window.dummyEar = function (st, detail) {
+  if (st === "interrupt") { window.dummyInterrupt(); return; }
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
   const text = { download: "loading her ears… " + detail + "%", wake: "● resting: say “dummy” to wake her", awake: "● awake: she hears everything. Say “take five” to let her rest", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
