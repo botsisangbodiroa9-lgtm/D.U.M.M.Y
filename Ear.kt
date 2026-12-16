@@ -590,8 +590,15 @@ class Ear(
         main.post { say("interrupt", "") }
     }
 
-    private fun isSleep(w: List<String>): Boolean =
-        w.size in 1..9 && (SLEEP.matches(w.joinToString(" ")) || (w.all { it in SLEEP_VOCAB } && w.any { it in SLEEP_CORE }))
+    // an order to rest inside a longer sentence: "I would like you to take 5", "dummy, can you please take five?", "thank you and take 5"
+    private val SLEEP_ORDER = Regex("\\b(take (5|five)|go (to )?(sleep|rest)|go and rest|get some rest|time (for you )?to (rest|sleep)|you can (rest|sleep|go)|stop listening|go away)\\b")
+    private val SLEEP_NOT = Regex("\\b(don'?t|do not|never|not|no|without|why|if|when|how|what)\\b|^(should|can|may|could|let|am|will) (i|me|we)\\b|\\b(i|we)('ll| will| am|'m| want to| need to| have to| going to)\\b.*\\b(take|go)\\b")
+    private fun isSleep(w: List<String>): Boolean {
+        if (w.isEmpty()) return false
+        val s = w.joinToString(" ")
+        if (w.size in 1..9 && (SLEEP.matches(s) || (w.all { it in SLEEP_VOCAB } && w.any { it in SLEEP_CORE }))) return true
+        return w.size <= 20 && SLEEP_ORDER.containsMatchIn(s) && !SLEEP_NOT.containsMatchIn(s)
+    }
 
     // "take five": she says goodbye and really rests until you say her name again
     private fun goToSleep() {

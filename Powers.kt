@@ -175,7 +175,10 @@ object Powers {
 
     // ---- the ring ("calls" you) ------------------------------------------------------
 
-    fun ring(ctx: Context, reason: String) {
+    fun ring(ctx: Context, reason: String, tries: Int = 0) {
+        if (tries < 40 && MainActivity.instance?.speakingNow() == true) {         // she never calls while she is talking
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ring(ctx, reason, tries + 1) }, 3000); return
+        }
         channels(ctx)
         val i = Intent(ctx, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra("reason", reason)

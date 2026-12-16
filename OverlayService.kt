@@ -183,7 +183,7 @@ class OverlayService : Service() {
                 background = GradientDrawable().apply { setColor(Color.parseColor("#06151E")); cornerRadius = dp(22).toFloat(); setStroke(dp(1), Color.parseColor("#2A6577")) }
             }
             val send = TextView(this).apply {
-                this.text = "Send"; setTextColor(Color.parseColor("#031018")); textSize = 15f; gravity = Gravity.CENTER; setPadding(dp(20), dp(10), dp(20), dp(10))
+                this.text = "➤"; setTextColor(Color.parseColor("#031018")); textSize = 20f; gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(8))
                 background = GradientDrawable().apply { setColor(Color.parseColor("#7FE3F2")); cornerRadius = dp(22).toFloat() }
             }
             row.addView(edit, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -207,9 +207,8 @@ class OverlayService : Service() {
             }
             send.setOnClickListener {
                 val said = edit.text.toString().trim(); if (said.isEmpty()) return@setOnClickListener
-                edit.setText(""); msg.text = "…"
-                p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE; try { wm.updateViewLayout(box, p) } catch (e: Exception) { }
                 (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(edit.windowToken, 0)
+                hideCard()                                  // sent: the card goes away at once, her answer comes later as a new one
                 val app = applicationContext
                 Thread {
                     try {

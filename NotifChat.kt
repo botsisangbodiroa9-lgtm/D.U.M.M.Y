@@ -20,6 +20,8 @@ object NotifChat {
     private val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
 
     fun post(ctx: Context, text: String) {
+        val ov = OverlayService.instance
+        if (ov != null && OverlayService.canDraw(ctx)) { ov.showCard(text); return }          // the blue card over any app: the only place she writes when it is allowed
         Powers.channels(ctx)
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(ctx, ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -34,7 +36,6 @@ object NotifChat {
             .setStyle(android.app.Notification.BigTextStyle().bigText(text))
             .setContentIntent(pi).setAutoCancel(false).addAction(act)
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(ID, b.build()) } catch (e: Exception) { }
-        try { OverlayService.instance?.showCard(text) } catch (e: Exception) { }      // the same message, over any app, with a reply box
     }
 
     // she answers by herself, without the page: used when the app is not open
@@ -79,6 +80,7 @@ class ReplyReceiver : BroadcastReceiver() {
         val said = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(NotifChat.KEY)?.toString()?.trim() ?: return
         if (said.isEmpty()) return
         val app = ctx.applicationContext
+        try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(NotifChat.ID) } catch (e: Exception) { }      // sent: the notification disappears
         val pending = goAsync()
         Thread {
             try {

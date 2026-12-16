@@ -1628,15 +1628,19 @@ function cleanSpeech(text) {
     .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
 }
 let viaNotif = false;                          // he answered in a notification: she answers there in text and also out loud
+let typingUntil = 0;                             // while she "types" a text she does not speak
 function speakOut(text) {
-  if (viaNotif) {                                          // a text reply takes the time a person would take to think and type
-    const ms = Math.min(7000, 1400 + String(noDir(text)).length * 26) - (Date.now() - busySince);
-    if (ms > 200) { setTimeout(() => speakNow(text, true), ms); return; }
+  if (viaNotif) {                                          // a text reply takes the time a person takes to read, think and type: 8 to 60 seconds, never the same
+    const len = String(noDir(text)).length, ms = Math.min(60000, 7000 + len * 70 + Math.random() * 15000) - (Date.now() - busySince);
+    typingUntil = Date.now() + Math.max(0, ms);
+    const go = () => { if (speaking) { setTimeout(go, 1000); return; } typingUntil = 0; speakNow(text, true); };       // and she never types while she is speaking
+    setTimeout(go, Math.max(200, ms)); return;
   }
-  speakNow(text, viaNotif);
+  speakNow(text, false);
 }
 function speakNow(text, notif) {
-  if (notif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} }   // the text goes to the notification AND she says it out loud
+  if (notif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }     // a text reply stays text: no voice
+  if (Date.now() < typingUntil) { setTimeout(() => speakNow(text, false), typingUntil - Date.now() + 300); return; }      // she does not speak while she types
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
     const clean = cleanSpeech(text);
