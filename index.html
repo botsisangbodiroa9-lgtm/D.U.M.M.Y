@@ -1832,9 +1832,10 @@ function echoOfHer(text) {
     return hit / mine.length >= 0.75;
   } catch (e) { return false; }
 }
+var nameCall = false;
 window.dummyHeard = function (text, ts) {
   const shown = String(text);
-  if (/^\s*(hey\s+|ok\s+|okay\s+)?dummy[\s.,!?]*$/i.test(String(text))) text = "(He just called your name, \"dummy\", to get your attention. It is your name, never an insult. Answer like someone whose boss just called her: short, fresh, in character, never the same twice.)";
+  nameCall = /^\s*(hey\s+|ok\s+|okay\s+)?dummy[\s.,!?]*$/i.test(String(text));
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
   if (echoOfHer(text)) { Act.add("ignored: that was her own voice coming back"); return; }
   try { Caps.his(shown); } catch (e) {}
@@ -2855,7 +2856,7 @@ async function send(text) {
       catch (e) { if (e && e.code === "cancelled") throw e; webNote = "\n\nYou tried to look this up on the internet but it did not work. Say so plainly and do not guess."; }
     }
     stageEl.textContent = "writing…";
-    const brainNote = webNote + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    const brainNote = webNote + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
