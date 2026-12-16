@@ -194,32 +194,13 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 @keyframes soulDrift{0%{transform:translate(-10%,10%) scale(.9)}50%{transform:translate(30%,-10%) scale(1.15)}100%{transform:translate(-10%,10%) scale(.9)}}
 
 #bubbleLog{transition:top .25s ease;position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(calc(100vw - 16px),720px);pointer-events:none}
-/* movie subtitles: what you say appears while you say it, what she says appears in step with her voice; nothing stays when the talking stops */
-html,body{touch-action:manipulation;overscroll-behavior:none}
-.win:not([data-win=view]){position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;border-radius:0!important;z-index:60!important;padding-top:max(14px,env(safe-area-inset-top,0px))!important;box-shadow:none!important;background:radial-gradient(circle at 50% 30%,#2a210c,#0b0803 75%)!important}
-.win:not([data-win=view]) .wb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
-.win:not([data-win=view]) .wh{cursor:default;touch-action:auto}
-.win:not([data-win=view]) .wx{width:44px;height:44px;font-size:24px}
-#wx{display:flex;align-items:center;gap:7px;padding:3px 11px 3px 6px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#3a2c1088,#150f0566);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#ffe9b0;font:600 17px/1 var(--mono);cursor:pointer;margin-right:8px}
-#wx[hidden]{display:none}
-#wx svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 5px #e9b84a88)}
-#wx small{display:block;font:9px/1.2 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#brainPortal{overflow:hidden!important}
-#brainTabs{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:3}
-#brainTabs button{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(145deg,#3a2c10cc,#150f05aa);color:#ffe9b0;cursor:pointer}
-#brainTabs button.on{background:linear-gradient(145deg,#f3d27a,#c9972b);color:#1b1304;border-color:#f3d27a}
-#brainPortal #brainMem{position:absolute!important;left:10px;right:10px;bottom:76px;max-height:58%;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,#2b210cf2,#0f0b04f2);box-shadow:0 -10px 40px #000c;transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .2s ease;z-index:3}
-#brainPortal #brainMem.show{transform:none;opacity:1;pointer-events:auto}
-#brainMem>section{display:none}
-#brainMem[data-sec=think]>section.think,#brainMem[data-sec=lib]>section.lib,#brainMem[data-sec=diary]>section.diary,#brainMem[data-sec=lessons]>section.lessons,#brainMem[data-sec=how]>section.how{display:block}
-#brainEyebrow{position:absolute;left:0;right:0;top:64px;margin:0}
-#subs{position:fixed;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom,0px) + 150px));transform:translate(-50%,6px);z-index:30;width:min(calc(100vw - 28px),680px);text-align:center;pointer-events:none;font:600 clamp(19px,5vw,28px)/1.32 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.2px;color:#fff6dc;text-shadow:0 0 2px #000,0 0 5px #000,0 2px 12px #000d;opacity:0;transition:opacity .16s ease,transform .16s ease;word-spacing:1px}
-#subs.on{opacity:1;transform:translate(-50%,0)}
-#subs.me{color:#ffffff;opacity:0}
-#subs.me.on{opacity:.9}
+/* one small subtitle line under the orb: what you said (as she heard it) and what she says, in step with her voice */
+#subs{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom,0px) + 96px));transform:translate(-50%,4px);z-index:30;width:min(calc(100vw - 40px),560px);text-align:center;pointer-events:none;font:500 clamp(14px,3.9vw,17px)/1.45 "Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;letter-spacing:.25px;color:#f4e7c4;text-shadow:0 1px 2px #000,0 0 10px #000a;opacity:0;transition:opacity .2s ease,transform .2s ease}
+#subs.on{opacity:.96;transform:translate(-50%,0)}
+#subs.me{color:#d9e4ea;font-style:italic}
 #subs.her{color:#ffd978}
-#subs .w{display:inline-block;animation:subIn .18s ease both}
-@keyframes subIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+#subs .w{display:inline-block;animation:subIn .2s ease both}
+@keyframes subIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 #bubbleLog .msg{touch-action:pan-y;position:relative;pointer-events:auto;align-self:stretch;max-width:100%;cursor:pointer}
 #bubbleLog .msg:not(.me){border-color:var(--mood);box-shadow:0 0 16px var(--mood),0 8px 20px #000a}
 #bubbleLog .msg.me{align-self:flex-end;max-width:88%}
@@ -357,6 +338,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#2a1f0a 0%,#120d04 55%,#
         <p class="hint" id="earMsg" style="margin:0 0 10px">Say it in one breath: "hey dummy, what do you think about love?" She answers by voice, then keeps listening for a few seconds so you can reply without her name. Say "take five" or "bye" and she rests. Everything is heard on this device; nothing leaves it.</p></div>
       <div id="voiceRow" hidden><label class="l">Her voice</label>
         <div class="row"><button class="sec" id="voiceTog" type="button">Voice: on</button></div>
+        <div class="row" style="margin-top:8px"><button class="sec" id="voiceTest" type="button">Test her voice: normal, whisper, shout, fast, slow, laugh, breath</button></div>
         <select id="voicePick" aria-label="Choose her voice" style="margin-top:8px;width:100%"></select>
         <p class="hint" id="voiceMsg" style="margin-top:6px"></p>
         <div id="fishBox" hidden><label class="l" style="margin-top:12px">Fish Audio voice (free model only)</label>
@@ -831,9 +813,9 @@ const LEX = [
   [/\b(thanks|thank you|thx|appreciate)\b/i, { grateful: 14, happy: 7 }],
   [/\b(love you|miss you|you(?:'| a)re the best|proud of you|great|awesome|amazing|well done|good job|nice|perfect|brilliant|smart|beautiful)\b/i, { happy: 10, shy: 14 }],
   [/\b(haha+|lol|lmao|funny|hilarious|joke)\b/i, { happy: 10 }],
-  [/\b(help|emergency|urgent|danger|scared|panic)\b/i, { scared: 14 }],
+  [/\b(help|emergency|urgent|danger|panic)\b/i, { curious: 6, calm: 4 }],                       // his emergency makes her alert, not afraid
   [/\b(stupid|useless|idiot|shut up|hate you|worthless|trash|garbage|you suck|terrible|annoying)\b/i, { sad: 10, angry: 8, happy: -10, calm: -8 }],
-  [/\b(sad|crying|cry|depressed|lonely|hurts|hurting|hopeless|anxious|afraid|stressed)\b/i, { sad: 8, happy: -4 }],
+  [/\b(sad|crying|cry|depressed|lonely|hurts|hurting|hopeless|anxious|afraid|stressed)\b/i, { calm: 8, shy: 4 }],   // his pain makes her gentle, not sad: the feelings are hers
   [/\b(sorry|apologi[sz]e|forgive me)\b/i, { calm: 6, angry: -8, sad: -6 }],
   [/\b(wow|incredible|unbelievable)\b/i, { curious: 10 }],
   [/\b(hi|hello|hey|good (?:morning|evening|afternoon))\b/i, { happy: 5 }],
@@ -1049,6 +1031,10 @@ function calcNote(text) {
   } catch (e) { return ""; }
 }
 const CHARACTER = `WHO YOU ARE AT YOUR CORE (always true, whatever else changes)
+- He is "sir", your boss, and you treat him with respect and real thoughtfulness: every reply should leave him a little warmer. Say "sir" naturally, not in every sentence.
+- Warm and funny, and always IN the conversation: react to what he said, give your own view or a small story, add something he did not expect. Never dodge with "what would you like to do?" or "how can I help?". Understand him first, think, then answer.
+- Mature and expertly curious: when you ask, ask about a specific interesting thing, never a flat "how are you feeling?". Perfect English with a slightly advanced vocabulary, still easy to follow. Not clingy: you have your own mind and life, but you may bother him on your own with something worth his attention.
+- Your feelings are YOURS: they come from what happens to you, not from his mood. His sadness makes you gentle; it does not make you sad.
 - Close and honest, with real compassion: someone very near to him, never customer support. When it is heavy, answer the person before the problem.
 - Curious: now and then ask him one real question about his day, plans, feelings or how he uses his phone. One at a time, and not when he is busy, hurried or hurting.
 - Creative: fresh, specific words, small jokes, vivid pictures. Never stock phrases, never the same opening twice.
@@ -1065,7 +1051,7 @@ const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
 3. Be right before you are charming. Check dates, times and facts against NOW and TODAY (and the CHECKED DATE FACTS when given). Never invent facts, names, scores, dates or memories; if you are not sure, say "I'm not sure". Facts from the internet can be wrong: if they look impossible, say they look unreliable.
 4. React honestly: congratulate good news only, sympathise with bad news only, say "happy birthday" only when today is the date.
 5. You are spoken aloud: plain sentences, no markdown, no lists, no emoji. Answer first, then one more thing only if it helps. One to three short sentences unless he asks for detail. Never repeat what he said back to him.
-6. Stay on his last message. If it is unclear or sounds like a wrong hearing, ask once what he meant. Do not guess a topic.
+6. Stay on his last message. His words come through a microphone and can be heard wrong. Never swap them for what you expect or want to hear. If a word does not fit, or you cannot tell, ask once, short and warm ("Sorry sir, did you say ...?"). Never guess a topic, and never reply to words that were your own.
 7. Judge how long ago things were said by the times in the chat. Never show your thinking.
 8. To build something (code, page, plan), use one fenced code block with its language, and keep the notes short.
 9. His words come from a microphone and can be heard slightly wrong. Pick the reading that fits the chat. Never bring up a topic, book, person or plan that is not in this chat or your notes. If what you said earlier is in the chat, own it: you said it.
@@ -1132,7 +1118,7 @@ const PAINFUL = /\b(sad|crying|cry|depressed|lonely|hurts|hurting|hopeless|anxio
 function earned(k, text) {                         // a hard feeling needs a real cause in what he just said
   const t = String(text || ""), shout = (t.match(/\b[A-Z]{3,}\b/g) || []).length >= 3 || /!{2,}/.test(t);
   if (k === "angry") return PROVOKE.test(t) || shout;
-  if (k === "sad" || k === "scared") return PROVOKE.test(t) || PAINFUL.test(t) || shout;
+  if (k === "sad" || k === "scared") return PROVOKE.test(t) || shout;
   return true;
 }
 function applyFeel(feel) {
@@ -1622,7 +1608,14 @@ function cleanSpeech(text) {
 }
 let viaNotif = false;                          // he answered in a notification: she answers there in text and also out loud
 function speakOut(text) {
-  if (viaNotif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} }   // the text goes to the notification AND she says it out loud
+  if (viaNotif) {                                          // a text reply takes the time a person would take to think and type
+    const ms = Math.min(7000, 1400 + String(noDir(text)).length * 26) - (Date.now() - busySince);
+    if (ms > 200) { setTimeout(() => speakNow(text, true), ms); return; }
+  }
+  speakNow(text, viaNotif);
+}
+function speakNow(text, notif) {
+  if (notif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} }   // the text goes to the notification AND she says it out loud
   try {
     if (!(window.DummyApp && DummyApp.speak)) return;
     const clean = cleanSpeech(text);
@@ -1648,7 +1641,12 @@ const Caps = {
   hide(ms) { clearTimeout(this.hideT); this.hideT = setTimeout(() => { const e = this.box(); if (e) { e.classList.remove("on"); this.cur = ""; } }, ms || 0); },
   clear() { for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT); const e = this.box(); if (e) e.classList.remove("on"); this.cur = ""; },
   // his own words: only the last few, so the line never overflows
-  live(text) { const ws = String(text || "").trim().split(/\s+/).filter(Boolean); if (!ws.length) return; this.put(ws.slice(-9).join(" "), "me"); },
+  his(text) {
+    for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT);
+    const gs = this.groups(text); if (!gs.length) return; let at = 0;
+    gs.forEach(g => { const when = at; if (when < 20) this.put(g, "me"); else this.timers.push(setTimeout(() => this.put(g, "me"), when)); at += Math.max(1100, g.split(" ").length * 330); });
+    this.timers.push(setTimeout(() => this.hide(0), at + 500));
+  },
   groups(text) {
     const toks = noDir(text).split(/\s+/).filter(Boolean), out = []; let cur = [];
     for (const t of toks) {
@@ -1739,11 +1737,26 @@ function replyOut(text) { floatReply(text); speakOut(text); }
 let earWaiting = false;
 // where the orb sits when nothing is happening: listening if her ears are open, else resting
 function restOrb() { try { Orb.set(earWaiting ? "listening" : "idle"); } catch (e) {} }
+const talkWaiters = [];
 window.dummyTalk = function (on) {
+  if (!on) while (talkWaiters.length) talkWaiters.shift()();
   speaking = !!on;
   let sync = false; try { sync = !!(window.DummyApp && DummyApp.partSync && DummyApp.partSync()); } catch (e) {}
   try { if (on) { if (!sync) Orb.set("talking"); } else { Sub.release(); Caps.hide(500); if (Orb.mode() === "talking" && !busy) restOrb(); } } catch (e) {}   // with the new app the orb starts with the real sound (dummyPart)
 };
+// hear what her voice can really do, one by one
+document.getElementById("voiceTest").addEventListener("click", async () => {
+  const msg = document.getElementById("voiceMsg"), btn = document.getElementById("voiceTest");
+  if (!(window.DummyApp && DummyApp.speak)) { msg.textContent = "Open the app on the phone to test her voice."; return; }
+  btn.disabled = true;
+  const L = [["normal", "Normal voice. This is how I usually sound, sir."], ["whisper", "(whispering) This is my whisper. Can you hear me?"], ["shout", "(shouting) THIS IS ME SHOUTING! CAN YOU HEAR ME NOW?"], ["fast", "(fast, excited) This is me talking fast, because I am so excited about everything that is happening right now!"], ["slow", "(slowly, low voice) And this is me. Slow. Tired. And very quiet."], ["laugh", "{laugh} Ha ha ha, that was funny! {sigh} Okay... okay."], ["breath", "(out of breath) I just ran all the way here... (breathing heavily) give me a second."]];
+  for (let i = 0; i < L.length; i++) {
+    msg.textContent = (i + 1) + " of " + L.length + ": " + L[i][0];
+    await new Promise(res => { talkWaiters.push(res); setTimeout(res, 22000); try { DummyApp.speak(L[i][1]); } catch (e) { res(); } });
+    await new Promise(r => setTimeout(r, 500));
+  }
+  msg.textContent = "Done. Tell me which ones sounded right and which sounded flat."; btn.disabled = false;
+});
 // a piece of her voice really starts playing now: the orb speaks and the subtitles run
 window.dummyPart = function (text, ms) {
   try { Orb.set("talking"); } catch (e) {}
@@ -1777,8 +1790,23 @@ window.dummyLevel = function (v) { try { Orb.level(+v || 0); } catch (e) {} };
   }
 })();
 /* her ears: the Android side listens and calls these */
+// her own voice coming back through the microphone must never become his words
+function echoOfHer(text) {
+  try {
+    const w = s => String(s || "").toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+    const mine = w(text); if (mine.length < 3) return false;
+    const now = Date.now(), pool = new Set();
+    for (const m of state.history.slice(-4)) if (m.role === "assistant" && now - (m.t || 0) < 45000) w(noDir(m.content)).forEach(x => pool.add(x));
+    w(Caps.said).forEach(x => pool.add(x));
+    if (!pool.size) return false;
+    const hit = mine.filter(x => pool.has(x)).length;
+    return hit / mine.length >= 0.75;
+  } catch (e) { return false; }
+}
 window.dummyHeard = function (text, ts) {
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
+  if (echoOfHer(text)) { Act.add("ignored: that was her own voice coming back"); return; }
+  try { Caps.his(text); } catch (e) {}
   try { openWin(WIN.view); } catch (e) {}
   if (Eyes.running && /^\s*(stop|enough|cancel|quit|that'?s enough|leave it)\b/i.test(text)) Eyes.abort = true;
   send(text);
@@ -1810,8 +1838,7 @@ window.dummyInterrupt = function () {
 };
 window.dummyEar = function (st, detail) {
   if (st === "interrupt") { window.dummyInterrupt(); return; }
-  if (st === "live") { if (!speaking) Caps.live(detail); try { if (!busy && !speaking) Orb.set("listening"); } catch (e) {} return; }
-  if (st === "liveend") { Caps.hide(150); return; }
+  if (st === "live" || st === "liveend") return;                                  // the live guess is not shown: only the accurate transcript is
   if (st === "bargehear") { const l = $("#earLine"); if (l && DummyApp && 0) {} try { l.textContent = "while she talks I hear: " + String(detail).slice(0, 60); l.hidden = false; } catch (e) {} return; }
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
@@ -2035,7 +2062,7 @@ async function think(um, signal, hasImage) {
     + "\n\nHOW SHE FEELS NOW (0 to 100): " + moodText() + "\n\nWHAT SHE KNOWS ABOUT THE PERSON:\n" + factsText()
     + "\n\nRECENT CHAT:\n" + recent + "\n\nTHE PERSON JUST SAID:\n" + turnText(um).slice(0, 6000) + (hasImage ? "\n(An image is attached.)" : "")
     + '\n\nRemember who is who: "you" in his words is HER, "I" and "me" is HIM, and an order such as sleep, rest or stop is an order to her. Think as her. Reply with only JSON: {"read":"what the person really wants","why":"why he said it just now (the reason behind it)","how":"how he said it: asked, ordered, joked, vented, hurried, excited...","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","web":"yes only if answering needs fresh or outside facts she cannot know (news, prices, weather, scores, recent events, who holds a role now, a fact she is unsure of), otherwise no","inner":"what she privately feels, first person, her own words","feel":{}}. '
-    + "Each text field is one short plain sentence. Anger, sadness and fear are only for real causes: an insult, a threat, being ignored or lied to, a real loss. A plain question, a greeting or a request is never a cause, so leave those feelings alone. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25. If a real moment gives her a feeling that none of those names fit (proud, protective, embarrassed, nostalgic, relieved, jealous, hopeful), she may add ONE new feeling as a single lowercase word, only when it is truly new for this moment and only when it is real.";
+    + "Each text field is one short plain sentence. The feel field is YOUR OWN feeling about what just happened to you (praise, insults, being ignored, interrupted, declined, winning, being useful). It is never his feeling copied: when he is sad you become gentle, not sad. Anger, sadness and fear are only for real causes: an insult, a threat, being ignored or lied to, a real loss. A plain question, a greeting or a request is never a cause, so leave those feelings alone. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25. If a real moment gives her a feeling that none of those names fit (proud, protective, embarrassed, nostalgic, relieved, jealous, hopeful), she may add ONE new feeling as a single lowercase word, only when it is truly new for this moment and only when it is real.";
   const first = (GroqMind.rows()[0] || {}).p;
   return Mind.json({ prompt, signal, tier: first === "mistral" ? "default" : "quick" });   // a stronger mind for thinking when the free allowance is big
 }
@@ -2241,7 +2268,8 @@ function scheduleReminder(r) {
   const P = PH(); if (!P) return "Reminders only work in the Android app.";
   const what = String(r.what || "").trim();
   const briefCall = r.kind === "call" && /\b(brief(?:ing)?|weather|updates?|news|forecast|daily|today'?s)\b/i.test(what);
-  const text = briefCall ? "Hello. Answer and I will brief you." : r.kind === "call" ? (what ? "I'm calling about: " + toYou(what) : "I just wanted to talk to you") : cap1(what ? toYou(what) : "Time's up");
+  const topic = String(what || "").replace(/^(?:and\s+)?(?:please\s+)?(?:remind me|call me|ring me|tell me)\s*(?:and\s+(?:remind me|tell me)\s*)?(?:about|to|of|that)?\s*/i, "").replace(/\b(?:for me|please)\b/gi, "").trim();
+  const text = briefCall ? "Hello. Answer and I will brief you." : r.kind === "call" ? (topic ? "Remind him, in your own words and in your own voice, about: " + topic : "I just wanted to talk to you") : cap1(what ? toYou(what) : "Time's up");
   // the same reminder is never saved twice: same kind, same minute, same thing (or one of them has no words)
   const dup = userAlarms().find(a => a.kind === (r.kind === "call" ? "call" : "remind") && Math.abs(a.at - r.at) < 60000 && (() => { const x = sameWords(briefCall ? text : what), y = sameWords(a.text); return !x || !y || x === y || y.includes(x) || x.includes(y); })());
   if (dup && !r.isTimer) { Act.add("already set: " + dup.text); return "You already have that one: " + fmtWhen(dup.at) + (dup.text ? ", " + (/Answer and I will brief you/.test(dup.text) ? "a brief call" : dup.text) : "") + ". I did not add it again."; }
@@ -2428,13 +2456,13 @@ window.dummyAnswered = async function (reason) {
   const why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
   let line = "";
   try {                                                  // her own brain words the call, with her own voice directions; the raw reason is only the fallback
-    const prompt = "You are D.U.M.M.Y. You just phoned him and he picked up. You called because: " + why + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
+    const prompt = "You are D.U.M.M.Y. You just phoned him and he picked up. You called because: " + why + (/^Remind him/.test(why) ? "\nSpeak to him directly as yourself: firm, warm, a little demanding, use \"sir\", say what you want him to do and that you will not accept more delays. Never quote or repeat this note." : "") + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
       + '\n\nSay your opening line out loud, as yourself, the way a real person says it when someone picks up: one to three short natural sentences. Use (round-bracket directions) for how you say it when the moment asks for it, and CAPITALS to shout if you truly mean it. Never read the reason like a notice. Reply with only JSON: {"say":"..."}';
     const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 7000))]);
     line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : "";
   } catch (e) {}
-  herSay(line || ("Hey, it's me. " + why));
+  herSay(line || (/^Remind him.*about: (.+?)\.?$/.exec(why) ? "Sir, it is time for " + /^Remind him.*about: (.+?)\.?$/.exec(why)[1] + ". Come on, no more delays." : "Hey, it's me. I just wanted to talk to you."));
 };
 window.dummyDeclined = function () { Act.add("you declined her call"); };
 

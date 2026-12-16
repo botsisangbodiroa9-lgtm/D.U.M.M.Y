@@ -529,6 +529,7 @@ class Ear(
         if (text == null) { say("error", "Hearing failed: " + (if (whyFail.isEmpty()) "no answer from Groq and the offline ears are not ready" else whyFail)); kickCarry(); return }
         var w = norm(text)
         if (w.isEmpty() || w.joinToString(" ") in PHANTOM || Regex("^[\\[(*].*[\\])*]$").matches((text ?: "").trim())) { say("ignored", ""); kickCarry(); return }
+        if (isHerEcho(w)) { say("ignored", ""); kickCarry(); return }        // that was her own voice coming back through the mic
         val shown = w.joinToString(" ")
         if (wasRest) {
             val after = withoutWake(w)
@@ -613,6 +614,13 @@ class Ear(
     private fun isHerOwn(w: List<String>): Boolean {
         val ours = norm(speaker.currentText).toSet()
         return w.take(2).filter { it in BARGE_CORE }.any { it in ours }
+    }
+    private fun isHerEcho(w: List<String>): Boolean {
+        if (w.size < 3) return false
+        val now = System.currentTimeMillis(); val pool = HashSet<String>()
+        for ((t, s) in speaker.recentSpoken) if (now - t < 40000) pool.addAll(norm(s))
+        if (pool.isEmpty()) return false
+        return w.count { it in pool }.toDouble() / w.size >= 0.75
     }
     private fun isBarge(w: List<String>): Boolean = w.size in 1..5 && w.all { it in BARGE_VOCAB } && w.any { it in BARGE_CORE }
 
@@ -730,7 +738,7 @@ class Ear(
 
     // she must not hear herself: the microphone stays open but the sound is thrown away
     fun onSpeakStart() { paused = true }
-    fun onSpeakEnd() { main.postDelayed({ if (!speaker.busy) paused = false }, 700) }
+    fun onSpeakEnd() { main.postDelayed({ if (!speaker.busy) paused = false }, 1100) }
 
     fun shutdown() {
         main.removeCallbacksAndMessages(null)

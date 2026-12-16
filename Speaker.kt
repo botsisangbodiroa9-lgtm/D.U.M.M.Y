@@ -60,6 +60,8 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     @Volatile var onLevel: (Float) -> Unit = { }
     private var vis: android.media.audiofx.Visualizer? = null
     private var phoneText = ""
+    val recentSpoken = java.util.concurrent.ConcurrentLinkedDeque<Pair<Long, String>>()     // what she said lately, so her own voice is never mistaken for his
+    private fun remember(t: String) { recentSpoken.addLast(System.currentTimeMillis() to EdgeTts.DIRECTION.replace(t, " ")); while (recentSpoken.size > 8) recentSpoken.pollFirst() }
     @Volatile var currentText = ""                    // what she is saying right now (the ears use it so her own voice never interrupts her)
 
     private fun startVis(session: Int) {
@@ -349,7 +351,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
             mp.prepare()
             player = mp
             mp.start()
-            currentText = text
+            currentText = text; remember(text)
             onPart(text, mp.duration)                      // the sound is really playing now: subtitles and orb start now
             startVis(mp.audioSessionId)
         } catch (e: Exception) {
@@ -363,7 +365,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
         lastUtt = "dummy-" + System.nanoTime()
-        phoneText = EdgeTts.DIRECTION.replace(text, " "); currentText = phoneText
+        phoneText = EdgeTts.DIRECTION.replace(text, " "); currentText = phoneText; remember(text)
         t.speak(EdgeTts.DIRECTION.replace(text, " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 
