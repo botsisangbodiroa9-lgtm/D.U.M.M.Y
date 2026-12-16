@@ -46,7 +46,7 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
-        private const val END_CHUNKS = 24                    // 3 s of quiet: she listens one way until you are really done ends what you said: she never cuts in on a pause
+        private const val END_CHUNKS = 12                    // 1.5 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
         private const val CARRY_MS = 1_800L                  // wait this long after a hanging sentence
@@ -526,10 +526,10 @@ class Ear(
         val fast = quick(all.joinToString(" "))                  // simple phone jobs are done here at once, no waiting for the brain
         if (fast != null) { main.removeCallbacks(flushTask); say("heard", all.joinToString(" ")); speaker.speak(fast, force = true); return }
         val unfinished = !text.trimEnd().let { it.endsWith(".") || it.endsWith("?") || it.endsWith("!") } && all.size >= 3
-        if (hanging(all)) {                                              // "tell me about..." wait for the rest
+        if (hanging(all) || unfinished) {                                // "tell me about..." or a sentence with no ending: wait a little for the rest
             carry = all
             say("hear", all.joinToString(" "))
-            main.removeCallbacks(flushTask); main.postDelayed(flushTask, CARRY_MS)
+            main.removeCallbacks(flushTask); main.postDelayed(flushTask, if (hanging(all)) CARRY_MS else 900L)
             return
         }
         send(all.joinToString(" "))

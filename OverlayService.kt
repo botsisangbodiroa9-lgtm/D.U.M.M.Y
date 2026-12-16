@@ -296,6 +296,9 @@ class OverlayService : Service() {
 
     private fun arm(ms: Long) { main.removeCallbacks(hideTask); main.postDelayed(hideTask, ms) }
 
+    // how loud she is right now (0..1): the floating orb moves with her real voice
+    fun level(v: Float) { if (pageReady && attached) main.post { web?.evaluateJavascript("window.setLevel&&setLevel($v)", null) } }
+
     private fun setMode(m: String) {
         curMode = m
         if (pageReady) web?.evaluateJavascript("window.setOrb&&setOrb('$m')", null)

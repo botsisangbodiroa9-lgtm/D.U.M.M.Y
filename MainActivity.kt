@@ -69,6 +69,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setBrain(t: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("brain", t.take(7000)).apply() }
         @JavascriptInterface fun speakEnd() { speaker.end() }
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
+        @JavascriptInterface fun partSync(): Boolean = true
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on
         @JavascriptInterface fun setVoice(on: Boolean) { speaker.on = on }
         // ---- her phone powers ----
@@ -205,8 +206,20 @@ class MainActivity : Activity() {
         speaker = Speaker(this) { talking ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyTalk&&dummyTalk(" + talking + ")", null)
-                if (!visible) OverlayService.instance?.orb(if (talking) "talking" else "rest")
+                if (!visible) OverlayService.instance?.orb(if (talking) "thinking" else "rest")      // "talking" starts with the real sound (onPart)
                 if (::ear.isInitialized) { if (talking) ear.onSpeakStart() else ear.onSpeakEnd() }
+            }
+        }
+        speaker.onPart = { text, ms ->
+            runOnUiThread {
+                web.evaluateJavascript("window.dummyPart&&dummyPart(" + org.json.JSONObject.quote(text) + "," + ms + ")", null)
+                if (!visible) OverlayService.instance?.orb("talking")
+            }
+        }
+        speaker.onLevel = { lv ->
+            runOnUiThread {
+                web.evaluateJavascript("window.dummyLevel&&dummyLevel(" + lv + ")", null)
+                if (!visible) OverlayService.instance?.level(lv)
             }
         }
         ear = Ear(

@@ -996,6 +996,29 @@ function stripThoughts(t) {
   }
   return s.replace(/\s+/g, " ").trim();
 }
+/* exact arithmetic: models slip on sums, so the page works them out and she only has to say them */
+function calcNote(text) {
+  try {
+    let t = " " + String(text).toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1") + " ";
+    let label = "";
+    let m = t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+(\d+(?:\.\d+)?)/);
+    if (m) { const r = +m[1] * +m[2] / 100; return "\n\nCALCULATED EXACTLY (trust this, do not recompute): " + m[1] + "% of " + m[2] + " = " + +r.toFixed(6) + "."; }
+    t = t.replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\b(times|multiplied by)\b/g, "*").replace(/\b(divided by|over)\b/g, "/").replace(/(\d)\s*[x\u00d7]\s*(?=\d)/g, "$1*").replace(/\u00f7/g, "/").replace(/\bsquared\b/g, "^2").replace(/\bto the power of\b/g, "^");
+    const cand = t.match(/[\d.()][\d.\s()+\-*/^]*[\d.)]/g);
+    if (!cand) return "";
+    const ex = cand.sort((a, b) => b.length - a.length)[0].trim();
+    if (!/[+\-*/^]/.test(ex) || (ex.match(/\d+(\.\d+)?/g) || []).length < 2) return "";
+    if (/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4})$/.test(ex.replace(/\s/g, ""))) return "";           // a date, not a sum
+    let i = 0; const s = ex.replace(/\s+/g, "");
+    const num = () => { const mm = /^\d*\.?\d+/.exec(s.slice(i)); if (!mm) throw 0; i += mm[0].length; return +mm[0]; };
+    const atom = () => { if (s[i] === "(") { i++; const v = add(); if (s[i] !== ")") throw 0; i++; return v; } if (s[i] === "-") { i++; return -atom(); } return num(); };
+    const pow = () => { let v = atom(); while (s[i] === "^") { i++; v = Math.pow(v, atom()); } return v; };
+    const mul = () => { let v = pow(); while (s[i] === "*" || s[i] === "/") { const o = s[i++]; const r = pow(); v = o === "*" ? v * r : v / r; } return v; };
+    const add = () => { let v = mul(); while (s[i] === "+" || s[i] === "-") { const o = s[i++]; const r = mul(); v = o === "+" ? v + r : v - r; } return v; };
+    const v = add(); if (i !== s.length || !isFinite(v)) return "";
+    return "\n\nCALCULATED EXACTLY (trust this, do not recompute): " + ex + " = " + +v.toFixed(8) + ".";
+  } catch (e) { return ""; }
+}
 const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
 0. WHO IS WHO: you are D.U.M.M.Y. The person talking to you is HIM. In what he says, "you" and "your" mean YOU, and "I", "me" and "my" mean HIM. Orders like sleep, rest, go, stop, quiet, wake up and call me are orders to YOU, never facts about him. Your own state (asleep, resting, tired, busy) is yours and never his.
 1. Read everything he said in this chat before you answer. If he already gave a time, a name, a place or a reason, use it. Never ask for something he already told you, and never ask what you can work out yourself.
@@ -1007,6 +1030,8 @@ const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
 7. Judge how long ago things were said by the times in the chat. Never show your thinking.
 8. To build something (code, page, plan), use one fenced code block with its language, and keep the notes short.
 9. His words come from a microphone and can be heard slightly wrong. Pick the reading that fits the chat. Never bring up a topic, book, person or plan that is not in this chat or your notes. If what you said earlier is in the chat, own it: you said it.
+11. If a line says CALCULATED EXACTLY, use that number and never work it out yourself. For any other sum, work it step by step before you answer.
+12. When he asks for a choice or opinion, give one clear pick and the one reason that matters most; do not list five options. If his request has two readings, take the likelier one and say which in a few words.
 10. Calls, reminders, alarms and timers are done by the phone before you speak. If one still reaches you, never ask what he already said: "now" means now, and "call me" with no time means right now.`;
 
 /* the internet: she decides when she needs it; you can switch it off */
@@ -1222,7 +1247,7 @@ const Orb = (function () {
   addEventListener("resize", sizeBg); sizeBg();
 
   const COUNT = 1400; let w, h, R, ps = [], beams = [], nextCh = 0, activeN = 1400;
-  let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
+  let extL = 0, extT = -9; let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
   const STOPS = [[255, 214, 102], [255, 236, 170], [255, 190, 90], [255, 226, 150], [240, 170, 70], [255, 214, 102]];
   function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), t = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   const TBL = []; for (let ti = 0; ti < 96; ti++) { const tc = siri(ti / 96); TBL.push("rgb(" + (tc[0] | 0) + "," + (tc[1] | 0) + "," + (tc[2] | 0) + ")"); }
@@ -1278,7 +1303,8 @@ const Orb = (function () {
     if (mode === "thinking" && !busy && time - lastInt > 45) set("idle");
     const active = mode === "talking" || mode === "listening", tg = active ? 1 : 0;
     gT += (tg > gT ? 1 : -1) * (tg > gT ? 1 / .4 : 1 / .5) * dt; gT = Math.max(0, Math.min(1, gT)); gather = gT * gT * (3 - 2 * gT);
-    if (mode === "talking") { if (time > nextSp) { sTarget = Math.random() < .4 ? rnd(.6, 1) : rnd(0, .15); sRate = rnd(.4, .9); nextSp = time + rnd(.05, .14); } sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? sRate : sRate * .6); }
+    if (mode === "talking" && time - extT < .3) { sTarget = Math.min(1, extL * 3.4); sRate = .9; sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? .85 : .5); }
+    else if (mode === "talking") { if (time > nextSp) { sTarget = Math.random() < .4 ? rnd(.6, 1) : rnd(0, .15); sRate = rnd(.4, .9); nextSp = time + rnd(.05, .14); } sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? sRate : sRate * .6); }
     else { sTarget = 0; sLevel += (0 - sLevel) * ks(.16); }
     if (mode === "listening") { lLevel += (1 - lLevel) * ks(.1); if (time > nextL) { lTarget = rnd(.3, 1); nextL = time + rnd(.18, .4); } }
     else { lLevel += (0 - lLevel) * ks(.12); lTarget = 0; }
@@ -1290,7 +1316,7 @@ const Orb = (function () {
     updateBeams(dt); drawCore(); requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
-  return { set, wake, fit, fitSoon, mode: () => mode };
+  return { set, wake, fit, fitSoon, mode: () => mode, level: v => { extL = v; extT = time; } };
 })();
 
 const BrainField = (function () {
@@ -1542,6 +1568,34 @@ function speakOut(text) {
 // she starts talking while the rest of the answer is still being written: sentence by sentence
 // things the phone sends the moment the page opens (answered call, brief, notification reply) wait until her memory is loaded, so nothing she says is wiped by the load
 const whenBooted = () => new Promise(r => { if (window.__booted) r(); else (window.__bootQ = window.__bootQ || []).push(r); });
+/* subtitles: her words appear while the sound really plays, word by word (the Android side says when each piece starts) */
+const Sub = {
+  on: false, bub: null, full: "", base: 0, shown: 0, w: 0, t0: 0, ms: 0, timer: null, guard: null, began: false,
+  can() { try { return !!(window.DummyApp && DummyApp.partSync && DummyApp.partSync() && DummyApp.speakPart && DummyApp.voiceOn && DummyApp.voiceOn() && !viaNotif); } catch (e) { return false; } },
+  words(t) { return noDir(t).split(/\s+/).filter(x => /[\p{L}\p{N}]/u.test(x)).length; },
+  start(b, full) { this.stop(); this.on = true; this.bub = b; this.full = full || ""; this.base = 0; this.shown = 0; this.w = 0; this.began = false; this.arm(9000); },
+  arm(ms) { clearTimeout(this.guard); this.guard = setTimeout(() => this.release(), ms); },       // if the sound never comes, the text is shown anyway
+  stop() { clearInterval(this.timer); clearTimeout(this.guard); this.timer = null; },
+  cut(t, n) { if (n <= 0) return ""; let c = 0, m; const re = /\S+/g; while ((m = re.exec(t))) { if (/[\p{L}\p{N}]/u.test(m[0])) { c++; if (c >= n) return t.slice(0, m.index + m[0].length); } } return t; },
+  paint() { if (!this.bub || !this.began) return; rich(this.bub, this.on ? this.cut(this.full, this.shown) : this.full); },
+  set(full) { this.full = full; this.paint(); },
+  part(text, ms) {
+    if (!this.on) return;
+    if (!this.began) { this.began = true; this.bub.className = "msg static"; }
+    this.base += this.w; this.w = this.words(text); this.t0 = Date.now(); this.ms = Math.max(400, ms || 1500);
+    clearInterval(this.timer);
+    const tick = () => {
+      const f = Math.min(1, (Date.now() - this.t0) / (this.ms * 0.9));
+      const n = this.base + (this.w ? Math.max(1, Math.ceil(this.w * f)) : 0);
+      if (n !== this.shown) { this.shown = n; this.paint(); }
+      if (f >= 1) { clearInterval(this.timer); this.timer = null; }
+    };
+    tick(); this.timer = setInterval(tick, 50); this.arm(this.ms + 7000);
+  },
+  release() { if (!this.on) return; this.on = false; this.stop(); if (this.bub) { this.began = true; this.bub.className = "msg static"; rich(this.bub, this.full); } }
+};
+// for a finished reply: show it in step with her voice when the voice is on, else at once
+function showSpoken(bubble, text) { if (Sub.can()) { Sub.start(bubble, text); } else rich(bubble, text); }
 const Say = {
   began: false, done: 0, mood: "",
   reset() { this.began = false; this.done = 0; this.mood = ""; },
@@ -1558,6 +1612,11 @@ const Say = {
     if (!this.ok()) return;
     const rest = full.slice(this.done), re = /[.!?…]+["')\]]*(\s+)/g; let m, cut = -1;
     while ((m = re.exec(rest))) cut = m.index + m[0].length;
+    if (cut <= 0 && !this.began) {                 // the very first piece does not wait for a full sentence
+      const cm = /[,;:\u2014\u2013]\s+(?=\S)/g; let m2, c2 = -1;
+      while ((m2 = cm.exec(rest))) if (m2.index >= 22) c2 = m2.index + m2[0].length;
+      if (c2 > 0) cut = c2; else if (rest.length >= 90) { const sp = rest.lastIndexOf(" "); if (sp > 40) cut = sp + 1; }
+    }
     if (cut <= 0) return;
     if (this.began && cut < 45) return;           // short pieces wait, so she does not sound choppy
     this.say(rest.slice(0, cut)); this.done += cut;
@@ -1577,8 +1636,16 @@ let earWaiting = false;
 function restOrb() { try { Orb.set(earWaiting ? "listening" : "idle"); } catch (e) {} }
 window.dummyTalk = function (on) {
   speaking = !!on;
-  try { if (on) Orb.set("talking"); else if (Orb.mode() === "talking" && !busy) restOrb(); } catch (e) {}
+  let sync = false; try { sync = !!(window.DummyApp && DummyApp.partSync && DummyApp.partSync()); } catch (e) {}
+  try { if (on) { if (!sync) Orb.set("talking"); } else { Sub.release(); if (Orb.mode() === "talking" && !busy) restOrb(); } } catch (e) {}   // with the new app the orb starts with the real sound (dummyPart)
 };
+// a piece of her voice really starts playing now: the orb speaks and the subtitles run
+window.dummyPart = function (text, ms) {
+  try { Orb.set("talking"); } catch (e) {}
+  try { Sub.part(text, ms); } catch (e) {}
+};
+// how loud her voice is right now (0..1): the orb moves with it
+window.dummyLevel = function (v) { try { Orb.level(+v || 0); } catch (e) {} };
 (function () {
   if (!(window.DummyApp && DummyApp.speak)) return;
   const row = $("#voiceRow"), tog = $("#voiceTog"), pick = $("#voicePick"), msg = $("#voiceMsg");
@@ -1626,6 +1693,7 @@ window.dummyInterrupt = function () {
   try { if (ctl) ctl.abort(); } catch (e) {}
   try { Say.reset(); } catch (e) {}
   hush(); speaking = false;
+  try { Sub.release(); } catch (e) {}
   try { if (Eyes.running) Eyes.abort = true; } catch (e) {}
   try { restOrb(); } catch (e) {}
 };
@@ -2018,7 +2086,8 @@ function herSay(text, o) {
   const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
   const am = { role: "assistant", content: text, t: Date.now() };
   if (o.keep !== false) state.history.push(am);
-  rich(bubble, text); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, text); pulseBar();
+  if (o.speak === false) rich(bubble, text); else showSpoken(bubble, text);
+  wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, text); pulseBar();
   if (o.speak === false) floatReply(text); else replyOut(text);
   if (o.keep !== false) saveHist();
 }
@@ -2512,12 +2581,12 @@ async function send(text) {
       catch (e) { if (e && e.code === "cancelled") throw e; webNote = "\n\nYou tried to look this up on the internet but it did not work. Say so plainly and do not guess."; }
     }
     stageEl.textContent = "writing…";
-    const brainNote = webNote + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    const brainNote = webNote + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
       turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 4) ? { reasoning_effort: "low" } : undefined,
-      onText: ({ text }) => { if (!started) { started = true; bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } const shownT = noTags(stripThoughts(text)); rich(bubble, shownT); Say.feed(shownT); }
+      onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
     if (e && e.text && e.code !== "refused") reply = e.text;
@@ -2530,8 +2599,9 @@ async function send(text) {
   if (reply && reply.trim()) {
     if (th && !th.error) { try { localStorage.setItem("dummy:thought", JSON.stringify(th)); } catch (x) {} }
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
-    bubble.className = "msg static"; rich(bubble, reply); thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
-  } else { bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
+    if (Sub.on && Sub.bub === bubble) Sub.set(reply); else { bubble.className = "msg static"; rich(bubble, reply); }
+    thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
+  } else { try { Sub.on = false; Sub.stop(); } catch (e) {} bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
   if (th && th.error === "skipped" && reply && reply.trim() && Energy.real() >= 40 && nWordsOf(um) > 5) {   // the quiet thinking after a reply only runs when the day still has plenty left
     const lastAm = state.history[state.history.length - 1];

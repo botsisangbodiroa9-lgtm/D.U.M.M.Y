@@ -55,6 +55,32 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     @Volatile private var gen = 0
     @Volatile private var lastUtt = ""
 
+    // the page is told the moment each piece really starts (with its length), and how loud she is right now
+    @Volatile var onPart: (String, Int) -> Unit = { _, _ -> }
+    @Volatile var onLevel: (Float) -> Unit = { }
+    private var vis: android.media.audiofx.Visualizer? = null
+    private var phoneText = ""
+
+    private fun startVis(session: Int) {
+        stopVis()
+        try {
+            val v = android.media.audiofx.Visualizer(session)
+            v.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[0]
+            v.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(vz: android.media.audiofx.Visualizer?, wf: ByteArray?, rate: Int) {
+                    if (wf == null || wf.isEmpty()) return
+                    var s = 0.0
+                    for (b in wf) { val x = (b.toInt() and 0xFF) - 128; s += x * x }
+                    onLevel((Math.sqrt(s / wf.size) / 128.0).toFloat())
+                }
+                override fun onFftDataCapture(vz: android.media.audiofx.Visualizer?, fft: ByteArray?, rate: Int) { }
+            }, android.media.audiofx.Visualizer.getMaxCaptureRate(), true, false)
+            v.enabled = true
+            vis = v
+        } catch (e: Throwable) { vis = null }
+    }
+    private fun stopVis() { try { vis?.enabled = false; vis?.release() } catch (e: Throwable) { }; vis = null }
+
     // true from the moment she is asked to speak until the last sound ends
     @Volatile var busy = false
 
@@ -85,7 +111,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                 t.setPitch(1.05f)
                 t.setSpeechRate(0.98f)
                 t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) { }
+                    override fun onStart(utteranceId: String?) { if (utteranceId == lastUtt) { val t = phoneText; main.post { onPart(t, maxOf(700, t.trim().split(" ").size * 340)) } } }
                     override fun onDone(utteranceId: String?) { if (utteranceId == lastUtt) { val g = gen; main.post { next(g) } } }
                     override fun onStop(utteranceId: String?, interrupted: Boolean) { }
                     @Deprecated("Deprecated in Java")
@@ -317,11 +343,13 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
                     .build()
             )
             mp.setDataSource(f.path)
-            mp.setOnCompletionListener { m -> m.release(); if (player === m) player = null; next(mine) }
-            mp.setOnErrorListener { m, _, _ -> m.release(); if (player === m) player = null; next(mine); true }
+            mp.setOnCompletionListener { m -> stopVis(); try { m.release() } catch (e: Exception) { }; if (player === m) player = null; next(mine) }
+            mp.setOnErrorListener { m, _, _ -> stopVis(); try { m.release() } catch (e: Exception) { }; if (player === m) player = null; next(mine); true }
             mp.prepare()
             player = mp
             mp.start()
+            onPart(text, mp.duration)                      // the sound is really playing now: subtitles and orb start now
+            startVis(mp.audioSessionId)
         } catch (e: Exception) {
             note = "Could not play the voice (" + (e.message ?: "unknown") + "), so she used the phone voice."
             phonePart(text, mine)
@@ -333,10 +361,12 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
         lastUtt = "dummy-" + System.nanoTime()
+        phoneText = EdgeTts.DIRECTION.replace(text, " ")
         t.speak(EdgeTts.DIRECTION.replace(text, " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 
     private fun stopSound() {
+        stopVis()
         try { player?.release() } catch (e: Exception) { }
         player = null
         tts?.stop()

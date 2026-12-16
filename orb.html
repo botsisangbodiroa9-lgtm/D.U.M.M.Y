@@ -37,7 +37,7 @@ const Orb = (function () {
   function set(s) { if (!LBL[s]) return; mode = s; label.textContent = LBL[s]; label.className = CLS[s]; }
   const cv = document.getElementById("field"), ctx = cv.getContext("2d");
   const COUNT = 1400; let w, h, R, ps = [], beams = [], nextCh = 0, activeN = 1400;
-  let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
+  let extL = 0, extT = -9; let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
   const STOPS = [[255, 214, 102], [255, 236, 170], [255, 190, 90], [255, 226, 150], [240, 170, 70], [255, 214, 102]];
   function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), t = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   const TBL = []; for (let ti = 0; ti < 96; ti++) { const tc = siri(ti / 96); TBL.push("rgb(" + (tc[0] | 0) + "," + (tc[1] | 0) + "," + (tc[2] | 0) + ")"); }
@@ -92,7 +92,8 @@ const Orb = (function () {
     if (ema > .022) { slowT += dt; if (slowT > 1.5 && activeN > 700) { activeN = Math.floor(activeN * .85); slowT = 0; } } else slowT = 0;
     const active = mode === "talking" || mode === "listening", tg = active ? 1 : 0;
     gT += (tg > gT ? 1 : -1) * (tg > gT ? 1 / .4 : 1 / .5) * dt; gT = Math.max(0, Math.min(1, gT)); gather = gT * gT * (3 - 2 * gT);
-    if (mode === "talking") { if (time > nextSp) { sTarget = Math.random() < .4 ? rnd(.6, 1) : rnd(0, .15); sRate = rnd(.4, .9); nextSp = time + rnd(.05, .14); } sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? sRate : sRate * .6); }
+    if (mode === "talking" && time - extT < .3) { sTarget = Math.min(1, extL * 3.4); sRate = .9; sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? .85 : .5); }
+    else if (mode === "talking") { if (time > nextSp) { sTarget = Math.random() < .4 ? rnd(.6, 1) : rnd(0, .15); sRate = rnd(.4, .9); nextSp = time + rnd(.05, .14); } sLevel += (sTarget - sLevel) * ks(sTarget > sLevel ? sRate : sRate * .6); }
     else { sTarget = 0; sLevel += (0 - sLevel) * ks(.16); }
     if (mode === "listening") { lLevel += (1 - lLevel) * ks(.1); if (time > nextL) { lTarget = rnd(.3, 1); nextL = time + rnd(.18, .4); } }
     else { lLevel += (0 - lLevel) * ks(.12); lTarget = 0; }
@@ -103,7 +104,8 @@ const Orb = (function () {
     updateBeams(dt); drawCore(); requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
-  return { set };
+  return { set, level: v => { extL = v; extT = time; } };
 })();
 window.setOrb = Orb.set;
+window.setLevel = Orb.level;
 </script></body></html>
