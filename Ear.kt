@@ -210,6 +210,9 @@ class Ear(
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 32000))
             // let the phone lift quiet voices too
             try { android.media.audiofx.AutomaticGainControl.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
+            // her own voice from the speaker must not drown yours: echo cancelling and noise removal, where the phone has them
+            try { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
+            try { if (android.media.audiofx.NoiseSuppressor.isAvailable()) android.media.audiofx.NoiseSuppressor.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
             rec.startRecording()
             if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 rec.release(); wakeRec.close()
@@ -218,7 +221,8 @@ class Ear(
             running = true; paused = false
             mode = "rest"
             val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"wait\", \"hold on\", \"hush\", \"stop it\", \"stop talking\", \"silence\", \"[unk]\"]")
-            val t = Thread { loop(rec, wakeRec, cmdRec) }
+            val liveRec = Recognizer(m, 16000.0f)            // free words: live subtitles of what you say, and the interrupt words while she talks
+            val t = Thread { loop(rec, wakeRec, cmdRec, liveRec) }
             worker = t; t.start()
             say("wake", "")
         } catch (e: Exception) {
@@ -260,7 +264,8 @@ class Ear(
     }
 
     // The sound thread. It cuts the sound into sentences by loudness (quiet for ~1.4 s = sentence over).
-    private fun loop(rec: AudioRecord, wakeRec: Recognizer, cmdRec: Recognizer) {
+    private fun loop(rec: AudioRecord, wakeRec: Recognizer, cmdRec: Recognizer, liveRec: Recognizer) {
+        var lastLive = ""
         var sleepSeen = false
         val buf = ByteArray(CHUNK)
         val pre = java.util.ArrayDeque<ByteArray>()
@@ -273,22 +278,34 @@ class Ear(
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
-                if (paused || mode == "off") {                // she is talking: forget everything
-                    inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); pre.clear(); wakeSeen = false
-                    // ...but one thing still gets through: "stop", "wait", "hold on" cuts her off at once.
-                    // Only a whole short sentence made of those words counts, so her own voice cannot trigger it.
+                if (paused || mode == "off") {                // she is talking: forget everything...
+                    inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false
+                    // ...except you: "stop", "wait", "hold on", "pause", "seriously", "dummy" cut her off at once, and what you say next is kept
                     if (mode == "awake" && speaker.busy) {
-                        if (!bargeOn) { cmdRec.reset(); bargeOn = true; lastPart = ""; partRun = 0 }
-                        val fin = cmdRec.acceptWaveForm(buf, n)
-                        val j = if (fin) cmdRec.result else cmdRec.partialResult
+                        val chunk = amplify(buf.copyOf(n), 2.5)
+                        pre.addLast(chunk); while (pre.size > 14) pre.removeFirst()
+                        if (!bargeOn) { liveRec.reset(); bargeOn = true; lastPart = ""; partRun = 0 }
+                        val fin = liveRec.acceptWaveForm(chunk, chunk.size)
+                        val j = if (fin) liveRec.result else liveRec.partialResult
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
                         val ws = norm(t)
-                        if (isBarge(ws)) {
+                        if (ws.isNotEmpty()) main.post { say("bargehear", t) }
+                        if (isBargeStart(ws) && !isHerOwn(ws)) {
                             if (fin) partRun = 99 else if (t == lastPart) partRun++ else partRun = 1
                             lastPart = t
-                            if (partRun >= 2) { bargeOn = false; cmdRec.reset(); interrupt() }
+                            if (partRun >= 2) {
+                                bargeOn = false
+                                interruptedAt = System.currentTimeMillis()
+                                interrupt()
+                                // keep going as a normal sentence, with the words said so far, so nothing you say is lost
+                                inSeg = true; speechOn = true; quiet = 0; loudRun = 2; wakeSeen = false; sleepSeen = false
+                                seg.reset(); for (c in pre) seg.write(c)
+                                cmdRec.reset(); for (c in pre) cmdRec.acceptWaveForm(c, c.size)
+                                pre.clear(); lastLive = ""
+                                continue
+                            }
                         } else { lastPart = ""; partRun = 0 }
-                    } else bargeOn = false
+                    } else { bargeOn = false; pre.clear() }
                     continue
                 }
                 bargeOn = false
@@ -306,7 +323,7 @@ class Ear(
                         inSeg = true; speechOn = true; quiet = 0; wakeSeen = false
                         seg.reset(); for (c in pre) seg.write(c)
                         if (mode == "rest") { wakeRec.reset(); for (c in pre) wakeRec.acceptWaveForm(c, c.size) }
-                        if (mode == "awake") { sleepSeen = false; cmdRec.reset(); for (c in pre) cmdRec.acceptWaveForm(c, c.size) }
+                        if (mode == "awake") { sleepSeen = false; cmdRec.reset(); for (c in pre) cmdRec.acceptWaveForm(c, c.size); liveRec.reset(); lastLive = ""; for (c in pre) liveRec.acceptWaveForm(c, c.size) }
                         pre.clear()
                         if (mode == "awake") main.post { if (mode == "awake") say("hear", "") }
                     }
@@ -318,6 +335,11 @@ class Ear(
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
                         if (t.split(" ").any { WAKE.matches(it) } || Regex("\\b(wake up|come back|are you there|you there)\\b").containsMatchIn(t)) wakeSeen = true      // no orb yet: it shows only when Whisper confirms her name
                     }
+                    if (mode == "awake") {                               // live subtitles: what you say appears while you say it
+                        val jl = if (liveRec.acceptWaveForm(chunk, n)) liveRec.result else liveRec.partialResult
+                        val tl = try { val o = JSONObject(jl); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }.trim()
+                        if (tl.isNotEmpty() && tl != lastLive) { lastLive = tl; main.post { say("live", tl) } }
+                    }
                     if (mode == "awake" && !sleepSeen) {                // a short "go rest" is caught while you say it: she does not wait three seconds
                         val j = if (cmdRec.acceptWaveForm(chunk, n)) cmdRec.result else cmdRec.partialResult
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
@@ -327,6 +349,7 @@ class Ear(
                     if (quiet >= (if (sleepSeen) 4 else END_CHUNKS) || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
                         val heardName = wakeSeen
+                        if (mode == "awake") main.post { say("liveend", "") }
                         inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false; sleepSeen = false
                         if (audio.size >= MIN_PCM) main.post { onSentence(audio, heardName) }
                         else main.post { if (mode == "rest") say("ignored", ""); kickCarry() }
@@ -340,6 +363,7 @@ class Ear(
             try { rec.release() } catch (e: Exception) { }
             try { wakeRec.close() } catch (e: Exception) { }
             try { cmdRec.close() } catch (e: Exception) { }
+            try { liveRec.close() } catch (e: Exception) { }
         }
     }
 
@@ -519,6 +543,7 @@ class Ear(
             if (after != null) w = after
             if (w.isEmpty()) { send("dummy"); return }
         }
+        if (System.currentTimeMillis() - interruptedAt < 25000 && w.size <= 5 && w.all { it in BARGE_VOCAB }) { say("ignored", ""); return }     // "wait" / "stop": she already stopped, it is not a new order
         if (isSleep(w)) { goToSleep(); return }
         val all = carry + w
         carry = emptyList()
@@ -579,9 +604,17 @@ class Ear(
     @Volatile private var bargeOn = false
     private var lastPart = ""
     private var partRun = 0
-    private val BARGE_CORE = setOf("stop", "wait", "hold", "quiet", "enough", "hush", "silence", "pause", "shut")
-    private val BARGE_VOCAB = BARGE_CORE + setOf("on", "it", "talking", "up", "be", "dummy", "please", "now")
-    private fun isBarge(w: List<String>): Boolean = w.size in 1..4 && w.all { it in BARGE_VOCAB } && w.any { it in BARGE_CORE }
+    private val BARGE_CORE = setOf("stop", "wait", "hold", "quiet", "enough", "hush", "silence", "pause", "shut", "seriously", "dummy")
+    private val BARGE_VOCAB = BARGE_CORE + setOf("on", "it", "talking", "up", "be", "please", "now", "hey", "okay", "ok", "a", "second", "minute", "moment", "no")
+    @Volatile private var interruptedAt = 0L
+    // the sentence starts with one of the interrupt words (in its first two words)
+    private fun isBargeStart(w: List<String>): Boolean = w.isNotEmpty() && w.size <= 12 && w.take(2).any { it in BARGE_CORE }
+    // her own voice coming back through the microphone: the word is in what she is saying right now
+    private fun isHerOwn(w: List<String>): Boolean {
+        val ours = norm(speaker.currentText).toSet()
+        return w.take(2).filter { it in BARGE_CORE }.any { it in ours }
+    }
+    private fun isBarge(w: List<String>): Boolean = w.size in 1..5 && w.all { it in BARGE_VOCAB } && w.any { it in BARGE_CORE }
 
     // you cut her off (by voice or by tap): her mouth shuts now, the answer being written is dropped
     fun interrupt() {

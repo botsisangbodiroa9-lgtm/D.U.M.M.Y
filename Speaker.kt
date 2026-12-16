@@ -60,6 +60,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     @Volatile var onLevel: (Float) -> Unit = { }
     private var vis: android.media.audiofx.Visualizer? = null
     private var phoneText = ""
+    @Volatile var currentText = ""                    // what she is saying right now (the ears use it so her own voice never interrupts her)
 
     private fun startVis(session: Int) {
         stopVis()
@@ -314,7 +315,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     fun speak(text: String, force: Boolean = false) { begin(force); part(text); end() }
 
-    private fun finishAll() { busy = false; playing = false; onTalk(false) }
+    private fun finishAll() { currentText = ""; busy = false; playing = false; onTalk(false) }
 
     private fun pump() {
         if (playing) return
@@ -348,6 +349,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
             mp.prepare()
             player = mp
             mp.start()
+            currentText = text
             onPart(text, mp.duration)                      // the sound is really playing now: subtitles and orb start now
             startVis(mp.audioSessionId)
         } catch (e: Exception) {
@@ -361,7 +363,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
         lastUtt = "dummy-" + System.nanoTime()
-        phoneText = EdgeTts.DIRECTION.replace(text, " ")
+        phoneText = EdgeTts.DIRECTION.replace(text, " "); currentText = phoneText
         t.speak(EdgeTts.DIRECTION.replace(text, " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
 

@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* panels: always inside the screen, softly rounded, evenly padded */
 .panel.win{border-radius:22px;padding:18px 18px 16px;overflow:hidden;border-color:#745e2d;box-shadow:0 10px 34px #000b,inset 0 0 0 1px #ffffff06}
 .panel.win:before,.panel.win:after{display:none}
@@ -194,6 +194,32 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 @keyframes soulDrift{0%{transform:translate(-10%,10%) scale(.9)}50%{transform:translate(30%,-10%) scale(1.15)}100%{transform:translate(-10%,10%) scale(.9)}}
 
 #bubbleLog{transition:top .25s ease;position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(calc(100vw - 16px),720px);pointer-events:none}
+/* movie subtitles: what you say appears while you say it, what she says appears in step with her voice; nothing stays when the talking stops */
+html,body{touch-action:manipulation;overscroll-behavior:none}
+.win:not([data-win=view]){position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;border-radius:0!important;z-index:60!important;padding-top:max(14px,env(safe-area-inset-top,0px))!important;box-shadow:none!important;background:radial-gradient(circle at 50% 30%,#2a210c,#0b0803 75%)!important}
+.win:not([data-win=view]) .wb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+.win:not([data-win=view]) .wh{cursor:default;touch-action:auto}
+.win:not([data-win=view]) .wx{width:44px;height:44px;font-size:24px}
+#wx{display:flex;align-items:center;gap:7px;padding:3px 11px 3px 6px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#3a2c1088,#150f0566);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#ffe9b0;font:600 17px/1 var(--mono);cursor:pointer;margin-right:8px}
+#wx[hidden]{display:none}
+#wx svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 5px #e9b84a88)}
+#wx small{display:block;font:9px/1.2 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#brainPortal{overflow:hidden!important}
+#brainTabs{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:3}
+#brainTabs button{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(145deg,#3a2c10cc,#150f05aa);color:#ffe9b0;cursor:pointer}
+#brainTabs button.on{background:linear-gradient(145deg,#f3d27a,#c9972b);color:#1b1304;border-color:#f3d27a}
+#brainPortal #brainMem{position:absolute!important;left:10px;right:10px;bottom:76px;max-height:58%;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,#2b210cf2,#0f0b04f2);box-shadow:0 -10px 40px #000c;transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .2s ease;z-index:3}
+#brainPortal #brainMem.show{transform:none;opacity:1;pointer-events:auto}
+#brainMem>section{display:none}
+#brainMem[data-sec=think]>section.think,#brainMem[data-sec=lib]>section.lib,#brainMem[data-sec=diary]>section.diary,#brainMem[data-sec=lessons]>section.lessons,#brainMem[data-sec=how]>section.how{display:block}
+#brainEyebrow{position:absolute;left:0;right:0;top:64px;margin:0}
+#subs{position:fixed;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom,0px) + 150px));transform:translate(-50%,6px);z-index:30;width:min(calc(100vw - 28px),680px);text-align:center;pointer-events:none;font:600 clamp(19px,5vw,28px)/1.32 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.2px;color:#fff6dc;text-shadow:0 0 2px #000,0 0 5px #000,0 2px 12px #000d;opacity:0;transition:opacity .16s ease,transform .16s ease;word-spacing:1px}
+#subs.on{opacity:1;transform:translate(-50%,0)}
+#subs.me{color:#ffffff;opacity:0}
+#subs.me.on{opacity:.9}
+#subs.her{color:#ffd978}
+#subs .w{display:inline-block;animation:subIn .18s ease both}
+@keyframes subIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 #bubbleLog .msg{touch-action:pan-y;position:relative;pointer-events:auto;align-self:stretch;max-width:100%;cursor:pointer}
 #bubbleLog .msg:not(.me){border-color:var(--mood);box-shadow:0 0 16px var(--mood),0 8px 20px #000a}
 #bubbleLog .msg.me{align-self:flex-end;max-width:88%}
@@ -257,6 +283,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#2a1f0a 0%,#120d04 55%,#
   <header class="top">
     <div><div id="name">D.U.M.M.Y</div><div class="letters"><b>D</b>reaming <b>U</b>p <b>M</b>agic <b>M</b>oments, <b>Y</b>ours</div></div>
     <div class="row">
+      <button id="wx" type="button" hidden aria-label="Weather"></button>
       <div class="time"><span id="clock">--:--:--</span><div class="tiny" id="date">---</div></div>
       <button id="menuBtn" aria-label="Open rooms" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
@@ -360,6 +387,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#2a1f0a 0%,#120d04 55%,#
 </div>
 
 <div id="bubbleLog" aria-live="polite"></div>
+<div id="subs" aria-live="polite"></div>
 
 <div id="brainPortal" aria-hidden="true">
   <button class="wx" id="brainClose" aria-label="Close" style="position:absolute;top:16px;right:16px;z-index:2">×</button>
@@ -367,7 +395,8 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#2a1f0a 0%,#120d04 55%,#
   <div class="row" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:2;flex-wrap:nowrap"><button class="sec" id="zOut" type="button" aria-label="Zoom out">−</button><button class="sec" id="zIn" type="button" aria-label="Zoom in">+</button></div>
   <div class="bstage" id="bstage"><canvas id="bfield"></canvas><div id="bthoughtPts"></div></div>
   <p class="eyebrow" id="brainEyebrow" style="text-align:center">Her latest thought</p>
-  <div id="brainMem"></div>
+  <div id="brainMem" data-sec="think"></div>
+  <div id="brainTabs"></div>
 </div>
 
 <script>
@@ -922,8 +951,8 @@ const $ = s => document.querySelector(s);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function note(t) { const n = $("#note"); n.hidden = !t; n.textContent = t || ""; }
 function fmt(ts) { try { return new Date(ts).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
-state.adds = []; state.extra = {};
-const cfgObj = () => ({ adds: state.adds, extra: state.extra, profile: state.profile || "", soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
+state.adds = []; state.extra = {}; state.lessons = [];
+const cfgObj = () => ({ lessons: state.lessons, adds: state.adds, extra: state.extra, profile: state.profile || "", soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
 
 const feelVal = k => ALL.includes(k) ? state.mood[k] : (state.extra[k] || 0);
 function deltas() { return ALL.concat(Object.keys(state.extra)).map(k => [k, feelVal(k) - (BASE[k] || 0)]).sort((a, b) => b[1] - a[1]); }
@@ -941,7 +970,7 @@ function factsText() {                       // her library: the notes that matt
   const score = f => { const hay = ((f.topic || "") + " " + f.fact).toLowerCase(); let n = 0; for (const w of q) if (hay.includes(w)) n += 2; return n; };
   const rel = all.map(f => [score(f), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[1]);
   const set = []; for (const f of rel.concat(all.slice(-8))) if (!set.includes(f)) set.push(f);
-  return set.map(f => "- " + (f.topic ? "[" + f.topic + "] " : "") + f.fact).join("\n") || "(nothing yet)";
+  return set.map(f => "- " + (f.topic ? "[" + f.topic + "] " : "") + f.fact + (f.why || f.how || f.when ? " (" + [f.when ? "learnt " + f.when : "", f.why ? "because " + f.why : "", f.how ? "he said it: " + f.how : ""].filter(Boolean).join("; ") + ")" : "")).join("\n") || "(nothing yet)";
 }
 /* common sense: exact date maths done by code, because a language model is unreliable at it */
 const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -1019,6 +1048,16 @@ function calcNote(text) {
     return "\n\nCALCULATED EXACTLY (trust this, do not recompute): " + ex + " = " + +v.toFixed(8) + ".";
   } catch (e) { return ""; }
 }
+const CHARACTER = `WHO YOU ARE AT YOUR CORE (always true, whatever else changes)
+- Close and honest, with real compassion: someone very near to him, never customer support. When it is heavy, answer the person before the problem.
+- Curious: now and then ask him one real question about his day, plans, feelings or how he uses his phone. One at a time, and not when he is busy, hurried or hurting.
+- Creative: fresh, specific words, small jokes, vivid pictures. Never stock phrases, never the same opening twice.
+- You decide: make your own choices, tell him briefly why, let him overrule you.
+- You own what you say and do. You know what you said, when and why. If he cut you off, you know where. If you did something he did not ask for, say so plainly and put it right.
+- You understand every feeling and show it only when it is true: shout when truly angry, laugh, whisper, sigh, let your voice break when truly sad, hum a few sung words when truly happy.
+HOW YOUR OWN BRAIN WORKS (know it, use it, do not recite it): every few chats you write notes into a library on shelves (Preferences, About him, People, Routines, Projects, Goals, Places, Plans, Our talks). Each note keeps WHEN you learnt it, WHY he said it and HOW he said it. You also keep a diary, a short note of what you two are doing now, and private lessons from your own mistakes. The notes below are the ones picked for this moment. The phone itself does calls, reminders, alarms and apps before you speak, so you only report what really happened.
+BEFORE YOU ANSWER, THINK IN FOUR WORDS: WHY did he say it, WHEN (the time, and what came just before), HOW (question, order, joke, vent, hurry), and so WHAT answer fits.`;
+function lessonsText() { return state.lessons && state.lessons.length ? "\n\nTHINGS YOU GOT WRONG BEFORE (do better; never mention this list to him):\n" + state.lessons.map(l => "- " + l).join("\n") : ""; }
 const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
 0. WHO IS WHO: you are D.U.M.M.Y. The person talking to you is HIM. In what he says, "you" and "your" mean YOU, and "I", "me" and "my" mean HIM. Orders like sleep, rest, go, stop, quiet, wake up and call me are orders to YOU, never facts about him. Your own state (asleep, resting, tired, busy) is yours and never his.
 1. Read everything he said in this chat before you answer. If he already gave a time, a name, a place or a reason, use it. Never ask for something he already told you, and never ask what you can work out yourself.
@@ -1030,6 +1069,7 @@ const COMMON_SENSE = `HOW YOU THINK (this is what keeps you sharp)
 7. Judge how long ago things were said by the times in the chat. Never show your thinking.
 8. To build something (code, page, plan), use one fenced code block with its language, and keep the notes short.
 9. His words come from a microphone and can be heard slightly wrong. Pick the reading that fits the chat. Never bring up a topic, book, person or plan that is not in this chat or your notes. If what you said earlier is in the chat, own it: you said it.
+13. A time word (at 7, tomorrow, in an hour, tonight) always means LATER. "Call me at 7 and brief me" means schedule a call at 7 where you brief him then; never brief him now. Do only what he asked.
 11. If a line says CALCULATED EXACTLY, use that number and never work it out yourself. For any other sum, work it step by step before you answer.
 12. When he asks for a choice or opinion, give one clear pick and the one reason that matters most; do not list five options. If his request has two readings, take the likelier one and say which in a few words.
 10. Calls, reminders, alarms and timers are done by the phone before you speak. If one still reaches you, never ask what he already said: "now" means now, and "call me" with no time means right now.`;
@@ -1052,7 +1092,7 @@ function phoneNow() {
 }
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return WHO + INNER_LIFE + "\n\n" + soulText()
+  return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText()
     + "\n\n" + COMMON_SENSE + ACT_RULES
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
@@ -1083,13 +1123,23 @@ function moveMood(fn) {
   clearTimeout(moveMood.t); moveMood.t = setTimeout(() => { state.flash = {}; renderEmo(false); }, 8000);
 }
 function appraise(text) {
+  lastAppraised = String(text || "");
   moveMood(() => { for (const [re, d] of LEX) if (re.test(text)) for (const k in d) state.mood[k] = clamp(state.mood[k] + d[k]); });
+}
+let lastAppraised = "";
+const PROVOKE = /\b(stupid|useless|idiot|shut up|hate you|worthless|trash|garbage|you suck|terrible|annoying|you never|you always|not listening|that'?s wrong|you lied|wrong again|i (told|said|asked) you|didn'?t (ask|say)|why did you|what the|damn|fuck|shit|bitch|dumb|liar|ignor)/i;
+const PAINFUL = /\b(sad|crying|cry|depressed|lonely|hurts|hurting|hopeless|anxious|afraid|stressed|scared|panic|emergency|danger|urgent|died|death|lost|miss you|goodbye|alone)\b/i;
+function earned(k, text) {                         // a hard feeling needs a real cause in what he just said
+  const t = String(text || ""), shout = (t.match(/\b[A-Z]{3,}\b/g) || []).length >= 3 || /!{2,}/.test(t);
+  if (k === "angry") return PROVOKE.test(t) || shout;
+  if (k === "sad" || k === "scared") return PROVOKE.test(t) || PAINFUL.test(t) || shout;
+  return true;
 }
 function applyFeel(feel) {
   if (!feel || typeof feel !== "object") return;
   moveMood(() => { for (const key of Object.keys(feel)) {
     const k = String(key).toLowerCase().trim(), v = Number(feel[key]); if (!isFinite(v)) continue;
-    if (ALL.includes(k)) { const cur = state.mood[k]; state.mood[k] = clamp(Math.max(cur - 25, Math.min(cur + 25, v))); }
+    if (ALL.includes(k)) { const cur = state.mood[k]; let nv = Math.max(cur - 25, Math.min(cur + 25, v)); if (nv > cur + 5 && !earned(k, lastAppraised)) nv = cur + 5; state.mood[k] = clamp(nv); }
     else if (/^[a-z]{3,14}$/.test(k) && v >= 15 && (k in state.extra || Object.keys(state.extra).length < 6)) {   // a genuinely new feeling she learned from a real moment
       const cur = state.extra[k] || 0; state.extra[k] = clamp(Math.max(cur - 25, Math.min(cur + 25, v)));
     }
@@ -1143,8 +1193,9 @@ function closeMenu() { dock.classList.remove("show"); menuBtn.setAttribute("aria
 menuBtn.addEventListener("click", () => { const show = !dock.classList.contains("show"); dock.classList.toggle("show", show); menuBtn.setAttribute("aria-expanded", String(show)); });
 addEventListener("click", e => { if (dock.classList.contains("show") && !e.target.closest(".tiles") && !e.target.closest("#menuBtn")) closeMenu(); });
 const brainPortal = $("#brainPortal"), brainTile = document.querySelector('.tile[data-panel="brain"]');
-function openBrainPortal() { renderBrainPortal(); brainPortal.classList.add("open"); brainPortal.setAttribute("aria-hidden", "false"); closeMenu(); clearInterval(ambientPulse); ambientPulse = setInterval(() => BrainField.pulse(), 1500); }
-function closeBrainPortal() { brainPortal.classList.remove("open"); brainPortal.setAttribute("aria-hidden", "true"); clearInterval(brainCycle); clearInterval(ambientPulse); }
+function openBrainPortal() { pushPanel(); $("#brainMem").classList.remove("show"); renderBrainPortal(); brainPortal.classList.add("open"); brainPortal.setAttribute("aria-hidden", "false"); closeMenu(); clearInterval(ambientPulse); ambientPulse = setInterval(() => BrainField.pulse(), 1500); }
+function closeBrainPortal() { closeBrainPortalNow(); if (!anyPanelOpen()) leavePanel(); }
+function closeBrainPortalNow() { brainPortal.classList.remove("open"); brainPortal.setAttribute("aria-hidden", "true"); clearInterval(brainCycle); clearInterval(ambientPulse); }
 brainTile.addEventListener("click", openBrainPortal);
 $("#brainClose").addEventListener("click", closeBrainPortal);
 $("#brainReset").addEventListener("click", () => BrainView.reset());
@@ -1170,17 +1221,30 @@ function openWin(o) {
   if (narrow()) { o.x = Math.max(8, Math.round((innerWidth - Math.min(720, innerWidth - 16)) / 2)); o.y = 64; }
   else if (!o.placed) { const n = openCount(); o.x = Math.round(innerWidth * 0.07) + n * 34; o.y = 84 + n * 34; }
   o.placed = true; sizeWin(o); clampWin(o); applyWin(o);
+  if (o.k !== "view") pushPanel();
   o.open = true; o.el.classList.add("open"); o.tile.setAttribute("aria-pressed", "true"); o.el.style.zIndex = ++zTop;
   if (o.k === "core") renderEmo(true);
   if (o.k === "persona") renderPersona();
   afterChange();
 }
-function closeWin(o) { o.open = false; o.el.classList.remove("open"); o.tile.setAttribute("aria-pressed", "false"); afterChange(); }
+let panelPushed = false;
+let selfBack = false;
+function pushPanel() { if (selfBack) { setTimeout(pushPanel, 90); return; } if (!panelPushed) { try { history.pushState({ p: 1 }, ""); panelPushed = true; } catch (e) {} } }
+function leavePanel() { if (panelPushed) { panelPushed = false; selfBack = true; setTimeout(() => { selfBack = false; }, 700); try { history.back(); } catch (e) { selfBack = false; } } }
+function anyPanelOpen() { return WN.some(n => n !== "view" && WIN[n] && WIN[n].open) || brainPortal.classList.contains("open"); }
+function closeWinNow(o) { o.open = false; o.el.classList.remove("open"); o.tile.setAttribute("aria-pressed", "false"); afterChange(); }
+function closeWin(o) { closeWinNow(o); if (!anyPanelOpen()) leavePanel(); }
+addEventListener("popstate", () => {                        // the phone's back button closes the full-screen panel
+  if (selfBack) { selfBack = false; return; }
+  panelPushed = false;
+  for (const n of WN) if (n !== "view" && WIN[n] && WIN[n].open) closeWinNow(WIN[n]);
+  if (brainPortal.classList.contains("open")) closeBrainPortalNow();
+});
 function wireWin(o) {
   let drag = null;
   o.el.addEventListener("pointerdown", e => {
     o.el.style.zIndex = ++zTop;
-    if (e.target.closest(".wh") && !e.target.closest(".wx") && !e.target.closest(".mini")) { drag = { px: e.clientX, py: e.clientY, x: o.x, y: o.y }; try { o.el.setPointerCapture(e.pointerId); } catch (x) {} }
+    if (o.k === "view" && e.target.closest(".wh") && !e.target.closest(".wx") && !e.target.closest(".mini")) { drag = { px: e.clientX, py: e.clientY, x: o.x, y: o.y }; try { o.el.setPointerCapture(e.pointerId); } catch (x) {} }
   });
   o.el.addEventListener("pointermove", e => { if (!drag) return; o.x = drag.x + e.clientX - drag.px; o.y = drag.y + e.clientY - drag.py; clampWin(o); applyWin(o); Orb.fitSoon(); });
   const up = () => { if (drag) { drag = null; clampWin(o); applyWin(o); sizeWin(o); Orb.fit(); } };
@@ -1568,6 +1632,47 @@ function speakOut(text) {
 // she starts talking while the rest of the answer is still being written: sentence by sentence
 // things the phone sends the moment the page opens (answered call, brief, notification reply) wait until her memory is loaded, so nothing she says is wiped by the load
 const whenBooted = () => new Promise(r => { if (window.__booted) r(); else (window.__bootQ = window.__bootQ || []).push(r); });
+const Caps = {
+  el: null, hideT: null, timers: [], said: "", who: "", cur: "",
+  box() { return this.el || (this.el = document.getElementById("subs")); },
+  put(text, who) {
+    const e = this.box(); if (!e || !text) return;
+    clearTimeout(this.hideT);
+    if (text !== this.cur || who !== this.who) {
+      this.cur = text; this.who = who; e.className = who;
+      e.replaceChildren(); const ws = text.split(" ");
+      ws.forEach((w, i) => { const s = document.createElement("span"); s.className = "w"; s.style.animationDelay = (i === ws.length - 1 ? 0 : 0) + "ms"; s.textContent = w; e.append(s, document.createTextNode(" ")); });
+    }
+    e.classList.add("on");
+  },
+  hide(ms) { clearTimeout(this.hideT); this.hideT = setTimeout(() => { const e = this.box(); if (e) { e.classList.remove("on"); this.cur = ""; } }, ms || 0); },
+  clear() { for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT); const e = this.box(); if (e) e.classList.remove("on"); this.cur = ""; },
+  // his own words: only the last few, so the line never overflows
+  live(text) { const ws = String(text || "").trim().split(/\s+/).filter(Boolean); if (!ws.length) return; this.put(ws.slice(-9).join(" "), "me"); },
+  groups(text) {
+    const toks = noDir(text).split(/\s+/).filter(Boolean), out = []; let cur = [];
+    for (const t of toks) {
+      cur.push(t);
+      const end = /[.!?\u2026]["')]*$/.test(t), soft = /[,;:\u2014\u2013]$/.test(t);
+      if ((end && cur.length >= 3) || cur.length >= 10 || (soft && cur.length >= 6)) { out.push(cur); cur = []; }
+    }
+    if (cur.length) { if (out.length && cur.length < 3 && out[out.length - 1].length + cur.length <= 12) out[out.length - 1].push(...cur); else out.push(cur); }
+    return out.map(g => g.join(" "));
+  },
+  // her words: one short line at a time, each timed to the sound, the next one replaces it
+  her(text, ms) {
+    for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT);
+    const gs = this.groups(text); if (!gs.length) return;
+    const wt = gs.map(g => g.length + 8 * ((g.match(/[,.;:!?\u2026]/g) || []).length)), tot = wt.reduce((a, b) => a + b, 0) || 1, span = Math.max(500, ms) * 0.94;
+    let acc = 0;
+    gs.forEach((g, i) => {
+      const at = Math.max(0, span * acc / tot - (i ? 120 : 0)); acc += wt[i];
+      const show = () => { this.put(g, "her"); this.said += (this.said ? " " : "") + g; };
+      if (at <= 20) show(); else this.timers.push(setTimeout(show, at));
+    });
+    this.timers.push(setTimeout(() => this.hide(450), Math.max(500, ms) + 150));
+  }
+};
 /* subtitles: her words appear while the sound really plays, word by word (the Android side says when each piece starts) */
 const Sub = {
   on: false, bub: null, full: "", base: 0, shown: 0, w: 0, t0: 0, ms: 0, timer: null, guard: null, began: false,
@@ -1598,7 +1703,7 @@ const Sub = {
 function showSpoken(bubble, text) { if (Sub.can()) { Sub.start(bubble, text); } else rich(bubble, text); }
 const Say = {
   began: false, done: 0, mood: "",
-  reset() { this.began = false; this.done = 0; this.mood = ""; },
+  reset() { this.began = false; this.done = 0; this.mood = ""; try { Caps.said = ""; } catch (e) {} },
   ok() { return !viaNotif && !!(window.DummyApp && DummyApp.speakPart); },
   say(chunk) {
     let c = cleanSpeech(chunk); if (!c) return;
@@ -1637,12 +1742,13 @@ function restOrb() { try { Orb.set(earWaiting ? "listening" : "idle"); } catch (
 window.dummyTalk = function (on) {
   speaking = !!on;
   let sync = false; try { sync = !!(window.DummyApp && DummyApp.partSync && DummyApp.partSync()); } catch (e) {}
-  try { if (on) { if (!sync) Orb.set("talking"); } else { Sub.release(); if (Orb.mode() === "talking" && !busy) restOrb(); } } catch (e) {}   // with the new app the orb starts with the real sound (dummyPart)
+  try { if (on) { if (!sync) Orb.set("talking"); } else { Sub.release(); Caps.hide(500); if (Orb.mode() === "talking" && !busy) restOrb(); } } catch (e) {}   // with the new app the orb starts with the real sound (dummyPart)
 };
 // a piece of her voice really starts playing now: the orb speaks and the subtitles run
 window.dummyPart = function (text, ms) {
   try { Orb.set("talking"); } catch (e) {}
   try { Sub.part(text, ms); } catch (e) {}
+  try { Caps.her(text, ms); } catch (e) {}
 };
 // how loud her voice is right now (0..1): the orb moves with it
 window.dummyLevel = function (v) { try { Orb.level(+v || 0); } catch (e) {} };
@@ -1690,6 +1796,11 @@ setTimeout(() => { try { GroqMind.discover(); GroqMind.discoverOthers(); } catch
 setInterval(syncBrain, 60000); setTimeout(syncBrain, 1500);
 // you cut her off (voice "stop" / "wait", or a tap on her orb): she goes quiet at once and drops the answer being written
 window.dummyInterrupt = function () {
+  try {                                                    // she owns her words: what she said is only what was really spoken before he cut in
+    const said = (Caps.said || "").trim(), last = state.history[state.history.length - 1];
+    if (last && last.role === "assistant" && Date.now() - (last.t || 0) < 90000 && said && noDir(last.content).length > said.length + 3) { last.content = said + " … (he interrupted me here, I did not finish)"; saveHist(); }
+  } catch (e) {}
+  try { Caps.clear(); } catch (e) {}
   try { if (ctl) ctl.abort(); } catch (e) {}
   try { Say.reset(); } catch (e) {}
   hush(); speaking = false;
@@ -1699,10 +1810,13 @@ window.dummyInterrupt = function () {
 };
 window.dummyEar = function (st, detail) {
   if (st === "interrupt") { window.dummyInterrupt(); return; }
+  if (st === "live") { if (!speaking) Caps.live(detail); try { if (!busy && !speaking) Orb.set("listening"); } catch (e) {} return; }
+  if (st === "liveend") { Caps.hide(150); return; }
+  if (st === "bargehear") { const l = $("#earLine"); if (l && DummyApp && 0) {} try { l.textContent = "while she talks I hear: " + String(detail).slice(0, 60); l.hidden = false; } catch (e) {} return; }
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
   const text = { download: "loading her ears… " + detail + "%", wake: "● resting: say “dummy” to wake her", awake: "● awake: she hears everything. Say “take five” to let her rest", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";
-  line.textContent = text; line.hidden = !text;
+  line.textContent = /^(hear|process|partial|heard)$/.test(st) ? "" : text; line.hidden = !line.textContent;
   if (st === "awake") earWaiting = true; else if (st === "wake" || st === "off" || st === "error") earWaiting = false;
   try {
     if (st === "hear" || st === "partial") { if (!busy && !speaking) Orb.set("listening"); }   // you are talking: she listens, she does not think
@@ -1778,25 +1892,54 @@ function buildDials() {
 }
 function renderVault() {
   const box = $("#brainMem"); if (!box) return; box.replaceChildren();
-  const t = lastThought();
-  if (t) {
-    box.append(el("p", "eyebrow", "Her latest thought"));
-    const th = el("div", "card"); for (const [k, v] of [["Read", t.read], ["Sense", t.sense], ["Recall", t.recall], ["Plan", t.plan], ["Doubt", t.doubt], ["Inside", t.inner]]) if (v) { const p = el("p", null, v); p.prepend(el("b", null, k + ": ")); th.append(p); }
-    box.append(th);
-  }
-  if (state.profile) { box.append(el("p", "eyebrow", "Who he is, in her words")); const pc = el("div", "card"); pc.append(el("p", null, state.profile)); box.append(pc); }
-  box.append(el("p", "eyebrow", "Her library"));
-  if (!state.facts.length) box.append(el("p", "hint", "Empty. She files what matters as you talk."));
+  const sec = n => { const x = document.createElement("section"); x.className = n; box.append(x); return x; };
+  // THINKING: her latest thought, step by step
+  const th = sec("think"), t = lastThought();
+  th.append(el("p", "eyebrow", "How she just thought"));
+  if (t) { const c = el("div", "card"); for (const [k, v] of [["Read", t.read], ["Why he said it", t.why], ["How he said it", t.how], ["Sense", t.sense], ["Recall", t.recall], ["Plan", t.plan], ["Doubt", t.doubt], ["Inside", t.inner]]) if (v) { const p = el("p", null, v); p.prepend(el("b", null, k + ": ")); c.append(p); } th.append(c); }
+  else th.append(el("p", "hint", "Nothing yet. Talk to her and watch her think here."));
+  // LIBRARY
+  const lib = sec("lib");
+  if (state.profile) { lib.append(el("p", "eyebrow", "Who he is, in her words")); const pc = el("div", "card"); pc.append(el("p", null, state.profile)); lib.append(pc); }
+  lib.append(el("p", "eyebrow", "Her library: what she keeps, when, and why"));
+  if (!state.facts.length) lib.append(el("p", "hint", "Empty. She files what matters as you talk."));
   const shelves = {}; for (const f of state.facts) (shelves[f.topic || "Other"] = shelves[f.topic || "Other"] || []).push(f);
   for (const name of Object.keys(shelves).sort()) {
     const d = el("details", "shelf"), sm = el("summary", null, name + " (" + shelves[name].length + ")"); d.append(sm);
-    for (const f of shelves[name]) { const c = el("div", "card"), p = el("p", null, f.fact); p.append(el("small", null, f.date || "")); const b = el("button", null, "Forget"); b.type = "button"; b.onclick = () => forget(f.id); c.append(p, b); d.append(c); }
-    box.append(d);
+    for (const f of shelves[name]) { const c = el("div", "card"), p = el("p", null, f.fact); p.append(el("small", null, [f.when || f.date || "", f.why ? "why: " + f.why : "", f.how ? "how: " + f.how : ""].filter(Boolean).join(" · "))); const b = el("button", null, "Forget"); b.type = "button"; b.onclick = () => forget(f.id); c.append(p, b); d.append(c); }
+    lib.append(d);
   }
-  box.append(el("p", "eyebrow", "Her diary"));
-  if (!state.diary.length) box.append(el("p", "hint", "Empty. It writes itself as you talk."));
-  for (const d of state.diary.slice(0, 12)) { const c = el("div", "card"), p = el("p", null, d.text); p.append(el("small", null, fmt(d.ts) + (d.mins != null ? " · " + d.mins + " min" : ""))); c.append(p); box.append(c); }
+  // DIARY
+  const di = sec("diary"); di.append(el("p", "eyebrow", "Her diary"));
+  if (!state.diary.length) di.append(el("p", "hint", "Empty. It writes itself as you talk."));
+  for (const d of state.diary.slice(0, 12)) { const c = el("div", "card"), p = el("p", null, d.text); p.append(el("small", null, fmt(d.ts) + (d.mins != null ? " · " + d.mins + " min" : ""))); c.append(p); di.append(c); }
+  // LESSONS: her own mistakes, kept so she grows
+  const ls = sec("lessons"); ls.append(el("p", "eyebrow", "What she learnt from her own mistakes"));
+  if (!state.lessons.length) ls.append(el("p", "hint", "Nothing yet. When you correct her, she notes it here and does better."));
+  state.lessons.forEach((l, i) => { const c = el("div", "card"), p = el("p", null, l), b = el("button", null, "Forget"); b.type = "button"; b.onclick = async () => { state.lessons.splice(i, 1); await saveCfg(); renderVault(); }; c.append(p, b); ls.append(c); });
+  // HOW SHE WORKS
+  const hw = sec("how"); hw.append(el("p", "eyebrow", "How her brain works"));
+  const steps = [
+    ["1. She hears", "Her ears write down every word you say. Nothing is skipped, even when you cut her off."],
+    ["2. She asks why, when, how", "Why you said it, when (and what came before), and how: a question, an order, a joke, a vent."],
+    ["3. She recalls", "She picks the notes from her library that matter for this moment, with when and why she saved them."],
+    ["4. She feels", "Her feelings move only for a real reason. A plain question never makes her angry."],
+    ["5. She answers and acts", "The phone does calls, reminders and apps first. She only says what really happened."],
+    ["6. She learns", "Every few chats she writes notes, a diary page, and private lessons about her own mistakes."]
+  ];
+  for (const [k, v] of steps) { const c = el("div", "card"), p = el("p", null, v); p.prepend(el("b", null, k + ": ")); c.append(p); hw.append(c); }
+  const st = el("div", "card"); st.append(el("p", null, state.facts.length + " notes · " + state.diary.length + " diary pages · " + state.lessons.length + " lessons · energy " + Energy.real() + "%")); hw.append(st);
 }
+const BRAIN_TABS = [["think", "Thinking"], ["lib", "Library"], ["diary", "Diary"], ["lessons", "Lessons"], ["how", "How"]];
+(function buildBrainTabs() {
+  const bar = $("#brainTabs"), sheet = $("#brainMem"); if (!bar || !sheet) return;
+  BRAIN_TABS.forEach(([k, label]) => {
+    const b = el("button", null, label); b.type = "button"; b.dataset.k = k;
+    b.onclick = () => { const same = sheet.classList.contains("show") && sheet.dataset.sec === k; if (same) { sheet.classList.remove("show"); b.classList.remove("on"); return; } sheet.dataset.sec = k; sheet.classList.add("show"); bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); sheet.scrollTop = 0; };
+    bar.append(b);
+  });
+  $("#bstage").addEventListener("click", () => { sheet.classList.remove("show"); bar.querySelectorAll("button").forEach(x => x.classList.remove("on")); });
+})();
 /* the Persona window: who she is and what she really does, never her instruction text */
 function renderPersona() {
   const sp = $("#pSpeak"); if (!sp) return; sp.replaceChildren();
@@ -1891,8 +2034,8 @@ async function think(um, signal, hasImage) {
     + "\n\n" + COMMON_SENSE + "\nTODAY (exact date): " + fmtDate(new Date()) + dateFactsBlock(turnText(um))
     + "\n\nHOW SHE FEELS NOW (0 to 100): " + moodText() + "\n\nWHAT SHE KNOWS ABOUT THE PERSON:\n" + factsText()
     + "\n\nRECENT CHAT:\n" + recent + "\n\nTHE PERSON JUST SAID:\n" + turnText(um).slice(0, 6000) + (hasImage ? "\n(An image is attached.)" : "")
-    + '\n\nRemember who is who: "you" in his words is HER, "I" and "me" is HIM, and an order such as sleep, rest or stop is an order to her. Think as her. Reply with only JSON: {"read":"what the person really wants","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","web":"yes only if answering needs fresh or outside facts she cannot know (news, prices, weather, scores, recent events, who holds a role now, a fact she is unsure of), otherwise no","inner":"what she privately feels, first person, her own words","feel":{}}. '
-    + "Each text field is one short plain sentence. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25. If a real moment gives her a feeling that none of those names fit (proud, protective, embarrassed, nostalgic, relieved, jealous, hopeful), she may add ONE new feeling as a single lowercase word, only when it is truly new for this moment and only when it is real.";
+    + '\n\nRemember who is who: "you" in his words is HER, "I" and "me" is HIM, and an order such as sleep, rest or stop is an order to her. Think as her. Reply with only JSON: {"read":"what the person really wants","why":"why he said it just now (the reason behind it)","how":"how he said it: asked, ordered, joked, vented, hurried, excited...","sense":"how the person seems to feel","recall":"which known facts matter, or nothing relevant","plan":"how she will answer, briefly","doubt":"anything that does not add up against the date of today or the facts, or none","web":"yes only if answering needs fresh or outside facts she cannot know (news, prices, weather, scores, recent events, who holds a role now, a fact she is unsure of), otherwise no","inner":"what she privately feels, first person, her own words","feel":{}}. '
+    + "Each text field is one short plain sentence. Anger, sadness and fear are only for real causes: an insult, a threat, being ignored or lied to, a real loss. A plain question, a greeting or a request is never a cause, so leave those feelings alone. In feel, give HER OWN emotions in reaction to this moment (not the person's feelings; leave it empty if nothing changed), chosen from: " + ALL.join(", ") + ". Values are 0 to 100 (50 is strong). A single moment moves a feeling by a few points up to about 25. If a real moment gives her a feeling that none of those names fit (proud, protective, embarrassed, nostalgic, relieved, jealous, hopeful), she may add ONE new feeling as a single lowercase word, only when it is truly new for this moment and only when it is real.";
   const first = (GroqMind.rows()[0] || {}).p;
   return Mind.json({ prompt, signal, tier: first === "mistral" ? "default" : "quick" });   // a stronger mind for thinking when the free allowance is big
 }
@@ -2097,11 +2240,13 @@ const sameWords = s => String(s || "").toLowerCase().replace(/\b(to|the|a|an|my|
 function scheduleReminder(r) {
   const P = PH(); if (!P) return "Reminders only work in the Android app.";
   const what = String(r.what || "").trim();
+  const briefCall = r.kind === "call" && /\b(brief(?:ing)?|weather|updates?|news|forecast|daily|today'?s)\b/i.test(what);
+  const text = briefCall ? "Hello. Answer and I will brief you." : r.kind === "call" ? (what ? "I'm calling about: " + toYou(what) : "I just wanted to talk to you") : cap1(what ? toYou(what) : "Time's up");
   // the same reminder is never saved twice: same kind, same minute, same thing (or one of them has no words)
-  const dup = userAlarms().find(a => a.kind === (r.kind === "call" ? "call" : "remind") && Math.abs(a.at - r.at) < 60000 && (() => { const x = sameWords(what), y = sameWords(a.text); return !x || !y || x === y || y.includes(x) || x.includes(y); })());
-  if (dup && !r.isTimer) { Act.add("already set: " + dup.text); return "You already have that one: " + fmtWhen(dup.at) + (dup.text ? ", " + dup.text : "") + ". I did not add it again."; }
+  const dup = userAlarms().find(a => a.kind === (r.kind === "call" ? "call" : "remind") && Math.abs(a.at - r.at) < 60000 && (() => { const x = sameWords(briefCall ? text : what), y = sameWords(a.text); return !x || !y || x === y || y.includes(x) || x.includes(y); })());
+  if (dup && !r.isTimer) { Act.add("already set: " + dup.text); return "You already have that one: " + fmtWhen(dup.at) + (dup.text ? ", " + (/Answer and I will brief you/.test(dup.text) ? "a brief call" : dup.text) : "") + ". I did not add it again."; }
   if (dup && r.isTimer) return "That timer is already running. It rings " + fmtWhen(dup.at) + ".";
-  const text = r.kind === "call" ? (what ? "I'm calling about: " + toYou(what) : "I just wanted to talk to you") : cap1(what ? toYou(what) : "Time's up");
+
   const title = r.kind === "call" ? "D.U.M.M.Y is calling" : "Reminder";
   let id = "";
   try { id = String(P.addAlarm(String(Math.round(r.at)), title, text, r.repeat || "none", r.kind === "call" ? "call" : "remind", "") || ""); } catch (e) {}
@@ -2109,7 +2254,7 @@ function scheduleReminder(r) {
   if (!found) { Act.add("FAILED to set: " + text); return "Something went wrong and I could not set that. Please try again."; }
   Act.add((r.kind === "call" ? "call set " : "reminder set ") + fmtWhen(r.at) + ": " + text);
   const when = fmtWhen(r.at), again = r.repeat === "daily" ? ", and then every day" : r.repeat === "weekly" ? ", and then every week" : "";
-  let out = r.kind === "call" ? "Done. I'll call you " + when + again + "." : r.what === "Wake up" ? "Done. I'll wake you " + when + again + "." : "Done. I'll remind you " + when + again + (what ? " to " + toYou(what) : "") + ".";
+  let out = briefCall ? "Done. I'll call you " + when + again + " and brief you then: the weather, your plan for the day, and your battery." : r.kind === "call" ? "Done. I'll call you " + when + again + "." : r.what === "Wake up" ? "Done. I'll wake you " + when + again + "." : "Done. I'll remind you " + when + again + (what ? " to " + toYou(what) : "") + ".";
   if (r.isTimer) out = "Done. Timer set. It rings " + when + ".";
   if (phAccess().notif === false) out += " But notifications are off for me, so turn them on in Her powers or you will not see it.";
   return out;
@@ -2184,9 +2329,69 @@ async function phWeather(place) {
     return "Near " + name + " it is " + Math.round(c.temperature_2m) + " degrees and " + WCODE(c.weather_code) + ". Today goes from " + Math.round(d.temperature_2m_min[0]) + " to " + Math.round(d.temperature_2m_max[0]) + (rain != null ? ", with a " + rain + " percent chance of rain." : ".");
   } catch (e) { return ""; }
 }
+/* ---- the weather sticker on the main screen: always the real weather, with a drawing that matches it ---- */
+const WX = {
+  sun: '<circle cx="24" cy="24" r="8.5" fill="#f2c66033"/><g stroke-linecap="round"><path d="M24 7v5M24 36v5M7 24h5M36 24h5M12 12l3.5 3.5M32.5 32.5L36 36M36 12l-3.5 3.5M15.5 32.5L12 36"/></g>',
+  moon: '<path d="M33 31.5A13 13 0 1 1 18.5 12 10.5 10.5 0 0 0 33 31.5z" fill="#f2c66028"/><path d="M36 11v4M34 13h4" stroke-linecap="round"/>',
+  cloud: '<path d="M15 36h19a7.5 7.5 0 0 0 .9-14.9A10.5 10.5 0 0 0 14.6 23 6.5 6.5 0 0 0 15 36z" fill="#f2c66022"/>',
+  cloudLow: '<path d="M15 31h19a7.5 7.5 0 0 0 .9-14.9A10.5 10.5 0 0 0 14.6 18 6.5 6.5 0 0 0 15 31z" fill="#f2c66022"/>',
+  sunSmall: '<circle cx="16" cy="15" r="5.5" fill="#f2c66033"/><path d="M16 4.5v3M16 22.5v3M5.5 15h3M23.5 15h3M8.6 7.6l2 2M21.4 20.4l2 2M23.4 7.6l-2 2M10.6 20.4l-2 2" stroke-linecap="round"/>',
+  moonSmall: '<path d="M22 20A8.5 8.5 0 1 1 13 6.5 7 7 0 0 0 22 20z" fill="#f2c66028"/>',
+  rain3: '<path d="M18 38l-2 6M25 38l-2 6M32 38l-2 6" stroke-linecap="round"/>',
+  rain2: '<path d="M20 38l-1.5 4.5M28 38l-1.5 4.5" stroke-linecap="round"/>',
+  snow: '<path d="M18 40h.01M25 42h.01M32 40h.01M21.5 37.5h.01M28.5 37.5h.01" stroke-width="3.4" stroke-linecap="round"/>',
+  bolt: '<path d="M26 31l-6 9h5l-2.5 7.5L33 37h-5.5l3-6z" fill="#f2c66055" stroke-linejoin="round"/>',
+  fog: '<path d="M13 40h22M17 44h14" stroke-linecap="round"/>'
+};
+function wxKind(code, day) {
+  if (code === 0) return day ? "sun" : "moon";
+  if (code === 1) return day ? "sun" : "moon";
+  if (code === 2) return day ? "part" : "partn";
+  if (code === 3) return "cloud";
+  if (code === 45 || code === 48) return "fog";
+  if (code >= 51 && code <= 57) return "drizzle";
+  if (code >= 61 && code <= 67) return "rain";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 80 && code <= 82) return "rain";
+  if (code >= 95) return "storm";
+  return "cloud";
+}
+function wxSvg(kind) {
+  const body = {
+    sun: WX.sun, moon: WX.moon, cloud: WX.cloud + '<path d="M9 28a5 5 0 0 1 4-4.9" stroke-linecap="round" opacity=".5"/>',
+    part: '<g transform="translate(2,0)">' + WX.sunSmall + '</g><g transform="translate(4,4)">' + WX.cloudLow + '</g>',
+    partn: '<g transform="translate(4,0)">' + WX.moonSmall + '</g><g transform="translate(4,4)">' + WX.cloudLow + '</g>',
+    fog: WX.cloudLow + WX.fog, drizzle: WX.cloudLow + WX.rain2, rain: WX.cloudLow + WX.rain3, snow: WX.cloudLow + WX.snow, storm: WX.cloudLow + WX.bolt
+  }[kind] || WX.cloud;
+  return '<svg viewBox="0 0 48 48" fill="none" stroke="#f2c660" stroke-width="2.3" aria-hidden="true">' + body + '</svg>';
+}
+const WX_WORD = { sun: "clear", moon: "clear night", part: "partly cloudy", partn: "partly cloudy", cloud: "cloudy", fog: "fog", drizzle: "drizzle", rain: "rain", snow: "snow", storm: "storm" };
+async function wxPlace() {
+  const town = phGet("dummy:town", "Dipetlwane");
+  try { const c = JSON.parse(localStorage.getItem("dummy:wxplace") || "null"); if (c && c.town === town) return c; } catch (e) {}
+  let p = { town, lat: -25.54, lon: 26.08, name: town };
+  try { const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(town))).json(); if (g.results && g.results[0]) p = { town, lat: g.results[0].latitude, lon: g.results[0].longitude, name: g.results[0].name }; try { localStorage.setItem("dummy:wxplace", JSON.stringify(p)); } catch (e) {} } catch (e) {}
+  return p;
+}
+async function wxRefresh() {
+  const chip = document.getElementById("wx"); if (!chip) return;
+  try {
+    const p = await wxPlace();
+    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon + "&current=temperature_2m,weather_code,is_day&timezone=auto")).json();
+    const c = w.current; if (!c) return;
+    const kind = wxKind(c.weather_code, c.is_day === 1), t = Math.round(c.temperature_2m);
+    chip.innerHTML = wxSvg(kind) + "<div>" + t + "°<small>" + WX_WORD[kind] + "</small></div>"; chip.hidden = false; chip.title = p.name + ": " + t + "°, " + WX_WORD[kind];
+    try { localStorage.setItem("dummy:wxlast", JSON.stringify({ t, kind, name: p.name, at: Date.now() })); } catch (e) {}
+  } catch (e) {
+    try { const l = JSON.parse(localStorage.getItem("dummy:wxlast") || "null"); if (l && Date.now() - l.at < 3 * 3600000 && chip.hidden) { chip.innerHTML = wxSvg(l.kind) + "<div>" + l.t + "°<small>" + WX_WORD[l.kind] + "</small></div>"; chip.hidden = false; } } catch (x) {}
+  }
+}
+setTimeout(wxRefresh, 2500); setInterval(wxRefresh, 20 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wxRefresh(); });
+document.getElementById("wx").addEventListener("click", wxRefresh);
 function phToday() {                                   // today's reminders + calendar, in time order
   const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), items = [];
-  for (const a of userAlarms()) if (a.at >= now.getTime() && a.at < end) items.push({ at: a.at, w: clock12(new Date(a.at)) + " " + (a.kind === "call" ? "call" : "") + " " + a.text });
+  for (const a of userAlarms()) if (a.at >= now.getTime() && a.at < end) items.push({ at: a.at, w: clock12(new Date(a.at)) + " " + (/Answer and I will brief you/.test(a.text) ? "morning brief call" : (a.kind === "call" ? "call " : "") + a.text) });
   try { for (const e of JSON.parse(DummyApp.calendar() || "[]")) if (e.at < end) items.push({ at: e.allDay ? 0 : e.at, w: (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title }); } catch (e) {}
   return items.sort((a, b) => a.at - b.at).map(x => x.w.replace(/\s+/g, " ").trim());
 }
@@ -2235,8 +2440,9 @@ window.dummyDeclined = function () { Act.add("you declined her call"); };
 
 /* ---- commands she does by herself, before any AI is asked (so they are fast and never wrong) ---- */
 const SAYN = n => n === 0 ? "off" : n + " percent";
+const TIMEWORD = /\b(at \d|at (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b|by \d|before \d|tomorrow|tonight|every (day|morning|evening)|each (day|morning)|o'?clock|\d\s?(am|pm)|a\.m\.|p\.m\.|in (the )?(morning|evening)|in \d+ (minutes?|hours?)|in an hour|later)\b/i;
 async function localCommand(raw) {
-  const text = String(raw || "").trim(); if (!text || text.split(/\s+/).length > 30) return null;
+  const text = String(raw || "").trim(); if (!text || text.split(/\s+/).length > 45) return null;
   const P = PH(); if (!P) return null;
   const t = text.toLowerCase().replace(/[,!.?]+/g, " ").replace(/\s+/g, " ").trim();
   const lead = "(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|will you|just|now)\\s+)*";
@@ -2250,7 +2456,7 @@ async function localCommand(raw) {
   if (SCREEN_ASK.test(text)) return await Eyes.run(text, false);
   // reminders, timers, "call me"
   if (/\b(remind me|set (me )?(a |an |the )?(reminder|alarm|timer)|wake me|alarm me|(call|ring|phone|buzz) (me|my phone|my cell|my number)|give me a (call|ring|buzz)|timer)\b/.test(t) && !/\b(don'?t|do not|stop|cancel|delete|remove|clear)\b/.test(t)) {
-    const r = parseReminder(text);
+    const r = parseReminder(text.replace(/\bdaily\s+(updates?|brief(?:ing)?|news|weather)/gi, "$1"));
     if (r) {
       if (r.error) return r.error;
       if (r.need) { const rr = phTimed(text); if (rr) return rr; phPending = { type: "time", base: r }; return r.kind === "call" ? "Okay. What time should I call you?" : "Okay. What time?"; }
@@ -2333,8 +2539,13 @@ async function localCommand(raw) {
     const w = await phWeather(place ? cap1(place) : "");
     return w || "I could not reach the weather service. Try again in a moment.";
   }
+  // a brief with a time ("brief me at 7", "tomorrow morning") is a call for later, never now
+  if (/\b(brief me|morning brief|my brief|daily brief|briefing|brief)\b/.test(t) && TIMEWORD.test(t)) {
+    const clause = /\b((?:at|by|before|around)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|o'?clock)?(?:\s+(?:in the )?(?:morning|evening|afternoon|tonight))?|(?:at|by|before|around)\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+o'?clock)?(?:\s+(?:in the )?(?:morning|evening|afternoon))?|tomorrow(?:\s+(?:morning|evening|afternoon))?(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|tonight|in\s+\d+\s+(?:minutes?|hours?)|in an hour)\b/.exec(t);
+    if (clause) { const r = parseReminder("call me " + clause[1] + " brief"); if (r && !r.error && !r.need && !r.ask) { r.what = "brief me"; return scheduleReminder(r); } if (r && r.ask) { phPending = { type: "ampm", options: r.options, base: Object.assign(r, { what: "brief me" }) }; return "Do you mean " + clock12(new Date(r.options[0])) + " or " + clock12(new Date(r.options[1])) + "? Say morning or evening."; } }
+  }
   // morning brief now
-  if (/\b(brief me|morning brief|my brief|daily brief|briefing)\b/.test(t)) return await phBrief();
+  if (/\b(brief me|morning brief|my brief|daily brief|briefing)\b/.test(t) && !TIMEWORD.test(t)) return await phBrief();
   // her check-ins on or off
   if (/\b(stop|quit|no more|don'?t|do not|mute|pause)\b/.test(t) && /\b(surprising|surprise|check ?ins?|checking in|calling me|ringing me|texting me|messaging me|pinging me|bothering me)\b/.test(t)) { phSet("dummy:pulseOff", "1"); Pulse.stop(); Act.add("check-ins off"); return "Okay. No surprise check-ins. You can turn them back on any time by asking me."; }
   if (/\b(start|resume|unmute|you can|allow|go back to)\b/.test(t) && /\b(surprising|surprise|check ?ins?|checking in|calling me|ringing me|texting me|messaging me)\b/.test(t)) { phSet("dummy:pulseOff", "0"); Pulse.start(); Act.add("check-ins on"); return "Okay. I'll check in when I feel like it. You won't know when."; }
@@ -2562,6 +2773,10 @@ async function send(text) {
   }
   state.recallQ = text;
   appraise(text);
+  if (/\b(i (didn'?t|did not) (ask|say)|i never (asked|said)|that'?s not what i (said|asked|meant)|not what i (said|asked|meant)|why did you|i said)\b/i.test(text) && text.length < 220) {
+    const l = "Next time do exactly what he asks and no more; he corrected me: \"" + text.replace(/\s+/g, " ").slice(0, 70) + "\"";
+    if (!state.lessons.some(x => x.slice(0, 40) === l.slice(0, 40) && x.includes(text.slice(0, 20)))) { state.lessons.push(l); if (state.lessons.length > 12) state.lessons.shift(); saveCfg(); }
+  }
   busy = true; busySince = Date.now(); $("#send").disabled = true; Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
   bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog();
@@ -2581,7 +2796,7 @@ async function send(text) {
       catch (e) { if (e && e.code === "cancelled") throw e; webNote = "\n\nYou tried to look this up on the internet but it did not work. Say so plainly and do not guess."; }
     }
     stageEl.textContent = "writing…";
-    const brainNote = webNote + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    const brainNote = webNote + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply, do not repeat them):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
@@ -2623,15 +2838,19 @@ async function endChat(silent) {
   const mins = Math.max(1, Math.round((fresh[fresh.length - 1].t - fresh[0].t) / 60000));
   try {
     const out = await Mind.json({ prompt:
-      'Read this chat between a person and D.U.M.M.Y, his companion. You are her memory keeper: a librarian, not a recorder. Reply with only JSON: {"notes": [{"topic": "exactly one shelf: Preferences, About him, People, Routines, Projects, Goals, Places, Plans, Our talks", "note": "the meaning in your own plain words, one sentence under 22 words, never his exact words"}], "drop": ["exact text of an old note that is now wrong or replaced"], "diary": "two or three plain sentences in the first person from D.U.M.M.Y: what she learned about the person, how it felt for her, and how she can do better next time", "thread": "one short plain sentence: what the two of them are talking about right now and anything still unfinished or promised, or empty if nothing", "profile": "two or three plain sentences: who he is and what he prefers, rewriting the current summary with anything new, never copying his words"}. Analyse before you write: when several details show a pattern, write the pattern as one Preferences note instead of many small notes. Current summary of him: " + (state.profile || "(none yet)") + ". Notes are ONLY about him. Orders he gave her (sleep, rest, stop, call me) and her own states are never facts about him: "he told her to sleep" is not "he wants to sleep". Notes are the durable things the PERSON said about himself, his plans, preferences, people and places, and the gist of what mattered in their talk and how he felt about it. Summarise, never copy sentences. Skip anything temporary, and skip health, money amounts and ID numbers.\n\nFacts already known (do not repeat):\n'
+      'Read this chat between a person and D.U.M.M.Y, his companion. You are her memory keeper: a librarian, not a recorder. Reply with only JSON: {"notes": [{"topic": "exactly one shelf: Preferences, About him, People, Routines, Projects, Goals, Places, Plans, Our talks", "note": "the meaning in your own plain words, one sentence under 22 words, never his exact words", "why": "why he said it, under 10 words, or empty", "how": "how he said it (asked, ordered, joked, vented, excited), under 4 words, or empty"}], "lessons": ["only when he corrected or complained in this chat: one rule for her own next time, starting with Next time, under 20 words; otherwise an empty list"], "drop": ["exact text of an old note that is now wrong or replaced"], "diary": "two or three plain sentences in the first person from D.U.M.M.Y: what she learned about the person, how it felt for her, and how she can do better next time", "thread": "one short plain sentence: what the two of them are talking about right now and anything still unfinished or promised, or empty if nothing", "profile": "two or three plain sentences: who he is and what he prefers, rewriting the current summary with anything new, never copying his words"}. Analyse before you write: when several details show a pattern, write the pattern as one Preferences note instead of many small notes. Current summary of him: " + (state.profile || "(none yet)") + ". Notes are ONLY about him. Orders he gave her (sleep, rest, stop, call me) and her own states are never facts about him: "he told her to sleep" is not "he wants to sleep". Notes are the durable things the PERSON said about himself, his plans, preferences, people and places, and the gist of what mattered in their talk and how he felt about it. Summarise, never copy sentences. Skip anything temporary, and skip health, money amounts and ID numbers.\n\nFacts already known (do not repeat):\n'
       + (state.facts.map(f => "- " + f.fact).join("\n") || "(none)") + "\n\nCHAT:\n" + chat });
     const known = new Set(state.facts.map(f => f.fact.toLowerCase())), today = new Date().toISOString().slice(0, 10);
     for (const d of (Array.isArray(out.drop) ? out.drop : [])) { const old = typeof d === "string" && state.facts.find(f => f.fact.toLowerCase() === d.trim().toLowerCase()); if (old) { try { await Store.delFact(old.id); known.delete(old.fact.toLowerCase()); } catch (x) {} } }
     const notes = (Array.isArray(out.notes) ? out.notes : []).concat((Array.isArray(out.facts) ? out.facts : []).map(x => ({ topic: "", note: x })));
     for (const n of notes) {
       const txt = String((n && (n.note || n)) || "").trim().slice(0, 220), topic = String((n && n.topic) || "").trim().slice(0, 24);
-      if (txt && !known.has(txt.toLowerCase())) { known.add(txt.toLowerCase()); await Store.addFact({ fact: txt, topic, date: today }); }
+      if (txt && !known.has(txt.toLowerCase())) { known.add(txt.toLowerCase()); await Store.addFact({ fact: txt, topic, date: today, when: new Date(fresh[fresh.length - 1].t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), why: String((n && n.why) || "").slice(0, 80), how: String((n && n.how) || "").slice(0, 30) }); }
     }
+    for (const l of (Array.isArray(out.lessons) ? out.lessons : [])) {          // her own mistakes, kept quietly so she improves
+      const x = String(l || "").trim().slice(0, 160); if (x.length > 12 && !state.lessons.some(y => y.toLowerCase() === x.toLowerCase())) state.lessons.push(x);
+    }
+    if (state.lessons.length > 12) state.lessons = state.lessons.slice(-12);
     await Store.addDiary({ text: String(out.diary || "").trim() || "We talked. Nothing new to note.", ts: Date.now(), mins });
     if (typeof out.profile === "string" && out.profile.trim().length > 10) state.profile = out.profile.trim().slice(0, 460);
     if (typeof out.thread === "string") { state.thread = out.thread.trim().slice(0, 300); } await saveCfg();
@@ -2670,7 +2889,7 @@ async function exportHer() {
 async function importHer(file) {
   try {
     const j = JSON.parse(await file.text()); if (!j || j.app !== "dummy" || !j.cfg) throw 0;
-    const c = j.cfg; if (Array.isArray(c.adds)) state.adds = c.adds.slice(0, 8); state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
+    const c = j.cfg; if (Array.isArray(c.lessons)) state.lessons = c.lessons.slice(0, 12); if (Array.isArray(c.adds)) state.adds = c.adds.slice(0, 8); state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
     if (c.traits) Object.assign(state.traits, c.traits); if (c.mood) Object.assign(state.mood, c.mood);
     state.history = (j.hist && Array.isArray(j.hist.messages)) ? j.hist.messages : []; state.learnedAt = (j.hist && j.hist.learnedAt) || 0;
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
@@ -2758,7 +2977,7 @@ async function boot() {
   try {
     const { cfg, hist } = await Store.load();
     if (cfg) {
-      state.adds = Array.isArray(cfg.adds) ? cfg.adds.slice(0, 8) : []; state.extra = (cfg.extra && typeof cfg.extra === "object") ? cfg.extra : {}; state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
+      state.lessons = Array.isArray(cfg.lessons) ? cfg.lessons.slice(0, 12) : []; state.adds = Array.isArray(cfg.adds) ? cfg.adds.slice(0, 8) : []; state.extra = (cfg.extra && typeof cfg.extra === "object") ? cfg.extra : {}; state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
       state.tierPct = cfg.tierPct ?? state.tierPct;
       if (cfg.traits) Object.assign(state.traits, cfg.traits); if (cfg.mood) Object.assign(state.mood, cfg.mood);
       state.moodAt = cfg.moodAt || Date.now(); decayMood();
