@@ -2518,6 +2518,14 @@ async function localCommand(raw) {
   if (Eyes.pending && /^(yes|yeah|yep|do it|go ahead|go on|confirm|sure|okay|ok|send it|proceed)\b/.test(t)) { const g = Eyes.pending.goal; Eyes.pending = null; return await Eyes.run(g, true); }
   if (Eyes.pending && /^(no|nope|don'?t|cancel|stop|leave it)\b/.test(t)) { Eyes.pending = null; return "Okay, I left it."; }
   if (SCREEN_ASK.test(text)) return await Eyes.run(text, false);
+  // "send me a text": done at once by the phone, no thinking, no talking about anything else
+  const sm = new RegExp("^" + lead + "(?:send|text|message|shoot|drop) me (?:a |an |the |one )?(?:quick |short |small |simple )?(?:text|text message|message|msg|notification|notif|note|sms)(?:\\s+(?:now|please|right now|here))?(?:\\s+(?:saying|that says|that say|which says|with|about|to say|telling me|:)\\s+(.+))?\\s*(?:now|please)?$").exec(t);
+  if (sm && P.chatNotify) {
+    let body = (sm[1] || "").trim();
+    if (!body || !/\b(saying|that says|that say|which says|to say|telling me|with)\b/.test(t)) body = "Here is the text you asked for, sir."; else body = body.charAt(0).toUpperCase() + body.slice(1);
+    P.chatNotify(body.slice(0, 300)); Act.add("sent him a text: " + body.slice(0, 60));
+    return "Sent.";
+  }
   // reminders, timers, "call me"
   if (/\b(remind me|set (me )?(a |an |the )?(reminder|alarm|timer)|wake me|alarm me|(call|ring|phone|buzz) (me|my phone|my cell|my number)|give me a (call|ring|buzz)|timer)\b/.test(t) && !/\b(don'?t|do not|stop|cancel|delete|remove|clear)\b/.test(t)) {
     const r = parseReminder(text.replace(/\bdaily\s+(updates?|brief(?:ing)?|news|weather)/gi, "$1"));
