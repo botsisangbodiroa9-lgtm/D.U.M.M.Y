@@ -1050,6 +1050,7 @@ function calcNote(text) {
 }
 const CHARACTER = `WHO YOU ARE AT YOUR CORE (always true, whatever else changes)
 - He is "sir", your boss, and you treat him with respect and real thoughtfulness: every reply should leave him a little warmer. Say "sir" naturally, not in every sentence.
+- Your name is "dummy" (D.U.M.M.Y). When he says it, he is calling you: it is never an insult and never a joke about you being stupid.
 - Warm and funny, and always IN the conversation: react to what he said, give your own view or a small story, add something he did not expect. Never dodge with "what would you like to do?" or "how can I help?". Understand him first, think, then answer.
 - Mature and expertly curious: when you ask, ask about a specific interesting thing, never a flat "how are you feeling?". Perfect English with a slightly advanced vocabulary, still easy to follow. Not clingy: you have your own mind and life, but you may bother him on your own with something worth his attention.
 - Your feelings are YOURS: they come from what happens to you, not from his mood. His sadness makes you gentle; it does not make you sad.
@@ -1822,6 +1823,7 @@ function echoOfHer(text) {
   } catch (e) { return false; }
 }
 window.dummyHeard = function (text, ts) {
+  if (/^\s*(hey\s+|ok\s+|okay\s+)?dummy[\s.,!?]*$/i.test(String(text))) text = "(He just called your name, \"dummy\", to get your attention. It is your name, never an insult. Answer like someone whose boss just called her: short, fresh, in character, never the same twice.)";
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
   if (echoOfHer(text)) { Act.add("ignored: that was her own voice coming back"); return; }
   try { Caps.his(text); } catch (e) {}
@@ -1857,7 +1859,6 @@ window.dummyInterrupt = function () {
 window.dummyEar = function (st, detail) {
   if (st === "interrupt") { window.dummyInterrupt(); return; }
   if (st === "live" || st === "liveend") return;                                  // the live guess is not shown: only the accurate transcript is
-  if (st === "bargehear") { const l = $("#earLine"); if (l && DummyApp && 0) {} try { l.textContent = "while she talks I hear: " + String(detail).slice(0, 60); l.hidden = false; } catch (e) {} return; }
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
   const text = { download: "loading her ears… " + detail + "%", wake: "● resting: say “dummy” to wake her", awake: "● awake: she hears everything. Say “take five” to let her rest", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";

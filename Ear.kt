@@ -284,16 +284,18 @@ class Ear(
                     if (mode == "awake" && speaker.busy) {
                         val chunk = amplify(buf.copyOf(n), 2.5)
                         pre.addLast(chunk); while (pre.size > 14) pre.removeFirst()
-                        if (!bargeOn) { liveRec.reset(); bargeOn = true; lastPart = ""; partRun = 0 }
+                        val lv = chunkRms(buf, n)
+                        echoBase = if (echoBase == 0.0) lv else if (lv < echoBase * 1.5) echoBase * 0.97 + lv * 0.03 else echoBase
+                        if (lv > echoBase * 1.6) partLoud = true
+                        if (!bargeOn) { liveRec.reset(); bargeOn = true; lastPart = ""; partRun = 0; partLoud = false }
                         val fin = liveRec.acceptWaveForm(chunk, chunk.size)
                         val j = if (fin) liveRec.result else liveRec.partialResult
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
                         val ws = norm(t)
-                        if (ws.isNotEmpty()) main.post { say("bargehear", t) }
                         if (isBargeStart(ws) && !isHerOwn(ws)) {
                             if (fin) partRun = 99 else if (t == lastPart) partRun++ else partRun = 1
                             lastPart = t
-                            if (partRun >= 2) {
+                            if (partRun >= 2 && partLoud) {
                                 bargeOn = false
                                 interruptedAt = System.currentTimeMillis()
                                 interrupt()
@@ -603,6 +605,14 @@ class Ear(
     private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
     @Volatile private var bargeOn = false
+    private var echoBase = 0.0
+    private var partLoud = false
+    private fun chunkRms(b: ByteArray, n: Int): Double {
+        var s = 0.0; var i = 0; val cnt = n / 2
+        if (cnt <= 0) return 0.0
+        while (i + 1 < n) { val x = ((b[i].toInt() and 0xFF) or (b[i + 1].toInt() shl 8)).toShort().toInt(); s += x.toDouble() * x; i += 2 }
+        return Math.sqrt(s / cnt)
+    }
     private var lastPart = ""
     private var partRun = 0
     private val BARGE_CORE = setOf("stop", "wait", "hold", "quiet", "enough", "hush", "silence", "pause", "shut", "seriously", "dummy")
