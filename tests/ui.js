@@ -1,0 +1,14 @@
+const { chromium } = require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:800,height:1280}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('**/geocoding-api.open-meteo.com/**',r=>r.fulfill({json:{results:[{latitude:-25.5,longitude:26,name:'Dipetlwane'}]}}));
+await p.route('**/api.open-meteo.com/**',r=>r.fulfill({json:{current:{temperature_2m:16.4,weather_code:+process.env.WC||2,is_day:+(process.env.DAY||1)}}}));
+await p.addInitScript(()=>{window.DummyApp=new Proxy({partSync(){return true},voiceOn(){return true},stopSpeak(){}},{get:(t,k)=>k in t?t[k]:(()=>"")});});
+await p.goto('file:///home/claude/d.u.m.m.y/index.html');await p.waitForTimeout(3500);
+await p.evaluate(()=>{dummyEar('live','so what is the weather going to be like tomorrow and should I take');});
+await p.waitForTimeout(400);await p.screenshot({path:'u1.png'});
+await p.evaluate(()=>{dummyEar('liveend','');dummyPart('Honestly, I think you should take it, because the clouds are building up over the north this afternoon.',6000);});
+await p.waitForTimeout(2600);await p.screenshot({path:'u2.png'});
+await p.evaluate(()=>{Caps.clear();state.lessons=["Next time do exactly what he asks and no more"];state.facts=[{id:'1',fact:'Wants a morning brief at 7',topic:'Routines',date:'2026-12-16',when:'Wed 16 Dec 04:10',why:'to start the day informed',how:'asked'}];openBrainPortal();});
+await p.waitForTimeout(700);await p.click('#brainTabs button[data-k=lib]');await p.waitForTimeout(600);await p.screenshot({path:'u3.png'});
+await p.evaluate(()=>{closeBrainPortal();openWin(WIN.persona)});await p.waitForTimeout(700);await p.screenshot({path:'u4.png'});
+console.log(errs.length?errs:'no errors');await b.close()})();
