@@ -434,7 +434,7 @@ const Energy = {
   prune() { const cut = Date.now() - 86400000; this.log = this.log.filter(x => x.t > cut); },
   snapshot() { this.prune(); return { log: this.log, lim: this.LIM }; },
   restore(o) { try { if (o && Array.isArray(o.log) && o.log.length > this.log.length) { this.log = o.log; this.save(); this.render(); } } catch (e) {} },
-  add(tokens, model) { this.prune(); this.log.push({ t: Date.now(), tok: Math.max(0, Math.round(tokens || 0)), m: model || MAIN_MODEL }); this.save(); this.render(); },
+  add(tokens, model) { this.prune(); const before = this.real(); this.pendingBefore = before; this.log.push({ t: Date.now(), tok: Math.max(0, Math.round(tokens || 0)), m: model || MAIN_MODEL }); this.save(); const after = this.real(); this.last = { t: Date.now(), tok: Math.round(tokens || 0), m: String(model || MAIN_MODEL), d: Math.round((before - after) * 10) / 10 }; this.render(); },
   fromHeaders(res, model) {
     try {
       const n = k => { const v = res.headers.get(k); return v == null ? NaN : +v; };
@@ -490,6 +490,7 @@ const Energy = {
     const k = n => n >= 1e8 ? "no daily token limit" : Math.round(n / 1000) + "K";
     const line = (name, id) => { const u = this.used(id), h = this.hdr[id], L = this.lim(id); return name + ": " + u.req + " of " + L.rpd + " requests" + (L.tpd < 1e8 ? ", " + Math.round(u.tok / 1000) + "K of " + k(L.tpd) + " tokens" : "") + " in the last 24 hours" + (u.req ? ", about " + Math.round(u.tok / u.req) + " tokens each" : "") + (h && h.rpdLeft != null ? " (Groq says " + h.rpdLeft + " requests left)" : "") + "."; };
     let out = "Energy " + this.real() + "%, about " + this.messagesLeft() + " messages left. ";
+    out += "Last 5 real calls: " + (this.log.slice(-5).reverse().map(x => String(x.m).replace(/^[^/]+\//, "") + " " + x.tok + " tokens, " + Math.max(0, Math.round((Date.now() - x.t) / 60000)) + " min ago").join("; ") || "none yet") + ". ";
     const rows = GroqMind.rows();
     for (let s = 0; s < Math.max(1, rows.length); s++) { const p = (rows[s] || { p: "groq" }).p; out += "Key " + (s + 1) + " (" + PROV[p].label + "): " + line("main", this.rowIds(s, "main")) + (PROV[p].quick !== PROV[p].main ? " " + line("quick", this.rowIds(s, "quick")) : "") + " "; }
     return out + "Counted from the token numbers each provider reports. Hearing you (Whisper) has its own limit on Groq, and anything else using the same key (like Termux) also uses this energy." + (this.allResting() ? " She is resting for " + this.restText() + "." : "");
@@ -506,7 +507,8 @@ const Energy = {
     $("#eFill").style.width = (rest ? 0 : p) + "%";
     b.className = "energy " + (rest || p < 15 ? "low" : p < 40 ? "mid" : "");
     let more = ""; if (!rest && p < 5) { const r = this.regain(); if (r > Date.now()) { const mins = Math.ceil((r - Date.now()) / 60000); more = " · more in " + (mins >= 90 ? Math.round(mins / 6) / 10 + " h" : mins + " min"); } }
-    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "% · about " + this.messagesLeft() + " chats" + more;
+    const L = this.last, fresh = L && Date.now() - L.t < 90000;
+    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "% · about " + this.messagesLeft() + " chats" + more + (fresh ? " · last reply used " + L.tok + " tokens" : "");
   }
 };
 Energy.load();
@@ -1659,12 +1661,20 @@ const Caps = {
   },
   hide(ms) { clearTimeout(this.hideT); this.hideT = setTimeout(() => { const e = this.box(); if (e) { e.classList.remove("on"); this.cur = ""; } }, ms || 0); },
   clear() { for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT); const e = this.box(); if (e) e.classList.remove("on"); this.cur = ""; },
+  // live guess while he speaks: the last few words, at once
+  live(text) {
+    const ws = noDir(text || "").split(/\s+/).filter(Boolean); if (!ws.length) return;
+    for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT);
+    const e = this.box(); if (!e) return;
+    const s = ws.slice(-9).join(" "); if (s === this.cur && this.who === "me") { e.classList.add("on"); return; }
+    this.cur = s; this.who = "me"; e.className = "me on"; e.textContent = s;
+  },
   // his own words: only the last few, so the line never overflows
   his(text) {
     for (const t of this.timers) clearTimeout(t); this.timers = []; clearTimeout(this.hideT);
-    const gs = this.groups(text); if (!gs.length) return; let at = 0;
-    gs.forEach(g => { const when = at; if (when < 20) this.put(g, "me"); else this.timers.push(setTimeout(() => this.put(g, "me"), when)); at += Math.max(1100, g.split(" ").length * 330); });
-    this.timers.push(setTimeout(() => this.hide(0), at + 500));
+    const ws = noDir(text).split(/\s+/).filter(Boolean); if (!ws.length) return;
+    this.put(ws.slice(-10).join(" "), "me");        // the accurate words replace the live guess at once
+    this.timers.push(setTimeout(() => this.hide(0), 2600));
   },
   groups(text) {
     const toks = noDir(text).split(/\s+/).filter(Boolean), out = []; let cur = [];
@@ -1823,10 +1833,11 @@ function echoOfHer(text) {
   } catch (e) { return false; }
 }
 window.dummyHeard = function (text, ts) {
+  const shown = String(text);
   if (/^\s*(hey\s+|ok\s+|okay\s+)?dummy[\s.,!?]*$/i.test(String(text))) text = "(He just called your name, \"dummy\", to get your attention. It is your name, never an insult. Answer like someone whose boss just called her: short, fresh, in character, never the same twice.)";
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
   if (echoOfHer(text)) { Act.add("ignored: that was her own voice coming back"); return; }
-  try { Caps.his(text); } catch (e) {}
+  try { Caps.his(shown); } catch (e) {}
   try { openWin(WIN.view); } catch (e) {}
   if (Eyes.running && /^\s*(stop|enough|cancel|quit|that'?s enough|leave it)\b/i.test(text)) Eyes.abort = true;
   send(text);
@@ -1858,7 +1869,8 @@ window.dummyInterrupt = function () {
 };
 window.dummyEar = function (st, detail) {
   if (st === "interrupt") { window.dummyInterrupt(); return; }
-  if (st === "live" || st === "liveend") return;                                  // the live guess is not shown: only the accurate transcript is
+  if (st === "live") { try { Caps.live(detail); } catch (e) {} return; }              // what he says appears while he says it; the accurate transcript replaces it a moment later
+  if (st === "liveend") { try { Caps.hide(5000); } catch (e) {} return; }
   const line = $("#earLine"), tog = $("#earTog");
   const d = (detail || "").slice(0, 70);
   const text = { download: "loading her ears… " + detail + "%", wake: "● resting: say “dummy” to wake her", awake: "● awake: she hears everything. Say “take five” to let her rest", hear: "hearing you…", process: "understanding you…", partial: "hearing: " + d, heard: "heard: " + d, ignored: "ignored (no “dummy”): " + d, busy: "", off: "", error: detail || "ear problem" }[st] || "";

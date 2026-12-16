@@ -285,17 +285,21 @@ class Ear(
                         val chunk = amplify(buf.copyOf(n), 2.5)
                         pre.addLast(chunk); while (pre.size > 14) pre.removeFirst()
                         val lv = chunkRms(buf, n)
-                        echoBase = if (echoBase == 0.0) lv else if (lv < echoBase * 1.5) echoBase * 0.97 + lv * 0.03 else echoBase
+                        echoBase = if (echoBase == 0.0) lv else if (lv < echoBase * 1.5) echoBase * 0.9 + lv * 0.1 else echoBase * 1.015
                         if (lv > echoBase * 1.6) partLoud = true
                         if (!bargeOn) { liveRec.reset(); bargeOn = true; lastPart = ""; partRun = 0; partLoud = false }
                         val fin = liveRec.acceptWaveForm(chunk, chunk.size)
                         val j = if (fin) liveRec.result else liveRec.partialResult
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
                         val ws = norm(t)
-                        if (isBargeStart(ws) && !isHerOwn(ws)) {
+                        val own = herWords()
+                        val fresh = ws.count { it !in own }
+                        val coreHit = isBargeStart(ws) && !isHerOwn(ws)
+                        // any real words from him, louder than her own sound in the mic, cut her off: a barge word needs one look, other words need two new words
+                        if (partLoud && ws.size <= 24 && (coreHit || fresh >= 2)) {
                             if (fin) partRun = 99 else if (t == lastPart) partRun++ else partRun = 1
                             lastPart = t
-                            if (partRun >= 2 && partLoud) {
+                            if (partRun >= 1) {
                                 bargeOn = false
                                 interruptedAt = System.currentTimeMillis()
                                 interrupt()
@@ -624,6 +628,11 @@ class Ear(
     private fun isHerOwn(w: List<String>): Boolean {
         val ours = norm(speaker.currentText).toSet()
         return w.take(2).filter { it in BARGE_CORE }.any { it in ours }
+    }
+    private fun herWords(): Set<String> {
+        val now = System.currentTimeMillis(); val pool = HashSet<String>(norm(speaker.currentText))
+        for ((t, s) in speaker.recentSpoken) if (now - t < 40000) pool.addAll(norm(s))
+        return pool
     }
     private fun isHerEcho(w: List<String>): Boolean {
         if (w.size < 3) return false
