@@ -78,7 +78,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun cancelAlarm(id: String) { try { Powers.cancel(applicationContext, id.toLong()) } catch (e: Exception) { } }
         @JavascriptInterface fun cancelAllAlarms() { Powers.cancelAll(applicationContext) }
         @JavascriptInterface fun alarms(): String = Powers.list(applicationContext)
-        @JavascriptInterface fun notifyNow(title: String, text: String) { NotifChat.post(applicationContext, text) }      // every message she sends has the Reply box
         @JavascriptInterface fun setAvatar(b64: String) { try { java.io.File(filesDir, "avatar.jpg").writeBytes(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)) } catch (e: Exception) { } }
         @JavascriptInterface fun chatNotify(text: String) { NotifChat.post(applicationContext, text) }
         // exchanges that happened in notifications while the page was closed

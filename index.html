@@ -470,7 +470,7 @@ const Energy = {
   },
   slotPct(s) { return Math.min(this.pctOf(this.rowIds(s, "main")), this.pctOf(this.rowIds(s, "quick"))); },
   // the one thing she says when the real limit is reached; after it she stays quiet until energy is back
-  sleepNow() { const line = "I am going into a deep sleep now."; try { if (window.DummyApp && DummyApp.notifyNow) DummyApp.notifyNow("D.U.M.M.Y", line); } catch (e) {} try { if (earWaiting) herSay(line); } catch (e) {} Act.add("deep sleep: energy ran out"); },
+  sleepNow() { const line = "I am going into a deep sleep now."; try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(line); } catch (e) {} try { if (earWaiting) herSay(line); } catch (e) {} Act.add("deep sleep: energy ran out"); },
   out: false,                     // true only when every key really refused her on the last try
   pct() { return this.out ? 0 : 100; },
   // Groq counts a rolling 24 hours, not a calendar day: this finds when the oldest use falls out and gives energy back
@@ -2626,7 +2626,7 @@ function runActions(acts) {
       else if (a.k === "torch") { P.torch(/^on/i.test(a.v)); Act.add("flashlight " + a.v); }
       else if (a.k === "volume") { const n = /^\d+$/.test(a.v) ? +a.v : 0, mode = /^\d+$/.test(a.v) ? "set" : /^(up|down|mute|max)$/i.test(a.v) ? a.v.toLowerCase() : "up"; P.volume(mode, n); Act.add("volume " + a.v); }
       else if (a.k === "dnd") { const r = P.dnd(/^on/i.test(a.v)); Act.add("do not disturb " + a.v); if (r === "needs_access") notes.push("(I need your okay for Do Not Disturb. I opened the settings page.)"); }
-      else if (a.k === "notify") { if (P.chatNotify) P.chatNotify(a.v.slice(0, 200)); else P.notifyNow("D.U.M.M.Y", a.v.slice(0, 200)); Act.add("notified: " + a.v.slice(0, 60)); }
+      else if (a.k === "notify") { if (P.chatNotify) P.chatNotify(a.v.slice(0, 200)); Act.add("notified: " + a.v.slice(0, 60)); }
       else if (a.k === "call") { P.ring(a.v.slice(0, 160) || "I just wanted to talk to you"); Act.add("called you: " + a.v.slice(0, 60)); }
       else if (a.k === "remind" || a.k === "callme") {
         const mm = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})\s*\|\s*(.+)$/.exec(a.v);
@@ -2687,7 +2687,7 @@ const Pulse = {
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!say || busy || (todo !== "notify" && todo !== "ring")) { Act.add("thought about reaching out, stayed quiet"); return; }
     if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now() }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
-    else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); else DummyApp.notifyNow("D.U.M.M.Y", say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
+    else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
   }
 };
 

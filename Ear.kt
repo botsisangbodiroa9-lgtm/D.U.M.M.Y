@@ -221,7 +221,7 @@ class Ear(
             running = true; paused = false
             mode = "rest"
             val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"wait\", \"hold on\", \"hush\", \"stop it\", \"stop talking\", \"silence\", \"[unk]\"]")
-            val liveRec = Recognizer(m, 16000.0f)            // free words: live subtitles of what you say, and the interrupt words while she talks
+            val liveRec = Recognizer(m, 16000.0f)            // free words: the live subtitles of what you say
             val t = Thread { loop(rec, wakeRec, cmdRec, liveRec) }
             worker = t; t.start()
             say("wake", "")
@@ -278,43 +278,11 @@ class Ear(
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
-                if (paused || mode == "off") {                // she is talking: forget everything...
-                    inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false
-                    // ...except you: "stop", "wait", "hold on", "pause", "seriously", "dummy" cut her off at once, and what you say next is kept
-                    if (VOICE_INTERRUPT && mode == "awake" && speaker.busy) {
-                        val chunk = amplify(buf.copyOf(n), 2.5)
-                        pre.addLast(chunk); while (pre.size > 14) pre.removeFirst()
-                        val lv = chunkRms(buf, n)
-                        echoBase = if (echoBase == 0.0) lv else if (lv < echoBase * 1.5) echoBase * 0.9 + lv * 0.1 else echoBase * 1.015
-                        if (lv > echoBase * 1.6) partLoud = true
-                        if (!bargeOn) { liveRec.reset(); bargeOn = true; lastPart = ""; partRun = 0; partLoud = false }
-                        val fin = liveRec.acceptWaveForm(chunk, chunk.size)
-                        val j = if (fin) liveRec.result else liveRec.partialResult
-                        val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
-                        val ws = norm(t)
-                        val own = herWords()
-                        val fresh = ws.count { it !in own }
-                        val coreHit = isBargeStart(ws) && !isHerOwn(ws)
-                        // any real words from him, louder than her own sound in the mic, cut her off: a barge word needs one look, other words need two new words
-                        if (partLoud && ws.size <= 24 && (coreHit || fresh >= 2)) {
-                            if (fin) partRun = 99 else if (t == lastPart) partRun++ else partRun = 1
-                            lastPart = t
-                            if (partRun >= 1) {
-                                bargeOn = false
-                                interruptedAt = System.currentTimeMillis()
-                                interrupt()
-                                // keep going as a normal sentence, with the words said so far, so nothing you say is lost
-                                inSeg = true; speechOn = true; quiet = 0; loudRun = 2; wakeSeen = false; sleepSeen = false
-                                seg.reset(); for (c in pre) seg.write(c)
-                                cmdRec.reset(); for (c in pre) cmdRec.acceptWaveForm(c, c.size)
-                                pre.clear(); lastLive = ""
-                                continue
-                            }
-                        } else { lastPart = ""; partRun = 0 }
-                    } else { bargeOn = false; pre.clear() }
+                if (paused || mode == "off") {                // she is talking: her own sound is thrown away
+                    inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false; pre.clear()
+                    // while she talks, her own sound is thrown away: only the orb tap stops her
                     continue
                 }
-                bargeOn = false
                 val raw = buf.copyOf(n)
                 val level = rms(raw)
                 val loud = level > maxOf(110.0, floor * 1.8 + 40)         // quiet voices count too: no shouting
@@ -550,7 +518,6 @@ class Ear(
             if (after != null) w = after
             if (w.isEmpty()) { send("dummy"); return }
         }
-        if (System.currentTimeMillis() - interruptedAt < 25000 && w.size <= 5 && w.all { it in BARGE_VOCAB }) { say("ignored", ""); return }     // "wait" / "stop": she already stopped, it is not a new order
         if (isSleep(w)) { goToSleep(); return }
         val all = carry + w
         carry = emptyList()
@@ -608,33 +575,6 @@ class Ear(
     private val SLEEP_CORE = setOf("rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause")
     private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
-    @Volatile private var bargeOn = false
-    private val VOICE_INTERRUPT = false          // off: she is stopped by a tap on the orb only
-    private var echoBase = 0.0
-    private var partLoud = false
-    private fun chunkRms(b: ByteArray, n: Int): Double {
-        var s = 0.0; var i = 0; val cnt = n / 2
-        if (cnt <= 0) return 0.0
-        while (i + 1 < n) { val x = ((b[i].toInt() and 0xFF) or (b[i + 1].toInt() shl 8)).toShort().toInt(); s += x.toDouble() * x; i += 2 }
-        return Math.sqrt(s / cnt)
-    }
-    private var lastPart = ""
-    private var partRun = 0
-    private val BARGE_CORE = setOf("stop", "wait", "hold", "quiet", "enough", "hush", "silence", "pause", "shut", "seriously", "dummy")
-    private val BARGE_VOCAB = BARGE_CORE + setOf("on", "it", "talking", "up", "be", "please", "now", "hey", "okay", "ok", "a", "second", "minute", "moment", "no")
-    @Volatile private var interruptedAt = 0L
-    // the sentence starts with one of the interrupt words (in its first two words)
-    private fun isBargeStart(w: List<String>): Boolean = w.isNotEmpty() && w.size <= 12 && w.take(2).any { it in BARGE_CORE }
-    // her own voice coming back through the microphone: the word is in what she is saying right now
-    private fun isHerOwn(w: List<String>): Boolean {
-        val ours = norm(speaker.currentText).toSet()
-        return w.take(2).filter { it in BARGE_CORE }.any { it in ours }
-    }
-    private fun herWords(): Set<String> {
-        val now = System.currentTimeMillis(); val pool = HashSet<String>(norm(speaker.currentText))
-        for ((t, s) in speaker.recentSpoken) if (now - t < 40000) pool.addAll(norm(s))
-        return pool
-    }
     private fun isHerEcho(w: List<String>): Boolean {
         if (w.size < 3) return false
         val now = System.currentTimeMillis(); val pool = HashSet<String>()
@@ -642,7 +582,6 @@ class Ear(
         if (pool.isEmpty()) return false
         return w.count { it in pool }.toDouble() / w.size >= 0.75
     }
-    private fun isBarge(w: List<String>): Boolean = w.size in 1..5 && w.all { it in BARGE_VOCAB } && w.any { it in BARGE_CORE }
 
     // you cut her off (by voice or by tap): her mouth shuts now, the answer being written is dropped
     fun interrupt() {
