@@ -281,7 +281,7 @@ class Ear(
                 if (paused || mode == "off") {                // she is talking: forget everything...
                     inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false
                     // ...except you: "stop", "wait", "hold on", "pause", "seriously", "dummy" cut her off at once, and what you say next is kept
-                    if (mode == "awake" && speaker.busy) {
+                    if (VOICE_INTERRUPT && mode == "awake" && speaker.busy) {
                         val chunk = amplify(buf.copyOf(n), 2.5)
                         pre.addLast(chunk); while (pre.size > 14) pre.removeFirst()
                         val lv = chunkRms(buf, n)
@@ -609,6 +609,7 @@ class Ear(
     private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
     @Volatile private var bargeOn = false
+    private val VOICE_INTERRUPT = false          // off: she is stopped by a tap on the orb only
     private var echoBase = 0.0
     private var partLoud = false
     private fun chunkRms(b: ByteArray, n: Int): Double {
