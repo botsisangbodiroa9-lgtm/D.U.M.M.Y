@@ -194,6 +194,24 @@ details pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11.
 @keyframes soulDrift{0%{transform:translate(-10%,10%) scale(.9)}50%{transform:translate(30%,-10%) scale(1.15)}100%{transform:translate(-10%,10%) scale(.9)}}
 
 #bubbleLog{transition:top .25s ease;position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(calc(100vw - 16px),720px);pointer-events:none}
+html,body{touch-action:manipulation;overscroll-behavior:none}
+.win:not([data-win=view]){position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;border-radius:0!important;z-index:60!important;padding-top:max(14px,env(safe-area-inset-top,0px))!important;box-shadow:none!important;background:radial-gradient(circle at 50% 30%,#2a210c,#0b0803 75%)!important}
+.win:not([data-win=view]) .wb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+.win:not([data-win=view]) .wh{cursor:default;touch-action:auto}
+.win:not([data-win=view]) .wx{width:44px;height:44px;font-size:24px}
+#wx{display:flex;align-items:center;gap:7px;padding:3px 11px 3px 6px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#3a2c1088,#150f0566);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#ffe9b0;font:600 17px/1 var(--mono);cursor:pointer;margin-right:8px}
+#wx[hidden]{display:none}
+#wx svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 5px #e9b84a88)}
+#wx small{display:block;font:9px/1.2 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#brainPortal{overflow:hidden!important}
+#brainTabs{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:3}
+#brainTabs button{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(145deg,#3a2c10cc,#150f05aa);color:#ffe9b0;cursor:pointer}
+#brainTabs button.on{background:linear-gradient(145deg,#f3d27a,#c9972b);color:#1b1304;border-color:#f3d27a}
+#brainPortal #brainMem{position:absolute!important;left:10px;right:10px;bottom:76px;max-height:58%;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,#2b210cf2,#0f0b04f2);box-shadow:0 -10px 40px #000c;transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .2s ease;z-index:3}
+#brainPortal #brainMem.show{transform:none;opacity:1;pointer-events:auto}
+#brainMem>section{display:none}
+#brainMem[data-sec=think]>section.think,#brainMem[data-sec=lib]>section.lib,#brainMem[data-sec=diary]>section.diary,#brainMem[data-sec=lessons]>section.lessons,#brainMem[data-sec=how]>section.how{display:block}
+#brainEyebrow{position:absolute;left:0;right:0;top:64px;margin:0}
 /* one small subtitle line under the orb: what you said (as she heard it) and what she says, in step with her voice */
 #subs{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom,0px) + 96px));transform:translate(-50%,4px);z-index:30;width:min(calc(100vw - 40px),560px);text-align:center;pointer-events:none;font:500 clamp(14px,3.9vw,17px)/1.45 "Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;letter-spacing:.25px;color:#f4e7c4;text-shadow:0 1px 2px #000,0 0 10px #000a;opacity:0;transition:opacity .2s ease,transform .2s ease}
 #subs.on{opacity:.96;transform:translate(-50%,0)}
