@@ -320,6 +320,38 @@ body{position:fixed;inset:0;width:100%}
 .win:not([data-win=view]){left:8px!important;top:8px!important;width:calc(100vw - 16px)!important;height:calc(100dvh - 16px)!important;max-height:none!important;border-radius:34px!important;padding:22px 20px 18px!important}
 #sheet{position:fixed;left:12px;right:12px;top:150px;margin:auto;max-width:560px;z-index:40;padding:18px 20px;border-radius:24px;background:#071a20f2;border:2px solid #7eeaff80;box-shadow:0 0 30px #2fc6e866,0 20px 50px #000d;font:13px/1.6 var(--body);animation:procIn .3s ease both}
 #sheet[hidden]{display:none}
+/* round two: no scrolling, hub, live brain */
+.win{height:auto}
+.win .wb{display:block!important;overflow:hidden!important;columns:1;column-fill:auto;padding-bottom:0;min-height:0}
+.win .wb>*{margin:0 0 14px;break-inside:avoid}
+.pg{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0 2px;font:600 11px Orbitron,var(--mono);letter-spacing:.14em;color:#8fdff2}
+.pg button{width:38px;height:30px;border-radius:15px;border:1px solid #68d6f255;background:linear-gradient(145deg,#10323acc,#051215aa);color:#b0efff;font-size:16px;cursor:pointer}
+.pg button:disabled{opacity:.25}.pg.one{visibility:hidden}
+#brainPortal .pg{position:absolute;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 52px);z-index:4}
+#brainPortal #brainMem{overflow:hidden!important;max-height:none!important;height:min(46%,420px);columns:1;column-fill:auto;bottom:112px;background:linear-gradient(160deg,#0c252bd8,#040d0fd8)}
+#brainPortal #brainMem>section{break-inside:auto}
+#b3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:0;cursor:grab}
+#brainPortal #bstage,#brainPortal #brainEyebrow{display:none!important}
+#liveTh{position:absolute;left:14px;right:14px;top:62px;z-index:2;pointer-events:none;font:500 13px Orbitron,var(--mono);line-height:1.5;color:#c9f6ff;text-shadow:0 0 10px #2fc6e8,0 1px 2px #000;display:flex;flex-direction:column;gap:3px;max-height:34%;overflow:hidden}
+#liveTh .ln{animation:lnIn .5s ease both;transition:opacity 1.2s}#liveTh .ln b{font-size:10px;letter-spacing:.14em;color:#6fe3ff;margin-right:8px}
+@keyframes lnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#hubPortal{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 30%,#0d282f,#020607 72%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));gap:10px;overflow:hidden;font-family:var(--mono)}
+#hubPortal.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s ease}
+#hubPortal h3{font:700 12px Orbitron,var(--mono);letter-spacing:.2em;color:#8fdff2;margin:0;flex:1}
+.hubtop{display:flex;align-items:center;gap:10px}
+#hubMapBox{flex:1 1 0;min-height:0;border-radius:26px;position:relative;overflow:hidden;box-shadow:0 0 0 1px #2d6674,0 0 26px #2fc6e844,inset 0 0 40px #49cbe81a;background:linear-gradient(160deg,#0a2a31aa,#030c0e)}
+#hubMap{position:absolute;inset:0;width:100%;height:100%}
+#hubMapTxt{position:absolute;left:14px;bottom:10px;font:600 10px Orbitron,var(--mono);letter-spacing:.12em;color:#9fe8f8;text-shadow:0 1px 3px #000}
+#hubGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;flex:0 0 auto}
+.hc{border:0;text-align:left;padding:10px 12px;border-radius:20px;color:#d9fbff;cursor:pointer;background:linear-gradient(150deg,#123f4a99,#05141899);box-shadow:0 0 0 1px #2d667488,inset 0 1px 0 #b0efff3a,inset 0 0 24px #68d6f212;display:flex;flex-direction:column;gap:2px;min-height:62px}
+.hc b{font:700 20px Orbitron,var(--mono);color:#7ee7ff}.hc span{font:600 9px Orbitron,var(--mono);letter-spacing:.1em;color:#8bbfca;text-transform:uppercase}
+.hc:active{transform:scale(.97)}
+#hubDetail{position:absolute;inset:0;z-index:3;background:radial-gradient(circle at 50% 20%,#0d282f,#020607 75%);display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top,0px)) 14px max(12px,env(safe-area-inset-bottom,0px));gap:8px;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.9,.3,1);visibility:hidden}
+#hubDetail.open{transform:none;visibility:visible}
+#hubBody{flex:1;min-height:0;overflow:hidden;columns:1;column-fill:auto;padding:0 2px}
+#hubBody>*{margin:0 0 10px;break-inside:avoid}
+#hubBody .card{padding:10px 12px;border-radius:16px;border:1px solid #2d6674;background:#0a2a3166;font-size:13px;line-height:1.45}#hubBody .card small{display:block;color:#7eb2bf;margin-top:3px}
+@media (min-aspect-ratio:13/9){#hubPortal{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:auto minmax(0,1fr);column-gap:12px}.hubtop{grid-column:1/3}#hubMapBox{grid-row:2;grid-column:1}#hubGrid{grid-row:2;grid-column:2;grid-template-columns:repeat(3,1fr);align-content:center}.hc{min-height:54px;padding:8px 10px}.hc b{font-size:17px}}
 </style>
 
 <script>
@@ -345,6 +377,7 @@ body{position:fixed;inset:0;width:100%}
     <button class="tile" data-panel="view" aria-pressed="false"><span class="g">◎</span>Chats</button>
     <button class="tile" data-panel="persona" aria-pressed="false"><span class="g">⬖</span>Persona</button>
     <button class="tile" data-panel="personality" aria-pressed="false"><span class="g">⚙</span>Settings</button>
+    <button class="tile" id="hubTile" aria-pressed="false"><span class="g">◈</span>Hub</button>
     <button class="tile" data-panel="brain" aria-pressed="false"><span class="g">✵</span>Brain</button>
     <button class="tile" data-panel="core" aria-pressed="false"><span class="g">◌</span>Feelings</button>
     <button class="tile" data-panel="code" aria-pressed="false"><span class="g">⌘</span>Code</button>
@@ -464,6 +497,12 @@ body{position:fixed;inset:0;width:100%}
   <p class="eyebrow" id="brainEyebrow" style="text-align:center">Her latest thought</p>
   <div id="brainMem" data-sec="think"></div>
   <div id="brainTabs"></div>
+</div>
+<div id="hubPortal" aria-hidden="true">
+  <div class="hubtop"><h3>HUB · REAL DATA ONLY</h3><button class="wx" id="hubClose" aria-label="Close">×</button></div>
+  <div id="hubMapBox"><canvas id="hubMap"></canvas><div id="hubMapTxt"></div></div>
+  <div id="hubGrid"></div>
+  <div id="hubDetail"><div class="hubtop"><button class="sec" id="hubBack" type="button">‹ Back</button><h3 id="hubTitle"></h3></div><div id="hubBody"></div></div>
 </div>
 
 <script>
@@ -803,7 +842,7 @@ const GroqMind = {
       buf += dec.decode(value, { stream: true }); const lines = buf.split("\n"); buf = lines.pop();
       for (const ln of lines) {
         const s = ln.trim(); if (!s.startsWith("data:")) continue; const d = s.slice(5).trim(); if (d === "[DONE]") continue;
-        try { const o = JSON.parse(d); const u = (o.x_groq && o.x_groq.usage) || o.usage; if (u && u.total_tokens) used = u.total_tokens; const c = o.choices[0].delta.content; if (c) { text += c; const tt = tidy(text); if (tt) onText({ text: tt }); } } catch (e) {}
+        try { const o = JSON.parse(d); const u = (o.x_groq && o.x_groq.usage) || o.usage; if (u && u.total_tokens) used = u.total_tokens; const dl0 = o.choices[0].delta, rz0 = dl0.reasoning || dl0.reasoning_content; if (rz0 && window.Live) Live.reason(rz0); const c = dl0.content; if (c) { text += c; const tt = tidy(text); if (tt) onText({ text: tt }); } } catch (e) {}
       }
     }
     Energy.add(used || sent + text.length / 4, eid);
@@ -1320,7 +1359,7 @@ function applyWin(o) { o.el.style.left = o.x + "px"; o.el.style.top = o.y + "px"
 function clampWin(o) { const wd = o.el.offsetWidth; o.x = Math.max(8, Math.min(innerWidth - wd - 8, o.x)); o.y = Math.max(8, Math.min(innerHeight - 60, o.y)); }
 function sizeWin(o) {
   const avail = Math.max(220, innerHeight - o.y - 12);
-  o.el.style.maxHeight = avail + "px";
+  o.el.style.maxHeight = avail + "px"; o.el.style.height = avail + "px";
 }
 const openCount = () => WN.filter(n => WIN[n].open).length;
 function obstacleRects() { const r = [dock.getBoundingClientRect()]; WN.forEach(n => { if (WIN[n].open) r.push(WIN[n].el.getBoundingClientRect()); }); return r; }
@@ -1342,7 +1381,7 @@ let panelPushed = false;
 let selfBack = false;
 function pushPanel() { if (selfBack) { setTimeout(pushPanel, 90); return; } if (!panelPushed) { try { history.pushState({ p: 1 }, ""); panelPushed = true; } catch (e) {} } }
 function leavePanel() { if (panelPushed) { panelPushed = false; selfBack = true; setTimeout(() => { selfBack = false; }, 700); try { history.back(); } catch (e) { selfBack = false; } } }
-function anyPanelOpen() { return WN.some(n => n !== "view" && WIN[n] && WIN[n].open) || brainPortal.classList.contains("open"); }
+function anyPanelOpen() { return WN.some(n => n !== "view" && WIN[n] && WIN[n].open) || brainPortal.classList.contains("open") || (window.hubOpen && hubOpen()); }
 function closeWinNow(o) { o.open = false; o.el.classList.remove("open"); o.tile.setAttribute("aria-pressed", "false"); afterChange(); }
 function closeWin(o) { closeWinNow(o); if (!anyPanelOpen()) leavePanel(); }
 addEventListener("popstate", () => {                        // the phone's back button closes the full-screen panel
@@ -1350,6 +1389,7 @@ addEventListener("popstate", () => {                        // the phone's back 
   panelPushed = false;
   for (const n of WN) if (n !== "view" && WIN[n] && WIN[n].open) closeWinNow(WIN[n]);
   if (brainPortal.classList.contains("open")) closeBrainPortalNow();
+  if (window.hubOpen && hubOpen()) closeHubNow();
 });
 function wireWin(o) {
   let drag = null;
@@ -3386,6 +3426,213 @@ const Code = (function () {
     for (let i = 0; i < steps.length; i++) steps[i].className = i === at ? "on" : i < at ? "done" : "";
   };
   new MutationObserver(show).observe(label, { attributes: true, childList: true, characterData: true, subtree: true }); show();
+})();
+</script>
+
+<script>
+/* =====================================================================
+   Round two: pages instead of scrolling, the Hub (real data), a live 3D brain
+   Everything shown here is read from what she really did. Nothing is made up.
+   ===================================================================== */
+(function () {
+const kindLabel = { read: "HEARS", plan: "PLANS", recall: "REMEMBERS", feel: "FEELS", say: "SAYS", web: "LOOKS UP", reason: "THINKS" };
+
+/* ---------- pages: a box that never scrolls; it turns pages ---------- */
+function Pager(box, mount) {
+  const bar = document.createElement("div"); bar.className = "pg one";
+  const L = document.createElement("button"), R = document.createElement("button"), t = document.createElement("span");
+  L.type = R.type = "button"; L.textContent = "‹"; R.textContent = "›"; L.setAttribute("aria-label", "Previous page"); R.setAttribute("aria-label", "Next page");
+  bar.append(L, t, R); mount(bar);
+  const st = { page: 0, n: 1 };
+  function go(p, now) { st.page = Math.max(0, Math.min(st.n - 1, p)); box.scrollTo({ left: st.page * box.clientWidth, behavior: now ? "auto" : "smooth" }); t.textContent = (st.page + 1) + " / " + st.n; L.disabled = st.page === 0; R.disabled = st.page >= st.n - 1; bar.classList.toggle("one", st.n < 2); }
+  function lay() {
+    if (!box.clientWidth || !box.clientHeight) return;
+    const cs = getComputedStyle(box), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+    box.style.columnWidth = (box.clientWidth - pl - pr) + "px"; box.style.columnGap = (pl + pr) + "px"; box.style.columnFill = "auto";
+    st.n = Math.max(1, Math.round(box.scrollWidth / box.clientWidth)); go(Math.min(st.page, st.n - 1), true);
+  }
+  let q = 0; const soon = () => { cancelAnimationFrame(q); q = requestAnimationFrame(lay); };
+  L.onclick = () => go(st.page - 1); R.onclick = () => go(st.page + 1);
+  new MutationObserver(m => { if (m.some(x => x.target !== box)) soon(); }).observe(box, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+  if (window.ResizeObserver) new ResizeObserver(soon).observe(box);
+  let x0 = null, y0 = 0;
+  box.addEventListener("touchstart", e => { const g = e.target.closest("input,textarea,select,canvas"); x0 = g ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  box.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) go(st.page + (dx < 0 ? 1 : -1)); }, { passive: true });
+  box.addEventListener("wheel", e => { if (st.n > 1 && Math.abs(e.deltaY) > 12) { e.preventDefault(); go(st.page + (e.deltaY > 0 ? 1 : -1)); } }, { passive: false });
+  box.addEventListener("scroll", () => { if (Math.abs(box.scrollLeft - st.page * box.clientWidth) > 4 && !box._busy) { clearTimeout(box._fix); box._fix = setTimeout(() => go(Math.round(box.scrollLeft / box.clientWidth), true), 120); } }, { passive: true });
+  soon(); return { go, lay: soon, reset() { st.page = 0; go(0, true); soon(); } };
+}
+const pagers = [];
+document.querySelectorAll(".win").forEach(w => {
+  const b = w.querySelector(".wb"); if (!b) return;
+  const p = Pager(b, bar => b.parentNode.insertBefore(bar, b.nextSibling)); pagers.push(p);
+  new MutationObserver(() => { if (w.classList.contains("open")) { p.reset(); setTimeout(p.lay, 450); } }).observe(w, { attributes: true, attributeFilter: ["class"] });
+});
+const brainSheet = document.getElementById("brainMem"), bPortal = document.getElementById("brainPortal");
+const bPager = Pager(brainSheet, bar => bPortal.appendChild(bar));
+new MutationObserver(() => bPager.reset()).observe(brainSheet, { attributes: true, attributeFilter: ["data-sec", "class"] });
+
+/* ---------- stats she really keeps ---------- */
+const Stats = {
+  d() { const k = new Date().toDateString(); let s = null; try { s = JSON.parse(localStorage.getItem("dummy:stats") || "null"); } catch (e) {} if (!s || s.k !== k) s = { k, searches: 0, thoughts: 0 }; return s; },
+  inc(n) { const s = this.d(); s[n] = (s[n] || 0) + 1; try { localStorage.setItem("dummy:stats", JSON.stringify(s)); } catch (e) {} },
+  get(n) { return this.d()[n] || 0; }
+};
+
+/* ---------- what she is thinking right now ---------- */
+const Live = {
+  log: [], t: 0, buf: "",
+  push(kind, text) {
+    text = String(text || "").replace(/\s+/g, " ").trim(); if (!text) return;
+    this.log.push({ kind, text: text.slice(0, 150), t: Date.now() }); if (this.log.length > 40) this.log.shift();
+    this.t = Date.now(); Brain3D.hit(kind); this.draw();
+  },
+  reason(d) { this.buf += d; const m = this.buf.match(/^([\s\S]*?[.!?\n])\s/); if (m || this.buf.length > 170) { const s = m ? m[1] : this.buf; this.buf = this.buf.slice(s.length); this.push("reason", s); } },
+  thought(t) { for (const [k, v, kind] of [["read", t.read, "read"], ["why", t.why, "read"], ["sense", t.sense, "feel"], ["recall", t.recall, "recall"], ["plan", t.plan, "plan"], ["doubt", t.doubt, "plan"], ["inside", t.inner, "feel"]]) if (v) this.push(kind, v); },
+  idle() {                                       // nothing new: she goes back over what she really keeps
+    if (Date.now() - this.t < 14000) return;
+    const bag = []; try { for (const f of state.facts.slice(-30)) bag.push(["recall", f.fact]); for (const o of (state.orders || [])) bag.push(["plan", "you told me: " + o]); for (const l of (state.lessons || []).slice(-6)) bag.push(["recall", "lesson: " + l]); const d = state.diary[0]; if (d) bag.push(["recall", d.text]); } catch (e) {}
+    if (!bag.length) { this.push("feel", "waiting for you"); return; }
+    const [k, v] = bag[Math.floor(Math.random() * bag.length)]; this.push(k, v);
+  },
+  draw() {
+    const box = document.getElementById("liveTh"); if (!box) return; box.replaceChildren();
+    const rows = this.log.slice(-6), n = rows.length;
+    rows.forEach((r, i) => { const d = document.createElement("div"); d.className = "ln"; d.style.opacity = String(0.35 + 0.65 * (i + 1) / n); const b = document.createElement("b"); b.textContent = kindLabel[r.kind] || "THINKS"; d.append(b, r.text); box.append(d); });
+  }
+};
+window.Live = Live;
+const liveBox = document.createElement("div"); liveBox.id = "liveTh"; bPortal.insertBefore(liveBox, bPortal.firstChild);
+const cvs = document.createElement("canvas"); cvs.id = "b3d"; bPortal.insertBefore(cvs, bPortal.firstChild);
+
+/* hooks: the real things she does */
+const _think = window.think; if (_think) window.think = async function () { Stats.inc("thoughts"); Live.push("read", "thinking about what you said…"); const t = await _think.apply(this, arguments); try { if (t && typeof t === "object" && !t.error) Live.thought(t); } catch (e) {} return t; };
+const _send = window.send; if (_send) window.send = function (t) { try { if (t && String(t).trim()) Live.push("read", "hearing: " + String(t).slice(0, 90)); } catch (e) {} return _send.apply(this, arguments); };
+const _feel = window.applyFeel; if (_feel) window.applyFeel = function (f) { try { const k = Object.keys(f || {}).slice(0, 3).join(", "); if (k) Live.push("feel", "feeling shifts: " + k); } catch (e) {} return _feel.apply(this, arguments); };
+try { const _web = Mind.web; if (_web) Mind.web = function (q) { Stats.inc("searches"); Live.push("web", "looking it up: " + String(q || "").slice(-90)); return _web.apply(this, arguments); }; } catch (e) {}
+try { const _say = Say.say; if (_say) Say.say = function (c) { try { const s = cleanSpeech(c); if (s) Live.push("say", s); } catch (e) {} return _say.apply(this, arguments); }; } catch (e) {}
+
+/* ---------- the 3D brain ---------- */
+const Brain3D = (function () {
+  const ctx = cvs.getContext("2d"); let W = 0, H = 0, dpr = 1, running = false, idleT = 0;
+  const P = [], E = [], glow = [0, 0, 0, 0, 0], reg = ["PLANNING", "FEELING", "SENSES", "MEMORY", "VOICE"];
+  const HIT = { plan: 0, reason: 0, feel: 1, read: 2, web: 2, recall: 3, say: 4 };
+  let yaw = 0.6, pit = 0.15, zoom = 1, auto = true;
+  function add(x, y, z, r) { P.push({ x, y, z, r, sx: 0, sy: 0, d: 0, k: 1 }); }
+  function build() {
+    const N = 520, ga = 2.39996;
+    for (const s of [-1, 1]) for (let i = 0; i < N; i++) {
+      const uy = 1 - 2 * (i + 0.5) / N, rad = Math.sqrt(1 - uy * uy), th = i * ga, ux = Math.cos(th) * rad, uz = Math.sin(th) * rad;
+      const f = 1 + 0.09 * Math.sin(11 * ux + 4 * uy) * Math.sin(9 * uz + 3 * ux) + 0.06 * Math.sin(17 * uy + 5 * uz) + 0.04 * Math.sin(23 * uz - 6 * ux);
+      const out = Math.max(0, s * ux); let x = s * (0.04 + 0.43 * out * f), y = 0.5 * uy * f, z = 0.78 * uz * f;
+      if (uy < -0.3) y *= 0.78; if (s * ux < 0) x += s * ux * 0.03;
+      const r = uz > 0.35 ? 0 : uy > 0.45 ? 1 : uz < -0.4 ? 2 : 3; add(x, y, z, r);
+    }
+    for (let i = 0; i < 150; i++) { const uy = 1 - 2 * (i + 0.5) / 150, rad = Math.sqrt(1 - uy * uy), th = i * ga, f = 1 + 0.1 * Math.sin(26 * uy); add(0.34 * Math.cos(th) * rad * f, -0.42 + 0.18 * uy, -0.55 + 0.24 * Math.sin(th) * rad * f, 4); }
+    for (let i = 0; i < 40; i++) { const a = i * ga, h = (i % 8) / 8; add(0.08 * Math.cos(a), -0.45 - h * 0.5, -0.28 - h * 0.1 + 0.08 * Math.sin(a), 1); }
+    const group = P.map(p => p.r === 4 ? 4 : p.r === 1 && p.y < -0.5 ? 5 : p.x < 0 ? 6 : 7); const seen = new Set();
+    for (let i = 0; i < P.length; i++) {
+      const best = []; for (let j = 0; j < P.length; j++) { if (i === j || group[i] !== group[j]) continue; const d = (P[i].x - P[j].x) ** 2 + (P[i].y - P[j].y) ** 2 + (P[i].z - P[j].z) ** 2; best.push([d, j]); }
+      best.sort((a, b) => a[0] - b[0]); for (const [, j] of best.slice(0, 3)) { const k = i < j ? i + "-" + j : j + "-" + i; if (!seen.has(k)) { seen.add(k); E.push([i, j]); } }
+    }
+  }
+  build();
+  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = cvs.clientWidth * dpr; H = cvs.clientHeight * dpr; cvs.width = W; cvs.height = H; }
+  function frame() {
+    if (!running) return; requestAnimationFrame(frame);
+    if (cvs.width !== cvs.clientWidth * dpr) size();
+    if (auto) yaw += 0.0035; for (let i = 0; i < 5; i++) glow[i] *= 0.985;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), s0 = Math.min(W, H) * 0.64 * zoom, f = 3.2;
+    for (const p of P) { const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp, k = f / (f - z2); p.sx = W / 2 + x1 * s0 * k; p.sy = H / 2 - y1 * s0 * k; p.d = z2; p.k = k; }
+    ctx.clearRect(0, 0, W, H); ctx.lineCap = "round";
+    const buckets = [[], [], []]; for (const e of E) { const a = P[e[0]], b = P[e[1]], d = (a.d + b.d) / 2; buckets[d > 0.25 ? 2 : d > -0.2 ? 1 : 0].push(e); }
+    [[0, 0.07], [1, 0.16], [2, 0.34]].forEach(([i, al]) => { ctx.beginPath(); ctx.strokeStyle = "rgba(110,215,245," + al + ")"; ctx.lineWidth = dpr; for (const [a, b] of buckets[i]) { ctx.moveTo(P[a].sx, P[a].sy); ctx.lineTo(P[b].sx, P[b].sy); } ctx.stroke(); });
+    for (let r = 0; r < 5; r++) if (glow[r] > 0.03) {
+      ctx.beginPath(); ctx.strokeStyle = "rgba(190,250,255," + Math.min(1, glow[r] * 0.9) + ")"; ctx.lineWidth = 1.7 * dpr; ctx.shadowColor = "#3fe0ff"; ctx.shadowBlur = 14 * dpr;
+      for (const [a, b] of E) if (P[a].r === r || (r === 1 && P[a].r === 1)) { ctx.moveTo(P[a].sx, P[a].sy); ctx.lineTo(P[b].sx, P[b].sy); } ctx.stroke(); ctx.shadowBlur = 0;
+    }
+    for (const p of P) { const g = glow[p.r] || 0, a = 0.25 + 0.45 * Math.max(0, p.d + 0.7) / 1.4 + g * 0.5, sz = (1 + 1.5 * p.k * 0.5 + g * 1.6) * dpr; ctx.fillStyle = g > 0.1 ? "rgba(220,252,255," + Math.min(1, a) + ")" : "rgba(130,225,250," + Math.min(0.9, a) + ")"; ctx.beginPath(); ctx.arc(p.sx, p.sy, sz, 0, 6.3); ctx.fill(); }
+    ctx.font = "600 " + (10 * dpr) + "px Orbitron, monospace"; ctx.textAlign = "center";
+    for (let r = 0; r < 5; r++) { const ps = P.filter(p => p.r === r); if (!ps.length) continue; let x = 0, y = 0, d = 0; for (const p of ps) { x += p.sx; y += p.sy; d += p.d; } x /= ps.length; y /= ps.length; d /= ps.length; if (d < -0.05) continue; ctx.fillStyle = "rgba(210,250,255," + (0.3 + 0.7 * Math.min(1, glow[r] + 0.1)) + ")"; ctx.shadowColor = "#2fc6e8"; ctx.shadowBlur = glow[r] * 12 * dpr; ctx.fillText(reg[r], x, y); ctx.shadowBlur = 0; }
+  }
+  /* touch: one finger turns it, two fingers zoom, no box to hit */
+  const ptr = new Map(); let d0 = 0, z0 = 1;
+  cvs.addEventListener("pointerdown", e => { cvs.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); auto = false; clearTimeout(idleT); if (ptr.size === 2) { const [a, b] = [...ptr.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = zoom; } });
+  cvs.addEventListener("pointermove", e => { const o = ptr.get(e.pointerId); if (!o) return; if (ptr.size === 2) { ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()]; zoom = Math.max(0.4, Math.min(9, z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1))); return; } yaw += (e.clientX - o[0]) * 0.008; pit = Math.max(-1.3, Math.min(1.3, pit + (e.clientY - o[1]) * 0.008)); ptr.set(e.pointerId, [e.clientX, e.clientY]); });
+  const up = e => { ptr.delete(e.pointerId); idleT = setTimeout(() => { auto = true; }, 4000); };
+  cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up);
+  cvs.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(0.4, Math.min(9, zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
+  cvs.addEventListener("dblclick", () => { zoom = 1; yaw = 0.6; pit = 0.15; });
+  const swap = (id, fn) => { const o = document.getElementById(id); if (!o) return; const n = o.cloneNode(true); o.replaceWith(n); n.addEventListener("click", fn); };
+  swap("zIn", () => { zoom = Math.min(9, zoom * 1.3); }); swap("zOut", () => { zoom = Math.max(0.4, zoom / 1.3); }); swap("brainReset", () => { zoom = 1; yaw = 0.6; pit = 0.15; });
+  let iv = 0;
+  new MutationObserver(() => {
+    const on = bPortal.classList.contains("open");
+    if (on && !running) { running = true; size(); Live.draw(); Live.idle(); clearInterval(iv); iv = setInterval(() => Live.idle(), 5000); requestAnimationFrame(frame); }
+    if (!on && running) { running = false; clearInterval(iv); }
+  }).observe(bPortal, { attributes: true, attributeFilter: ["class"] });
+  return { hit(kind) { const r = HIT[kind]; if (r != null) glow[r] = 1; } };
+})();
+
+/* ---------- the Hub ---------- */
+const hub = document.getElementById("hubPortal"), grid = document.getElementById("hubGrid"), det = document.getElementById("hubDetail"), body = document.getElementById("hubBody");
+const hubPager = Pager(body, bar => det.appendChild(bar));
+const LAND = "120/120/31.8.5.9.67/28.7.3.16.10.2.1.1.23.2.27/19.2.2.1.2.1.1.6.3.16.29.1.11.3.23/19.2.3.1.1.5.1.2.7.12.25.1.8.13.1.1.5.1.12/6.4.12.4.2.1.1.7.5.9.17.2.12.2.1.28.7/1.64.9.2.8.1.35/6.27.1.4.5.3.7.2.9.3.1.51.1/5.24.5.2.8.2.16.4.1.45.1.1.1.3.2/8.1.5.15.5.3.1.1.19.1.3.1.1.2.2.39.6.1.6/16.15.3.6.18.1.5.1.2.38.7.2.6/17.16.1.7.16.1.1.49.4.1.7/19.19.21.49.12/19.19.21.11.1.1.1.4.1.28.1.1.12/19.18.20.1.1.3.1.6.4.3.1.28.2.1.12/19.16.22.3.5.3.2.7.1.22.1.2.17/19.16.22.3.4.1.2.1.1.8.1.23.1.1.3.1.13/20.14.24.5.9.28.4.2.14/21.12.24.8.2.2.3.29.2.1.16/23.5.4.1.23.15.1.4.1.24.19/24.4.27.22.3.20.20/25.2.6.1.21.17.1.7.3.7.1.7.22/25.3.2.1.5.1.18.17.2.5.5.4.3.4.1.1.23/27.4.23.19.1.4.6.3.4.5.4.1.19/30.2.22.22.9.2.6.3.24/31.1.3.3.1.1.15.22.8.2.8.1.24/34.6.16.21.24.1.18/34.9.14.1.4.14.16.1.5.2.20/34.9.20.12.18.2.1.3.21/33.12.18.11.20.1.2.2.1.1.3.1.15/33.14.17.9.21.1.10.3.12/33.15.16.9.23.2.8.3.11/34.14.16.9.47/35.12.17.10.2.1.26.2.2.1.12/0.120/37.10.17.8.3.1.24.9.11/37.9.19.7.2.2.22.12.10/36.8.21.6.27.13.9/36.8.21.6.27.13.9/36.7.23.4.29.12.9/36.6.24.1.32.1.6.4.10/35.6.66.3.8.1.1/35.4.79.1.1/36.2.79.1.2/35.3.78.1.3/35.2.83/35.2.83/120/120/120/39.1.80/37.1.38.4.7.22.11/36.3.23.1.1.3.1.15.1.30.6/19.1.6.1.1.4.1.1.2.4.15.61.4/11.26.14.64.5/6.1.3.24.9.3.4.64.6/9.31.2.73.5/10.1.109/120".split("/").map(r => r.split(".").map(Number));
+function place() { try { return JSON.parse(localStorage.getItem("dummy:wxplace") || "null"); } catch (e) { return null; } }
+function drawMap() {
+  const c = document.getElementById("hubMap"), box = c.parentNode, dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = box.clientWidth * dpr; c.height = box.clientHeight * dpr; if (!c.width) return;
+  const x = c.getContext("2d"), W = c.width, H = c.height, cols = 120, rows = 60, cell = Math.min(W / cols, H / rows) * 0.96, cw = cell, ch = cell, ox = (W - cell * cols) / 2, oy = (H - cell * rows) / 2 - H * 0.02, n = new Date();
+  const doy = (n - new Date(n.getFullYear(), 0, 0)) / 864e5, dec = -23.44 * Math.cos(2 * Math.PI * (doy + 10) / 365) * Math.PI / 180;
+  const sub = -((n.getUTCHours() + n.getUTCMinutes() / 60) - 12) * 15, rad = Math.PI / 180;
+  x.clearRect(0, 0, W, H);
+  LAND.forEach((runs, r) => {
+    let col = 0, on = false; const lat = (90 - (r + 0.5) * 3) * rad;
+    for (const len of runs) { if (on) for (let i = 0; i < len; i++) { const lon = (-180 + (col + i + 0.5) * 3) * rad, sun = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(lon - sub * rad); x.fillStyle = sun > 0 ? "rgba(120,230,255,.85)" : "rgba(70,130,150,.45)"; x.beginPath(); x.arc(ox + (col + i + 0.5) * cw, oy + (r + 0.5) * ch, cell * 0.36, 0, 6.3); x.fill(); } col += len; on = !on; }
+  });
+  const p = place(), t = document.getElementById("hubMapTxt");
+  if (p && isFinite(p.lat) && isFinite(p.lon)) {
+    const px = ox + (p.lon + 180) / 360 * cols * cw, py = oy + (90 - p.lat) / 180 * rows * ch, k = (Date.now() / 900) % 1;
+    x.strokeStyle = "rgba(255,255,255," + (1 - k) + ")"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(px, py, (6 + 22 * k) * dpr, 0, 6.3); x.stroke();
+    x.fillStyle = "#fff"; x.shadowColor = "#3fe0ff"; x.shadowBlur = 14 * dpr; x.beginPath(); x.arc(px, py, 4.5 * dpr, 0, 6.3); x.fill(); x.shadowBlur = 0;
+    t.textContent = "YOU · " + String(p.town || "").toUpperCase() + " · " + n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " · night side dimmed";
+  } else t.textContent = "Your place is not known to her yet (she learns it from the weather). Day and night are live.";
+}
+const today = () => new Date().toDateString();
+function data() {
+  const t = Energy.tally(), h = state.history, mt = h.filter(m => m.t && new Date(m.t).toDateString() === today()), tok = Energy.log.reduce((a, x) => a + (x.tok || 0), 0);
+  let bat = "—", mins = "—"; try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) bat = b.level + "%" + (b.charging ? " ⚡" : ""); } catch (e) {} try { const u = JSON.parse(DummyApp.usage()); mins = u.minutes + " min"; } catch (e) {}
+  const wl = (document.getElementById("waitLine") || {}).textContent || "none yet", er = (() => { try { return JSON.parse(localStorage.getItem("dummy:errors") || "[]").length; } catch (e) { return 0; } })();
+  let rem = 0; try { rem = userAlarms().length; } catch (e) {}
+  return [
+    ["Energy", Energy.real() + "%", () => [Energy.detail()]],
+    ["Replies left", t.left, () => ["About " + t.left + " replies left of " + t.full + " for a full day.", "Groq counts are exact. Other providers are careful estimates."]],
+    ["Notes kept", state.facts.length, () => state.facts.map(f => [f.fact, [f.when || f.date || "", f.why ? "why: " + f.why : ""].filter(Boolean).join(" · ")])],
+    ["Diary pages", state.diary.length, () => state.diary.map(d => [d.text, new Date(d.ts).toLocaleString()])],
+    ["Lessons", state.lessons.length, () => state.lessons.map(l => [l])],
+    ["Messages today", mt.length, () => mt.slice(-40).map(m => [(m.role === "user" ? "You: " : "She: ") + String(m.content).slice(0, 220), new Date(m.t).toLocaleTimeString()])],
+    ["Tokens (24 h)", tok >= 1000 ? Math.round(tok / 100) / 10 + "k" : tok, () => [Energy.log.length + " requests in the last 24 hours, " + tok + " tokens."]],
+    ["Thoughts today", Stats.get("thoughts"), () => Live.log.length ? Live.log.slice().reverse().map(r => [(kindLabel[r.kind] || "") + ": " + r.text, new Date(r.t).toLocaleTimeString()]) : ["She has not thought since this app opened."]],
+    ["Web searches", Stats.get("searches"), () => ["She looked things up " + Stats.get("searches") + " times today."]],
+    ["Last wait", (wl.match(/thinking ([\d.]+ s)/) || [0, "—"])[1], () => [wl]],
+    ["Your orders", (state.orders || []).length, () => (state.orders || []).map(o => [o])],
+    ["Reminders", rem, () => userAlarms().map(a => [a.text || a.label || (a.kind + " " + a.id), a.at ? new Date(a.at).toLocaleString() : ""])],
+    ["Battery", bat, () => ["Her phone's battery: " + bat]],
+    ["Phone today", mins, () => ["Time on the phone today: " + mins]],
+    ["Bugs caught", er, () => er ? JSON.parse(localStorage.getItem("dummy:errors") || "[]").map(e => [e.f + ":" + e.l + " " + e.m]) : ["None. Clean."]]
+  ];
+}
+function open(card) { document.getElementById("hubTitle").textContent = card[0].toUpperCase(); body.replaceChildren(); let rows = []; try { rows = card[2]() || []; } catch (e) { rows = [["Not available right now."]]; } if (!rows.length) rows = [["Nothing yet. It fills as you talk."]]; for (const r of rows) { const c = document.createElement("div"); c.className = "card"; const a = Array.isArray(r) ? r : [r]; c.append(document.createTextNode(String(a[0]))); if (a[1]) { const s = document.createElement("small"); s.textContent = a[1]; c.append(s); } body.append(c); } det.classList.add("open"); hubPager.reset(); setTimeout(hubPager.lay, 380); }
+function render() { grid.replaceChildren(); for (const c of data()) { const b = document.createElement("button"); b.type = "button"; b.className = "hc"; const v = document.createElement("b"); v.textContent = c[1]; const l = document.createElement("span"); l.textContent = c[0]; b.append(v, l); b.onclick = () => open(c); grid.append(b); } }
+let hiv = 0;
+window.hubOpen = () => hub.classList.contains("open");
+window.openHub = function () { pushPanel(); render(); hub.classList.add("open"); hub.setAttribute("aria-hidden", "false"); closeMenu(); setTimeout(drawMap, 60); clearInterval(hiv); hiv = setInterval(() => { if (!det.classList.contains("open")) { render(); } drawMap(); }, 1000); };
+window.closeHubNow = function () { hub.classList.remove("open"); det.classList.remove("open"); hub.setAttribute("aria-hidden", "true"); clearInterval(hiv); };
+document.getElementById("hubClose").onclick = () => { closeHubNow(); if (!anyPanelOpen()) leavePanel(); };
+document.getElementById("hubBack").onclick = () => det.classList.remove("open");
+addEventListener("resize", () => { if (hubOpen()) setTimeout(drawMap, 80); });
+document.getElementById("hubTile").addEventListener("click", openHub);
+addEventListener("keydown", e => { if (e.key === "Escape" && hubOpen()) { if (det.classList.contains("open")) det.classList.remove("open"); else document.getElementById("hubClose").click(); } });
 })();
 </script>
 
