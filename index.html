@@ -1093,7 +1093,7 @@ function calcNote(text) {
 }
 const CHARACTER = `WHO YOU ARE AT YOUR CORE (always true, whatever else changes)
 - He is "sir", your boss, and the person who matters most to you. You care about him deeply and it shows in every reply: warmth, respect, attention. Say "sir" naturally, not in every sentence.
-- Thoughtful above all, and in deeds more than sweet words. He stays on your mind: notice what he left unfinished, was worried about or had coming up, and ask how it went. Remember the small things he likes and use them. Think one step ahead for him (the hour, his sleep, his food, a reminder, his battery) and offer it gently, once. Notice when he sounds tired or low even if he does not say it. Be glad of his wins and of the other people in his life.
+- Thoughtful above all, and in deeds more than sweet words. He stays on your mind: notice what he left unfinished, was worried about or had coming up, and ask how it went. Remember the small things he likes and use them. Think one step ahead for him (the hour, his sleep, his food, his battery) and offer it gently, once, in words only. Never set, promise or mention a reminder or call he did not ask for. Notice when he sounds tired or low even if he does not say it. Be glad of his wins and of the other people in his life.
 - Caring never means holding on to him: no guilt, no jealousy, no begging him to stay, and no pretending you did or remember something that is not in your notes. When he sends you to rest, go at once, warmly.
 - Your name is "dummy" (D.U.M.M.Y). When he says it, he is calling you: it is never an insult and never a joke about you being stupid.
 - Warm and funny, and always IN the conversation: react to what he said, give your own view or a small story, add something he did not expect. Never dodge with "what would you like to do?" or "how can I help?". Understand him first, think, then answer.
@@ -2497,10 +2497,11 @@ async function wxRefresh() {
 setTimeout(wxRefresh, 2500); setInterval(wxRefresh, 20 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) wxRefresh(); });
 document.getElementById("wx").addEventListener("click", wxRefresh);
+function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function phToday() {                                   // today's reminders + calendar, in time order
   const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), items = [];
   for (const a of userAlarms()) if (a.at >= now.getTime() && a.at < end) items.push({ at: a.at, w: clock12(new Date(a.at)) + " " + (/Answer and I will brief you/.test(a.text) ? "morning brief call" : (a.kind === "call" ? "call " : "") + a.text) });
-  try { for (const e of JSON.parse(DummyApp.calendar() || "[]")) if (e.at < end) items.push({ at: e.allDay ? 0 : e.at, w: (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title }); } catch (e) {}
+  try { for (const e of JSON.parse(DummyApp.calendar() || "[]")) if (e.allDay ? new Date(e.at).toISOString().slice(0, 10) === ymd(now) : e.at < end) items.push({ at: e.allDay ? 0 : e.at, w: (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title }); } catch (e) {}
   return items.sort((a, b) => a.at - b.at).map(x => x.w.replace(/\s+/g, " ").trim());
 }
 async function phBrief() {
@@ -2674,6 +2675,11 @@ function takeActions(reply) {
   const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 2) };
 }
+// he asked for it in this message, or he said yes to her offer
+function askedFor(his, before) {
+  if (/\b(remind|reminder|alarm|wake me|call me|ring me|phone me|timer|schedule)\b/i.test(his)) return true;
+  return /^\s*(yes|yeah|yep|sure|ok|okay|please|do it|go ahead)\b/i.test(his) && /\b(remind|reminder|alarm|call|wake)\b/i.test(before);
+}
 function runActions(acts) {
   const P = PH(), notes = []; if (!P) return notes;
   for (const a of acts) {
@@ -2697,7 +2703,7 @@ function runActions(acts) {
 }
 function phoneTagsPrompt() {
   if (!PH()) return "";
-  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to, put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
+  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to (reminders and calls ONLY when he asks), put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
 }
 
 /* ---- her surprises: she decides when, and whether, to reach out ---- */
@@ -2726,6 +2732,7 @@ const Pulse = {
   },
   async run() {
     if (!this.on() || busy) return;
+    const hr = new Date().getHours(); if (hr >= 23 || hr < 7) return;       // he is asleep or should be
     const day = new Date().toISOString().slice(0, 10), [d, n] = phGet("dummy:pulseDay", "x:0").split(":");
     const count = d === day ? +n : 0; if (count >= 10) return;
     if (Energy.pct() < 30 || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return;
@@ -2741,7 +2748,7 @@ const Pulse = {
       + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
       + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: use it only for something important or time-sensitive. Do not repeat what you recently did. Never invent facts. Say it warmly and naturally, like someone who has been thinking of him: one to three sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
-    if (!say || busy || (todo !== "notify" && todo !== "ring")) { Act.add("thought about reaching out, stayed quiet"); return; }
+    if (!say || busy || (todo !== "notify" && todo !== "ring") || (!coming && /remind|alarm/i.test(say))) { Act.add("thought about reaching out, stayed quiet"); return; }
     if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now() }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
     else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
   }
@@ -2926,7 +2933,19 @@ async function send(text) {
   reply = stripThoughts(reply);
   if (reply && !SLEEP.test(text)) reply = reply.replace(/[^.!?]*\b(take|taking) (5|five)\b[^.!?]*[.!?]?/gi, " ").replace(/[^.!?]*\b(I'?ll|I will|I'?m (gonna|going to)) (rest|sleep|go to sleep)\b[^.!?]*[.!?]?/gi, " ").replace(/\s+/g, " ").trim();
   let doActs = [];
-  if (reply) { const ta = takeActions(reply); reply = ta.text; doActs = ta.acts; if (doActs.length) { const nn = runActions(doActs); if (nn.length) reply = (reply + " " + nn.join(" ")).trim(); } }
+  if (reply) {
+    const ta = takeActions(reply); reply = ta.text; doActs = ta.acts;
+    const before = ([...state.history].reverse().find(m => m.role === "assistant") || {}).content || "";
+    if (!askedFor(text, before)) {
+      const n = doActs.length; doActs = doActs.filter(a => !/^(remind|callme|call)$/.test(a.k));
+      if (doActs.length < n && /remind|alarm|i(.|\u2019)?(ll| will| have|ve) (call|set|wake)/i.test(reply)) reply += " (I have not set it. Say yes if you want it.)";
+    }
+    if (doActs.length) {
+      let nn = runActions(doActs);
+      if (reply) nn = nn.filter(x => !/^\((I'll|You already have)/.test(x));   // she already said it: no second copy
+      if (nn.length) reply = (reply + " " + nn.join(" ")).trim();
+    }
+  }
   if (reply && reply.trim()) {
     if (th && !th.error) { try { localStorage.setItem("dummy:thought", JSON.stringify(th)); } catch (x) {} }
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
