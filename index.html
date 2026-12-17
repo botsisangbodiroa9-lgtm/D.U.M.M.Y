@@ -1789,32 +1789,16 @@ const Wait = {
     el.textContent = "last wait: thinking " + s(this.t1 - this.t0) + " · voice " + s(Date.now() - this.t1); el.hidden = false; this.t0 = 0;
   }
 };
-// little human sounds while her answer is still on its way; sounds only, never an answer
-const Hum = {
-  list: ["Mmm...", "Hmm...", "Mmmmm... let me think.", "Hmm, hmm...", "Ooh... mmm.", "(softly) Let me see... mmm.", "Uhm...", "(sighs) Hmm...", "Mm-hm... one second.", "(whispering) Now, now... mmm.", "Ahh... hmmm.", "(curious) Hmm?... mmmm."],
-  t: 0, last: [], now: "",
-  wait() {
-    this.stop(); if (!Say.ok()) return;
-    this.t = setTimeout(() => {
-      if (Say.began) return;
-      const left = this.list.filter(x => !this.last.includes(x)), c = left[Math.floor(Math.random() * left.length)];
-      this.last = [c, ...this.last].slice(0, 5); this.now = noDir(c).trim();
-      Say.began = true; DummyApp.speakBegin(); DummyApp.speakPart(c);
-    }, 1200);
-  },
-  stop() { clearTimeout(this.t); }
-};
 const Say = {
   began: false, done: 0, mood: "",
-  reset() { Hum.stop(); Hum.now = ""; this.began = false; this.done = 0; this.mood = ""; try { Caps.said = ""; } catch (e) {} },
+  reset() { this.began = false; this.done = 0; this.mood = ""; try { Caps.said = ""; } catch (e) {} },
   ok() { return !viaNotif && !!(window.DummyApp && DummyApp.speakPart); },
   say(chunk) {
     let c = cleanSpeech(chunk); if (!c) return;
     if (this.mood && !/^[{(]/.test(c)) c = this.mood + " " + c;                  // her tone lasts until her next direction, even across sentences
     const ds = (c.match(DIR_RX) || []).map(x => x.trim()).filter(d => !/laugh|giggl|sigh|pause|beat|breath|hold|silen|swallow|gulp/i.test(d));
     if (ds.length) this.mood = ds[ds.length - 1];
-    Hum.stop(); Wait.words();
-    if (!this.began) { DummyApp.speakBegin(); this.began = true; }
+    if (!this.began) { Wait.words(); DummyApp.speakBegin(); this.began = true; }
     DummyApp.speakPart(c);
   },
   feed(full) {
@@ -1867,7 +1851,7 @@ document.getElementById("voiceTest").addEventListener("click", async () => {
 });
 // a piece of her voice really starts playing now: the orb speaks and the subtitles run
 window.dummyPart = function (text, ms) {
-  try { if (String(text || "").trim() !== Hum.now) Wait.sound(); } catch (e) {}
+  try { Wait.sound(); } catch (e) {}
   try { Orb.set("talking"); } catch (e) {}
   try { Sub.part(text, ms); } catch (e) {}
   try { Caps.her(text, ms); } catch (e) {}
@@ -2939,7 +2923,6 @@ async function send(text) {
   ctl = new AbortController();
   let th = null, reply = null, started = false, failMsg = "";
   try {
-    if (!viaNotif && !nameCall) Hum.wait();
     const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text) && !WEB_ASK.test(text);   // she answers at once; she thinks about it after, in the background
     if (simple) th = { error: "skipped" };
     else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
@@ -2985,7 +2968,7 @@ async function send(text) {
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null;
     if (Sub.on && Sub.bub === bubble) Sub.set(reply); else { bubble.className = "msg static"; rich(bubble, reply); }
     thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
-  } else { try { Sub.on = false; Sub.stop(); } catch (e) {} bubble.remove(); Hum.stop(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
+  } else { try { Sub.on = false; Sub.stop(); } catch (e) {} bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
   if (th && th.error === "skipped" && reply && reply.trim() && Energy.real() >= 40 && nWordsOf(um) > 5) {   // the quiet thinking after a reply only runs when the day still has plenty left
     const lastAm = state.history[state.history.length - 1];
