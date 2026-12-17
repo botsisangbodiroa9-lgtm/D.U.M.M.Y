@@ -1910,7 +1910,7 @@ const Wait = {
 };
 const Hum = {                                   // a soft "mmm" she hums while she thinks: made in the page, instant, never queued behind her voice
   ctx: null, nodes: null, timer: 0, kill: 0,
-  arm() { this.stop(); clearTimeout(this.timer); this.timer = setTimeout(() => { if (Wait.t0 && !Wait.t1 && Say.ok() && DummyApp.voiceOn && DummyApp.voiceOn()) this.start(); }, 1200); },
+  arm() { return; /* off: the synthesized hum sounded alien. The real one will be her own voice, cached (needs the APK) */ this.stop(); clearTimeout(this.timer); this.timer = setTimeout(() => { if (Wait.t0 && !Wait.t1 && Say.ok() && DummyApp.voiceOn && DummyApp.voiceOn()) this.start(); }, 1200); },
   start() {
     try {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return; this.ctx = this.ctx || new A(); const c = this.ctx; if (c.state === "suspended") c.resume();
