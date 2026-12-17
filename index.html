@@ -14,7 +14,7 @@
 <title>AI Home</title>
 <meta name="claude:search" content="A sci-fi home for a personal AI companion named D.U.M.M.Y. A glowing particle orb floats over a starfield and changes with her state and mood. Four animated glass windows: View for a simple chat with uploads and building, Brain for how she thinks plus personality dials, Core for her soul and live emotions, Vault for memory, diary and export. Can also run standalone with a Groq key.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Orbitron:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <style>
 /* Concept: a HUD at night. Particle orb over stars, dock on the left, animated glass windows.
    Single dark look by choice. The orb's aura takes the color of her strongest feeling. */
@@ -286,6 +286,40 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#0a242a 0%,#040f12 55%,#
 .cl b{color:var(--dim);font-weight:400;min-width:34px}.cl code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 .cl.green{border-color:#34c46f;background:#1f8f4e26}.cl.red{border-color:#ff5348;background:#d9302552}.cl.amber{border-color:#ffc247;background:#c98f0038}
 .cwhy{flex-basis:100%;white-space:pre-wrap;font:13px/1.45 var(--body);padding:4px 0 6px 42px}
+
+/* ===== round one: fixed shell, glass frames, new type ===== */
+html,body{height:100%;overflow:hidden}
+body{position:fixed;inset:0;width:100%}
+.screen{height:100dvh;min-height:0;overflow:hidden;touch-action:none}
+.layout{min-height:0;overflow:hidden}
+.core-wrap{width:min(100%,calc(100dvh - 350px),560px)!important;min-width:180px}
+.top #feeling{margin:4px 0 0;text-align:left}
+.strip{display:flex;justify-content:center;padding:6px 0 0}.strip .energy{margin:0}
+#modeLabel{font:900 17px/1.2 "Orbitron",var(--mono)!important;letter-spacing:.42em;margin-top:10px;filter:drop-shadow(0 0 8px #4fd8ff99)}
+#subs{font-family:"Orbitron",var(--body);font-weight:500;letter-spacing:.03em}
+.win .wh h2{font-family:"Orbitron",var(--mono);letter-spacing:.3em}
+#proc{display:flex;gap:6px;margin-top:10px;width:min(86%,360px);animation:procIn .35s ease both}
+#proc[hidden]{display:none}
+#proc i{flex:1;font:500 9px "Orbitron",var(--mono);font-style:normal;letter-spacing:.18em;text-transform:uppercase;text-align:center;color:var(--dim);padding-top:8px;position:relative;overflow:hidden}
+#proc i::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:3px;background:#123640}
+#proc i.done::before{background:#3ea9c4}
+#proc i.on{color:#e8fbff}
+#proc i.on::before{background:linear-gradient(90deg,#123640,#8ef0ff,#fff,#8ef0ff,#123640);background-size:220% 100%;animation:procRun 1.1s linear infinite;box-shadow:0 0 10px #6fe6ff}
+@keyframes procRun{from{background-position:120% 0}to{background-position:-100% 0}}
+@keyframes procIn{from{opacity:0;transform:translateY(8px)}}
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+.panel.win{border:0!important;border-radius:34px!important;box-shadow:0 0 0 1px #0d3b47,0 0 34px #2fc6e855,0 22px 60px #000d,inset 0 0 46px #49cbe81f,inset 0 2px 1px #d8fbff40,inset 0 -18px 40px #0009!important}
+.panel.win::before{content:"";display:block!important;position:absolute;inset:0;width:auto!important;height:auto!important;left:0!important;top:0!important;border-radius:inherit;padding:4px;pointer-events:none;z-index:5;
+  background:conic-gradient(from var(--ang),#0f4a58,#7eeaff 9%,#ffffff 12%,#3fc4e6 17%,#0f4a58 34%,#2c8fa8 50%,#7eeaff 59%,#ffffff 62%,#3fc4e6 67%,#0f4a58 84%,#0f4a58);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:frameRun 7s linear infinite}
+.panel.win::after{content:"";display:block!important;position:absolute;inset:9px;width:auto!important;height:auto!important;right:9px!important;bottom:9px!important;border-radius:26px;pointer-events:none;border:1px solid #8ef0ff30;background:linear-gradient(158deg,#dffbff17 0%,#dffbff05 22%,transparent 34%)}
+@keyframes frameRun{to{--ang:360deg}}
+.win{transform:scale(.94) translateY(14px);transition:opacity .28s ease,transform .45s cubic-bezier(.2,1.2,.3,1),visibility 0s .28s!important}
+.win.open{transform:none;transition:opacity .28s ease,transform .45s cubic-bezier(.2,1.2,.3,1)!important}
+.padd p{white-space:pre-wrap;overflow-wrap:anywhere}
+.win:not([data-win=view]){left:8px!important;top:8px!important;width:calc(100vw - 16px)!important;height:calc(100dvh - 16px)!important;max-height:none!important;border-radius:34px!important;padding:22px 20px 18px!important}
+#sheet{position:fixed;left:12px;right:12px;top:150px;margin:auto;max-width:560px;z-index:40;padding:18px 20px;border-radius:24px;background:#071a20f2;border:2px solid #7eeaff80;box-shadow:0 0 30px #2fc6e866,0 20px 50px #000d;font:13px/1.6 var(--body);animation:procIn .3s ease both}
+#sheet[hidden]{display:none}
 </style>
 
 <script>
@@ -299,13 +333,14 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#0a242a 0%,#040f12 55%,#
 <canvas id="stars"></canvas>
 <main class="screen">
   <header class="top">
-    <div><div id="name">D.U.M.M.Y</div><div class="letters"><b>D</b>reaming <b>U</b>p <b>M</b>agic <b>M</b>oments, <b>Y</b>ours</div></div>
+    <div><div id="name">D.U.M.M.Y</div><div class="letters"><b>D</b>reaming <b>U</b>p <b>M</b>agic <b>M</b>oments, <b>Y</b>ours</div><div class="tiny" id="feeling">waking up…</div></div>
     <div class="row">
       <button id="wx" type="button" hidden aria-label="Weather"></button>
       <div class="time"><span id="clock">--:--:--</span><div class="tiny" id="date">---</div></div>
       <button id="menuBtn" aria-label="Open rooms" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
   </header>
+  <div class="strip"><button class="energy" id="energy" type="button" aria-label="Her energy"><span class="ebar"><i id="eFill"></i></span><span class="tiny" id="eText">energy …</span></button></div>
   <nav class="tiles" aria-label="Rooms">
     <button class="tile" data-panel="view" aria-pressed="false"><span class="g">◎</span>Chats</button>
     <button class="tile" data-panel="persona" aria-pressed="false"><span class="g">⬖</span>Persona</button>
@@ -320,8 +355,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#0a242a 0%,#040f12 55%,#
     <section class="core" id="orbcore">
       <div class="core-wrap" role="img" aria-label="D.U.M.M.Y's glowing particle orb"><div class="cross"></div><div class="cross v"></div><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o3"></div><canvas id="field"></canvas></div>
       <div id="modeLabel">thinking...</div>
-      <div class="tiny" id="feeling">waking up…</div>
-      <button class="energy" id="energy" type="button" aria-label="Her energy"><span class="ebar"><i id="eFill"></i></span><span class="tiny" id="eText">energy …</span></button>
+      <div id="proc" hidden aria-hidden="true"><i>hearing</i><i>thinking</i><i>speaking</i></div>
       <div class="tiny" id="earLine" hidden></div>
       <div class="tiny" id="waitLine" hidden></div>
     </section>
@@ -352,11 +386,11 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#0a242a 0%,#040f12 55%,#
       <div class="phero"><button class="pavatar" id="pAvatar" type="button" aria-label="Change her picture"><span>+</span></button>
         <div><b class="pname">D.U.M.M.Y.</b><span class="tiny" id="pNow">settled</span><button class="mini" id="pPicBtn" type="button">Her picture</button></div>
         <input type="file" id="pPic" accept="image/*" hidden></div>
-      <div><p class="eyebrow">Who she is</p><p class="pwho">A quick mind with a dry, playful streak. Talks like a close friend at midnight. Honest before charming, a little stubborn about opinions, never about a rest order. Proud when you win, soft when you hurt.</p></div>
+      <div><p class="eyebrow">Who she is</p><p class="pwho">A warm, quick mind with a playful streak. Cares about you, thinks about you, laughs with you. Honest before charming, a little stubborn about opinions, never about a rest order. Proud when you win, soft when you hurt.</p></div>
       <div><p class="eyebrow">How she speaks</p><div class="pchips" id="pSpeak"></div></div>
       <div><p class="eyebrow">What she does, right now</p><div id="pDoes" class="pdoes"></div></div>
       <div><p class="eyebrow">What you added to her</p><div id="pAdds" class="stack"></div>
-        <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="pAddIn" maxlength="220" placeholder="Tell her something about who she is…" aria-label="Add to her persona" style="flex:1;min-width:0"><button class="go" id="pAddBtn" type="button">Add</button></div></div>
+        <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="pAddIn" maxlength="3000" placeholder="Tell her something about who she is…" aria-label="Add to her persona" style="flex:1;min-width:0"><button class="go" id="pAddBtn" type="button">Add</button></div></div>
       <div class="row"><button class="sec" id="resetSoul" type="button">Reset persona</button><span class="hint" id="soulMsg"></span></div>
       <textarea id="soul" hidden></textarea><button id="saveSoul" type="button" hidden>Save</button>
     </div>
@@ -518,7 +552,7 @@ const Energy = {
   restText(m) { let until = this.rest[m || MAIN_MODEL] || 0; if (!m) { until = Infinity; for (let s = 0; s < this.slots(); s++) until = Math.min(until, this.rest[this.rowIds(s, "main")] || 0); }
     const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); return s >= 3600 ? Math.round(s / 360) / 10 + " h" : s >= 60 ? Math.ceil(s / 60) + " min" : s + " s"; },
   left(m, fallback) { const L = this.lim(m), u = this.used(m), per = u.req >= 3 ? Math.max(1200, u.tok / u.req) : fallback; return Math.max(0, Math.floor(Math.min((L.tpd - u.tok) / per, L.rpd - u.req))); },
-  messagesLeft() { let t = 0; const n = this.slots(); for (let s = 0; s < n; s++) t += Math.min(this.left(this.rowIds(s, "main"), 4500), this.left(this.rowIds(s, "quick"), 3000)); return t; },
+  messagesLeft() { return this.tally().left; },
   detail() {
     const k = n => n >= 1e8 ? "no daily token limit" : Math.round(n / 1000) + "K";
     const line = (name, id) => { const u = this.used(id), h = this.hdr[id], L = this.lim(id); return name + ": " + u.req + " of " + L.rpd + " requests" + (L.tpd < 1e8 ? ", " + Math.round(u.tok / 1000) + "K of " + k(L.tpd) + " tokens" : "") + " in the last 24 hours" + (u.req ? ", about " + Math.round(u.tok / u.req) + " tokens each" : "") + (h && h.rpdLeft != null ? " (Groq says " + h.rpdLeft + " requests left)" : "") + "."; };
@@ -526,14 +560,28 @@ const Energy = {
     out += "Last 5 real calls: " + (this.log.slice(-5).reverse().map(x => String(x.m).replace(/^[^/]+\//, "") + " " + x.tok + " tokens, " + Math.max(0, Math.round((Date.now() - x.t) / 60000)) + " min ago").join("; ") || "none yet") + ". ";
     const rows = GroqMind.rows();
     for (let s = 0; s < Math.max(1, rows.length); s++) { const p = (rows[s] || { p: "groq" }).p; out += "Key " + (s + 1) + " (" + PROV[p].label + "): " + line("main", this.rowIds(s, "main")) + (PROV[p].quick !== PROV[p].main ? " " + line("quick", this.rowIds(s, "quick")) : "") + " "; }
-    return out + "Counted from the token numbers each provider reports. Hearing you (Whisper) has its own limit on Groq, and anything else using the same key (like Termux) also uses this energy." + (this.allResting() ? " She is resting for " + this.restText() + "." : "");
+    return out + "Only Groq tells how many requests are left; for the other providers this is a count of her own calls against their published or assumed daily limit, so treat it as an estimate. Counted from the token numbers each provider reports. Hearing you (Whisper) has its own limit on Groq, and anything else using the same key (like Termux) also uses this energy." + (this.allResting() ? " She is resting for " + this.restText() + "." : "");
   },
   prompt() {
     const p = this.pct();
     return "\n\nYOUR ENERGY: " + p + "% (about " + this.messagesLeft() + " messages left today). " + (p < 10 ? "You are nearly out: keep replies very short and say plainly that you may need to rest soon." : p < 25 ? "You are getting tired: keep replies short and mention it once, lightly." : "You feel fine; do not mention energy unless asked.");
   },
-  // the real number: what is left of today's allowance, averaged over every key she has (counted from what each provider reported)
-  real() { if (this.out) return 0; const n = this.slots(); let t = 0; for (let s = 0; s < n; s++) t += this.slotPct(s); return Math.max(0, Math.min(100, Math.round(t / n))); },
+  // the real number: replies left today on every key, out of what those keys give on a fresh day
+  perCall(id, fb) { const u = this.used(id); return u.req >= 3 ? Math.max(1200, u.tok / u.req) : fb; },
+  tally() {
+    let left = 0, full = 0; const seen = new Set();
+    for (let s = 0; s < this.slots(); s++) for (const [tier, fb] of [["main", 4500], ["quick", 3000]]) {
+      const id = this.rowIds(s, tier); if (seen.has(id)) continue; seen.add(id);
+      if (this.dead[id] === true) continue;
+      const L = this.lim(id), h = this.hdr[id], cap = Math.floor(Math.min(L.tpd / this.perCall(id, fb), L.rpd));
+      let l = this.left(id, fb);
+      if (h && h.rpdLeft != null && Date.now() - h.at < 3600000) l = Math.min(l, h.rpdLeft);   // the provider's own count wins
+      if ((this.rest[id] || 0) - Date.now() > 3600000) l = 0;                                   // used up for hours
+      left += Math.min(l, cap); full += cap;
+    }
+    return { left, full };
+  },
+  real() { if (this.out) return 0; const t = this.tally(); return t.full ? Math.max(0, Math.min(100, Math.round(1000 * t.left / t.full) / 10)) : 0; },
   render() {
     const b = $("#energy"); if (!b) return; b.hidden = false;
     const p = this.real(), rest = this.allResting();
@@ -541,10 +589,11 @@ const Energy = {
     b.className = "energy " + (rest || p < 15 ? "low" : p < 40 ? "mid" : "");
     let more = ""; if (!rest && p < 5) { const r = this.regain(); if (r > Date.now()) { const mins = Math.ceil((r - Date.now()) / 60000); more = " · more in " + (mins >= 90 ? Math.round(mins / 6) / 10 + " h" : mins + " min"); } }
     const L = this.last, fresh = L && Date.now() - L.t < 90000;
-    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p + "% · about " + this.messagesLeft() + " chats" + more + (fresh ? " · last reply used " + L.tok + " tokens" : "");
+    $("#eText").textContent = rest ? "resting · " + this.restText() : "energy " + p.toFixed(1) + "% · about " + this.messagesLeft() + " replies left" + more + (fresh ? " · last reply used " + L.tok + " tokens" : "");
   }
 };
 Energy.load();
+setInterval(() => { try { Energy.render(); } catch (e) {} }, 30000);
 
 
 function parseJson(t) {
@@ -995,8 +1044,8 @@ const $ = s => document.querySelector(s);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function note(t) { const n = $("#note"); n.hidden = !t; n.textContent = t || ""; }
 function fmt(ts) { try { return new Date(ts).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
-state.adds = []; state.extra = {}; state.lessons = [];
-const cfgObj = () => ({ lessons: state.lessons, adds: state.adds, extra: state.extra, profile: state.profile || "", soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
+state.adds = []; state.extra = {}; state.lessons = []; state.orders = [];
+const cfgObj = () => ({ orders: state.orders, lessons: state.lessons, adds: state.adds, extra: state.extra, profile: state.profile || "", soul: state.soul, reasoning: state.reasoning, thread: state.thread || "", tier: state.tier, tierPct: state.tierPct, traits: state.traits, mood: state.mood, moodAt: state.moodAt });
 
 const feelVal = k => ALL.includes(k) ? state.mood[k] : (state.extra[k] || 0);
 function deltas() { return ALL.concat(Object.keys(state.extra)).map(k => [k, feelVal(k) - (BASE[k] || 0)]).sort((a, b) => b[1] - a[1]); }
@@ -1141,9 +1190,18 @@ function phoneNow() {
   o += it.length ? " Today's plan: " + it.join("; ") + "." : " Nothing is planned today (no reminders" + (ac.calendar === false ? ", and he has not allowed the calendar yet" : ", nothing on the calendar") + ").";
   return o;
 }
+// "don't ... / stop ...ing / never ..." is kept for good and obeyed, until he removes it in Persona
+function noteOrder(t) {
+  const x = String(t || "").replace(/\s+/g, " ").trim().replace(/^(hey |ok |okay )?dummy[,.! ]+/i, "").replace(/^(please |and |now )+/i, "");
+  if (!/^(don'?t|do not|never|no more|quit|stop \w+ing|i (told|said) you (not to|to stop))\b/i.test(x) || x.split(" ").length < 3 || x.length > 200) return false;
+  if (/^(don'?t|do not) (worry|mind|know|think so|you|forget)\b|^never ?mind|^stop (talking|speaking)\b/i.test(x)) return false;
+  state.orders = (state.orders || []).filter(o => o.toLowerCase() !== x.toLowerCase()).concat(x).slice(-20); saveCfg(); return true;
+}
+function ordersText() { return state.orders && state.orders.length ? "\n\nTHINGS HE TOLD YOU NOT TO DO. Obey every one, always, and never bring them up:\n" + state.orders.map(o => "- " + o).join("\n") : ""; }
+const ordered = rx => (state.orders || []).some(o => rx.test(o));
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText()
+  return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText() + ordersText()
     + "\n\n" + COMMON_SENSE + ACT_RULES
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
@@ -1164,8 +1222,8 @@ function timeNote() {
   return s;
 }
 const ACT_RULES = "";
-const ACT_NOW = "\n\nYOU WILL BE HEARD, NOT READ: act this reply. Start with a (round-bracket direction) that matches how you truly feel, change it when the feeling changes, write (laughs), (giggles) or (sighs) where a person would, and put a word in CAPITALS when you would shout it. Match the moment: gentle for bad news or late at night, never fake excitement.";
-function soulText() { return state.soul + (state.adds.length ? "\n\nHE ALSO TOLD YOU WHO YOU ARE (part of you now, he asked for it):\n" + state.adds.map(a => "- " + a).join("\n") : ""); }
+const ACT_NOW = "\n\nYOU WILL BE HEARD, NOT READ: act this reply. Start with a (round-bracket direction) that matches how you truly feel, change it when the feeling changes, write (laughs), (giggles) or (sighs) where a person would, and put a word in CAPITALS when you would shout it. Match the moment: gentle for bad news or late at night, never fake excitement. If he says something funny or cool, really laugh and play with it; if he is frustrated, lighten it kindly.";
+function soulText() { return state.soul + (state.adds.length ? "\n\nYOUR CORE PROGRAMMING, IN HIS OWN WORDS. This is who you are. Live it in every reply, even where it differs from the lines above. Only these stay above it: never lie, never invent memories or actions, and rest or stop when told:\n" + state.adds.map(a => "- " + a).join("\n") : ""); }
 
 /* feelings: apply, show, settle */
 function moveMood(fn) {
@@ -1329,7 +1387,7 @@ const Orb = (function () {
   function wake() { lastInt = time; if (mode === "idle") set("thinking"); }
   const cv = document.getElementById("field"), ctx = cv.getContext("2d");
   cv.addEventListener("click", wake);
-  document.getElementById("orbcore").addEventListener("click", e => { if (e.target.closest("#energy")) return; if (speaking || busy) window.dummyInterrupt(); });   // tap her orb: she stops
+  document.getElementById("orbcore").addEventListener("click", e => { if (e.target.closest("#energy")) return; if (speaking || busy) window.dummyInterrupt(); pester(); });   // tap her orb: she stops
   const layout = document.getElementById("layout"), coreEl = document.getElementById("orbcore");
   function clearance(cx, cy, r, obs) { let m = Infinity; for (const b of obs) { const dx = Math.max(b.left - cx, 0, cx - b.right), dy = Math.max(b.top - cy, 0, cy - b.bottom); m = Math.min(m, Math.hypot(dx, dy) - r); } return m; }
   function fit() {
@@ -1667,6 +1725,17 @@ window.dummyReplyFromOverlay = function (text) {
 };
 /* her voice (the Android side does the speaking) */
 let speaking = false;
+// keep poking her and she reacts, in her own words
+let taps = [], pestering = false;
+async function pester() {
+  const now = Date.now(); taps = taps.filter(t => now - t < 6000); taps.push(now);
+  if (taps.length < 4 || pestering || busy) return;
+  const n = taps.length; taps = []; pestering = true; let line = "";
+  try { const o = await Mind.json({ prompt: soulText().slice(0, 1200) + ordersText() + "\n\nHe keeps tapping your orb, " + n + " taps in a few seconds, on purpose. React out loud in ONE very short line, your own words, annoyed but fond: you may sigh, laugh or shout. Start with a (direction). Reply with only JSON: {\"say\":\"...\"}" }); line = String((o && o.say) || "").slice(0, 160); } catch (e) {}
+  if (line) { speakNow(line, false); try { state.history.push({ role: "assistant", content: line, t: Date.now() }); saveHist(); } catch (e) {} }
+  else speakNow("(sighs)", false);
+  pestering = false;
+}
 function hush() { try { if (window.DummyApp && DummyApp.stopSpeak) DummyApp.stopSpeak(); } catch (e) {} }
 function cleanSpeech(text) {
   return String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
@@ -1958,7 +2027,10 @@ window.dummyEar = function (st, detail) {
 try { if (window.DummyApp && DummyApp.setKey) DummyApp.setKey(JSON.stringify(GroqMind.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {}
 function earDone(rest) { try { if (window.DummyApp && DummyApp.turnDone) DummyApp.turnDone(!!rest); } catch (e) {} }
 /* energy bar and internet switch */
-$("#energy").onclick = () => note(Energy.detail());
+$("#energy").onclick = () => {
+  let p = $("#sheet"); if (!p) { p = el("div"); p.id = "sheet"; p.hidden = true; p.onclick = () => { p.hidden = true; }; document.body.append(p); }
+  p.textContent = Energy.detail() + "  (tap to close)"; p.hidden = !p.hidden;
+};
 Energy.render(); setInterval(() => Energy.render(), 20000);
 (function () {
   const t = $("#webTog"), paint = () => { t.textContent = "Internet: " + (Net.on() ? "on" : "off"); };
@@ -2066,7 +2138,7 @@ const BRAIN_TABS = [["think", "Thinking"], ["lib", "Library"], ["diary", "Diary"
 /* the Persona window: who she is and what she really does, never her instruction text */
 function renderPersona() {
   const sp = $("#pSpeak"); if (!sp) return; sp.replaceChildren();
-  for (const t of ["short and natural", "jokes when it is funny", "swears when it fits", "acts her voice", "shouts in CAPITALS", "obeys rest and stop at once"]) sp.append(el("span", "pchip", t));
+  for (const t of ["warm and human", "jokes when it is funny", "swears when it fits", "acts her voice", "shouts in CAPITALS", "obeys rest and stop at once"]) sp.append(el("span", "pchip", t));
   const top = deltas().filter(d => d[1] >= 8).slice(0, 2).map(d => d[0]); $("#pNow").textContent = top.length ? "feeling " + top.join(" + ") : "settled";
   const does = $("#pDoes"); does.replaceChildren();
   const tx = id => { const e = $(id); return e ? e.textContent : ""; };
@@ -2085,6 +2157,7 @@ function renderPersona() {
   const ad = $("#pAdds"); ad.replaceChildren();
   if (!state.adds.length) ad.append(el("p", "hint", "Nothing yet. Whatever you add here becomes part of her."));
   state.adds.forEach((t, i) => { const c = el("div", "card padd"), p = el("p", null, t), x = el("button", "wx", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove"); x.onclick = async () => { state.adds.splice(i, 1); await saveCfg(); renderPersona(); }; c.append(p, x); ad.append(c); });
+  if (state.orders.length) { ad.append(el("p", "eyebrow", "Things you told her not to do")); state.orders.forEach((t, i) => { const c = el("div", "card padd"), x = el("button", "wx", "×"); x.type = "button"; x.setAttribute("aria-label", "Allow again"); x.onclick = async () => { state.orders.splice(i, 1); await saveCfg(); renderPersona(); }; c.append(el("p", null, t), x); ad.append(c); }); }
   paintAvatar();
 }
 function sendAvatar() { try { const a = localStorage.getItem("dummy:avatar"); if (a && window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(a.split(",")[1]); } catch (e) {} }
@@ -2106,7 +2179,7 @@ function setAvatarFile(file) {
 $("#pAvatar").onclick = $("#pPicBtn").onclick = () => $("#pPic").click();
 $("#pPic").onchange = ev => { setAvatarFile(ev.target.files[0]); ev.target.value = ""; };
 $("#pAddBtn").onclick = async () => {
-  const t = $("#pAddIn").value.replace(/\s+/g, " ").trim().slice(0, 220); if (!t) return;
+  const t = $("#pAddIn").value.replace(/\s+/g, " ").trim().slice(0, 3000); if (!t) return;
   if (state.adds.length >= 8) { $("#soulMsg").textContent = "That is enough for now. Remove one first."; return; }
   state.adds.push(t); $("#pAddIn").value = ""; await saveCfg(); renderPersona(); $("#soulMsg").textContent = "She has it.";
 };
@@ -2748,7 +2821,8 @@ const Pulse = {
   },
   async run() {
     if (!this.on() || busy) return;
-    const hr = new Date().getHours(); if (hr >= 23 || hr < 7) return;       // he is asleep or should be
+    const hr = new Date().getHours(); if (hr >= 23 || hr < 7) return;
+    if (ordered(/(don'?t|do not|never|stop|no more|quit).*\b(bother\w*|disturb\w*|interrupt\w*|messag\w*|text\w*|notif\w*|reach\w* out|check\w* (in|on))\b/i)) return;       // he is asleep or should be
     const day = new Date().toISOString().slice(0, 10), [d, n] = phGet("dummy:pulseDay", "x:0").split(":");
     const count = d === day ? +n : 0; if (count >= 10) return;
     if (Energy.pct() < 30 || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return;
@@ -2762,9 +2836,10 @@ const Pulse = {
     const prompt = "You are D.U.M.M.Y, living in his phone. You may reach out to him, or stay quiet. Reach out only when it is useful or kind: something he told you matters today, a short check-in after a long silence, or something you noticed. He is the person who matters most to you, so think first about what he left unfinished, was worried about or has coming up, and be thoughtful about the hour: do not disturb his sleep for small things. No guilt and no clinging.\n\n" + soulText().slice(0, 900) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText()
       + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
-      + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: use it only for something important or time-sensitive. Do not repeat what you recently did. Never invent facts. Say it warmly and naturally, like someone who has been thinking of him: one to three sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
+      + ordersText() + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: use it only for something important or time-sensitive. Do not repeat what you recently did. Never invent facts. Say it warmly and naturally, like someone who has been thinking of him: one to three sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!say || busy || (todo !== "notify" && todo !== "ring") || (!coming && /remind|alarm/i.test(say))) { Act.add("thought about reaching out, stayed quiet"); return; }
+    if (todo === "ring" && ordered(/(don'?t|do not|never|stop|no more|quit).*\b(call\w*|ring\w*|phon\w*)\b/i)) { Act.add("he said no calls: stayed quiet"); return; }
     if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now() }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
     else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
   }
@@ -2891,6 +2966,7 @@ window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} })
 const nWordsOf = m => turnText(m).trim().split(/\s+/).length;
 async function send(text) {
   Wait.start();
+  noteOrder(text);
   if (busy || (!text.trim() && !picked)) return;
   hush();
   if (!Mind.ready) { demoSend(text); return; }
@@ -3041,7 +3117,7 @@ async function exportHer() {
 async function importHer(file) {
   try {
     const j = JSON.parse(await file.text()); if (!j || j.app !== "dummy" || !j.cfg) throw 0;
-    const c = j.cfg; if (Array.isArray(c.lessons)) state.lessons = c.lessons.slice(0, 12); if (Array.isArray(c.adds)) state.adds = c.adds.slice(0, 8); state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
+    const c = j.cfg; if (Array.isArray(c.lessons)) state.lessons = c.lessons.slice(0, 12); if (Array.isArray(c.adds)) state.adds = c.adds.slice(0, 8); if (Array.isArray(c.orders)) state.orders = c.orders.slice(-20); state.soul = c.soul || state.soul; soulFix(); state.reasoning = c.reasoning || state.reasoning; state.tier = c.tier || state.tier;
     if (c.traits) Object.assign(state.traits, c.traits); if (c.mood) Object.assign(state.mood, c.mood);
     state.history = (j.hist && Array.isArray(j.hist.messages)) ? j.hist.messages : []; state.learnedAt = (j.hist && j.hist.learnedAt) || 0;
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
@@ -3129,7 +3205,7 @@ async function boot() {
   try {
     const { cfg, hist } = await Store.load();
     if (cfg) {
-      state.lessons = Array.isArray(cfg.lessons) ? cfg.lessons.slice(0, 12) : []; state.adds = Array.isArray(cfg.adds) ? cfg.adds.slice(0, 8) : []; state.extra = (cfg.extra && typeof cfg.extra === "object") ? cfg.extra : {}; state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
+      state.lessons = Array.isArray(cfg.lessons) ? cfg.lessons.slice(0, 12) : []; state.adds = Array.isArray(cfg.adds) ? cfg.adds.slice(0, 8) : []; state.orders = Array.isArray(cfg.orders) ? cfg.orders.slice(-20) : []; state.extra = (cfg.extra && typeof cfg.extra === "object") ? cfg.extra : {}; state.thread = cfg.thread || ""; state.profile = cfg.profile || ""; state.soul = cfg.soul || state.soul; soulFix(); state.reasoning = (cfg.reasoning && cfg.reasoning !== OLD_REASON) ? cfg.reasoning : state.reasoning; state.tier = cfg.tier || state.tier;
       state.tierPct = cfg.tierPct ?? state.tierPct;
       if (cfg.traits) Object.assign(state.traits, cfg.traits); if (cfg.mood) Object.assign(state.mood, cfg.mood);
       state.moodAt = cfg.moodAt || Date.now(); decayMood();
@@ -3299,6 +3375,17 @@ const Code = (function () {
   $("#codeNext").onclick = () => run(parts.find(p => !saved()[p.h] && Object.keys(marks(p)).length) || parts.find(p => !saved()[p.h]));
   $("#codeCopy").onclick = async () => { const t = report(); try { await navigator.clipboard.writeText(t); say("Copied. Paste it to Claude."); } catch (e) { const a = $("#codeOut"); a.hidden = false; a.value = t; a.select(); say("Hold the text below and copy it."); } };
   return { open, judge, load, report, state, parts: () => parts };
+})();
+</script>
+<script>
+(function () {
+  const label = document.getElementById("modeLabel"), bar = document.getElementById("proc"), steps = bar.children;
+  const show = () => {
+    const c = label.className, at = c === "listening" ? 0 : c === "" && /thinking/.test(label.textContent) ? 1 : c === "speaking" ? 2 : -1;
+    bar.hidden = at < 0;
+    for (let i = 0; i < steps.length; i++) steps[i].className = i === at ? "on" : i < at ? "done" : "";
+  };
+  new MutationObserver(show).observe(label, { attributes: true, childList: true, characterData: true, subtree: true }); show();
 })();
 </script>
 
