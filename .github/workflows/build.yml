@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -59,7 +59,8 @@ jobs:
       - name: Publish the app to one fixed download link
         if: github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_REPO: botsisangbodiroa9-lgtm/dummy-releases   # public: finished app and page only
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk DUMMY.apk
           gh release delete latest --yes --cleanup-tag || true
