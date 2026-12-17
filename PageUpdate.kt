@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 // Small updates: when only her page changed (most changes), the app fetches just index.html and orb.html (about 50 KB)
 // from the newest release, not the whole app. A new APK is only needed when the phone-side code changes.
 object PageUpdate {
-    private const val BASE = "https://github.com/botsisangbodiroa9-lgtm/dummy-releases/releases/latest/download/"
+    private const val BASE = "https://github.com/botsisangbodiroa9-lgtm/D.U.M.M.Y/releases/latest/download/"
     private val http = OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build()
     @Volatile private var checking = false
 
