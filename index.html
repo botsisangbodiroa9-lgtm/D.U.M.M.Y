@@ -323,6 +323,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#0a242a 0%,#040f12 55%,#
       <div class="tiny" id="feeling">waking up…</div>
       <button class="energy" id="energy" type="button" aria-label="Her energy"><span class="ebar"><i id="eFill"></i></span><span class="tiny" id="eText">energy …</span></button>
       <div class="tiny" id="earLine" hidden></div>
+      <div class="tiny" id="waitLine" hidden></div>
     </section>
   </div>
   <footer class="footer"><div style="text-align:center;font:10px var(--mono);color:var(--dim);padding-top:4px">build __BUILD__</div></footer>
@@ -1777,6 +1778,17 @@ const Sub = {
 };
 // for a finished reply: show it in step with her voice when the voice is on, else at once
 function showSpoken(bubble, text) { if (Sub.can()) { Sub.start(bubble, text); } else rich(bubble, text); }
+// how long he waited: from his words reaching her brain, to her first words, to the first sound
+const Wait = {
+  t0: 0, t1: 0,
+  start() { this.t0 = Date.now(); this.t1 = 0; },
+  words() { if (this.t0 && !this.t1) this.t1 = Date.now(); },
+  sound() {
+    if (!this.t0 || !this.t1) return;
+    const s = ms => (ms / 1000).toFixed(1) + " s", el = $("#waitLine");
+    el.textContent = "last wait: thinking " + s(this.t1 - this.t0) + " · voice " + s(Date.now() - this.t1); el.hidden = false; this.t0 = 0;
+  }
+};
 const Say = {
   began: false, done: 0, mood: "",
   reset() { this.began = false; this.done = 0; this.mood = ""; try { Caps.said = ""; } catch (e) {} },
@@ -1786,7 +1798,7 @@ const Say = {
     if (this.mood && !/^[{(]/.test(c)) c = this.mood + " " + c;                  // her tone lasts until her next direction, even across sentences
     const ds = (c.match(DIR_RX) || []).map(x => x.trim()).filter(d => !/laugh|giggl|sigh|pause|beat|breath|hold|silen|swallow|gulp/i.test(d));
     if (ds.length) this.mood = ds[ds.length - 1];
-    if (!this.began) { DummyApp.speakBegin(); this.began = true; }
+    if (!this.began) { Wait.words(); DummyApp.speakBegin(); this.began = true; }
     DummyApp.speakPart(c);
   },
   feed(full) {
@@ -1795,7 +1807,7 @@ const Say = {
     while ((m = re.exec(rest))) cut = m.index + m[0].length;
     if (cut <= 0 && !this.began) {                 // the very first piece does not wait for a full sentence
       const cm = /[,;:\u2014\u2013]\s+(?=\S)/g; let m2, c2 = -1;
-      while ((m2 = cm.exec(rest))) if (m2.index >= 22) c2 = m2.index + m2[0].length;
+      while ((m2 = cm.exec(rest))) if (m2.index >= 10) c2 = m2.index + m2[0].length;
       if (c2 > 0) cut = c2; else if (rest.length >= 90) { const sp = rest.lastIndexOf(" "); if (sp > 40) cut = sp + 1; }
     }
     if (cut <= 0) return;
@@ -1839,6 +1851,7 @@ document.getElementById("voiceTest").addEventListener("click", async () => {
 });
 // a piece of her voice really starts playing now: the orb speaks and the subtitles run
 window.dummyPart = function (text, ms) {
+  try { Wait.sound(); } catch (e) {}
   try { Orb.set("talking"); } catch (e) {}
   try { Sub.part(text, ms); } catch (e) {}
   try { Caps.her(text, ms); } catch (e) {}
@@ -2877,6 +2890,7 @@ window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} })
 
 const nWordsOf = m => turnText(m).trim().split(/\s+/).length;
 async function send(text) {
+  Wait.start();
   if (busy || (!text.trim() && !picked)) return;
   hush();
   if (!Mind.ready) { demoSend(text); return; }
