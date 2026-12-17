@@ -38,14 +38,14 @@ class RingActivity : Activity() {
         fun dp(v: Int) = (v * d).toInt()
         fun pill(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(40).toFloat() }
 
-        val gold = Color.parseColor("#F2C768"); val pale = Color.parseColor("#FFE9B0")
+        val glow = Color.parseColor("#68D6F2"); val pale = Color.parseColor("#B0EFFF")
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#2A1F0A"), Color.parseColor("#120D04"), Color.parseColor("#050402")))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0A242A"), Color.parseColor("#040F12"), Color.parseColor("#020405")))
             setPadding(dp(28), dp(70), dp(28), dp(70))
         }
         root.addView(TextView(this).apply { text = "D.U.M.M.Y"; setTextColor(pale); textSize = 30f; gravity = Gravity.CENTER; letterSpacing = 0.22f; typeface = android.graphics.Typeface.SERIF })
-        val calling = TextView(this).apply { text = "calling you"; setTextColor(Color.parseColor("#B1A07A")); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(10)); letterSpacing = 0.12f }
+        val calling = TextView(this).apply { text = "calling you"; setTextColor(Color.parseColor("#7AA6B1")); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(10)); letterSpacing = 0.12f }
         root.addView(calling)
 
         // her picture with ripple rings, like a real call
@@ -53,7 +53,7 @@ class RingActivity : Activity() {
         val size = dp(300)
         val rings = (0 until 3).map {
             android.view.View(this).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(dp(2), gold) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(dp(2), glow) }
                 alpha = 0f
             }.also { v -> stage.addView(v, android.widget.FrameLayout.LayoutParams(size, size, Gravity.CENTER)) }
         }
@@ -62,7 +62,7 @@ class RingActivity : Activity() {
             setImageBitmap(pic); scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
         } else TextView(this).apply {
             text = "D"; setTextColor(pale); textSize = 64f; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.SERIF
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; colors = intArrayOf(Color.parseColor("#5A4416"), Color.parseColor("#1A1206")) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; colors = intArrayOf(Color.parseColor("#164C5A"), Color.parseColor("#06161A")) }
         }
         val fs = dp(170)
         face.outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: android.view.View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) } }
@@ -91,7 +91,7 @@ class RingActivity : Activity() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
                 elevation = dp(8).toFloat(); setOnClickListener { onClick() }
             }, LinearLayout.LayoutParams(dp(76), dp(76)))
-            addView(TextView(this@RingActivity).apply { text = label; setTextColor(Color.parseColor("#B1A07A")); textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
+            addView(TextView(this@RingActivity).apply { text = label; setTextColor(Color.parseColor("#7AA6B1")); textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val no = round(Color.parseColor("#C0392B"), "\u2715", "Decline") { finishRing(false) }

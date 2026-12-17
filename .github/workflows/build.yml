@@ -17,6 +17,7 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/res/drawable app/src/main/res/values app/src/main/java/com/dummy/home
           cp index.html app/src/main/assets/index.html
           sed -i "s/__BUILD__/${{ github.run_number }}/g" app/src/main/assets/index.html
+          python3 tools/pack.py app/src/main/assets/index.html
           cp orb.html app/src/main/assets/orb.html
           cp MainActivity.kt app/src/main/java/com/dummy/home/MainActivity.kt
           cp OverlayService.kt app/src/main/java/com/dummy/home/OverlayService.kt

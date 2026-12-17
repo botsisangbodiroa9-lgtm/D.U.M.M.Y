@@ -6,21 +6,21 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden}
 .core-wrap{position:relative;width:min(100%,62vh,560px);aspect-ratio:1;display:grid;place-items:center}
 .core-wrap>*{position:absolute}
 .orbit{border-radius:50%;aspect-ratio:1;pointer-events:none}
-.o1{width:92%;border:1px dashed #dab05655;animation:spin 35s linear infinite}
-.o2{width:78%;border:1px solid #efca7b66;box-shadow:0 0 24px #c18f2323,inset 0 0 22px #c18f2323}
-.o2:before,.o2:after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:#fbdd9d;border-bottom-color:#c7a04c;animation:spin 10s linear infinite}
-.o2:after{inset:15px;border-width:1px;border-left-color:#fbda95;border-right-color:#d1a851;border-top-color:transparent;border-bottom-color:transparent;animation:spin 8s linear infinite reverse}
-.o3{width:58%;background:repeating-conic-gradient(from 0deg,#e0b966 0deg 1deg,transparent 1deg 12deg);mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);-webkit-mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);animation:spin 28s linear infinite reverse}
+.o1{width:92%;border:1px dashed #56c0da55;animation:spin 35s linear infinite}
+.o2{width:78%;border:1px solid #7bd8ef66;box-shadow:0 0 24px #23a1c123,inset 0 0 22px #23a1c123}
+.o2:before,.o2:after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:#9de8fb;border-bottom-color:#4caec7;animation:spin 10s linear infinite}
+.o2:after{inset:15px;border-width:1px;border-left-color:#95e7fb;border-right-color:#51b7d1;border-top-color:transparent;border-bottom-color:transparent;animation:spin 8s linear infinite reverse}
+.o3{width:58%;background:repeating-conic-gradient(from 0deg,#66c8e0 0deg 1deg,transparent 1deg 12deg);mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);-webkit-mask:radial-gradient(transparent 64%,#000 65% 66%,transparent 67%);animation:spin 28s linear infinite reverse}
 #field{inset:0;width:100%;height:100%}
-.cross{width:100%;height:1px;background:linear-gradient(90deg,transparent,#dfb76122,transparent);pointer-events:none}
-.cross.v{width:1px;height:100%;background:linear-gradient(transparent,#dfb76122,transparent)}
+.cross{width:100%;height:1px;background:linear-gradient(90deg,transparent,#61c6df22,transparent);pointer-events:none}
+.cross.v{width:1px;height:100%;background:linear-gradient(transparent,#61c6df22,transparent)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shimmer{to{background-position:200% center}}
 @keyframes pulseGlow{0%,100%{opacity:.75}50%{opacity:1}}
 @keyframes sweepText{0%{background-position:100% 0}100%{background-position:-200% 0}}
-#modeLabel{margin-top:6px;padding-left:.35em;font:600 12px/1 var(--body);letter-spacing:.35em;text-transform:uppercase;text-align:center;background:linear-gradient(90deg,#fad684,#fbc8aa,#fad684);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3s linear infinite,pulseGlow 2.4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(250,218,135,.35))}
-#modeLabel.speaking{background:linear-gradient(90deg,rgba(253,238,202,.3) 0%,#fff 12%,rgba(253,238,202,.3) 24%,rgba(253,238,202,.3) 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:sweepText 5.5s linear infinite}
-#modeLabel.listening{background:linear-gradient(90deg,#9affc9,#fad684,#9affc9);background-size:200% auto;-webkit-background-clip:text;background-clip:text;animation:shimmer 2.2s linear infinite,pulseGlow 1.8s ease-in-out infinite}
+#modeLabel{margin-top:6px;padding-left:.35em;font:600 12px/1 var(--body);letter-spacing:.35em;text-transform:uppercase;text-align:center;background:linear-gradient(90deg,#84e2fa,#aaebfb,#84e2fa);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3s linear infinite,pulseGlow 2.4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(135,227,250,.35))}
+#modeLabel.speaking{background:linear-gradient(90deg,rgba(202,243,253,.3) 0%,#fff 12%,rgba(202,243,253,.3) 24%,rgba(202,243,253,.3) 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:sweepText 5.5s linear infinite}
+#modeLabel.listening{background:linear-gradient(90deg,#9affc9,#84e2fa,#9affc9);background-size:200% auto;-webkit-background-clip:text;background-clip:text;animation:shimmer 2.2s linear infinite,pulseGlow 1.8s ease-in-out infinite}
 #modeLabel.idle{opacity:.4;animation:none}
 </style></head><body>
 <div class="wrap"><div class="core-wrap"><div class="cross"></div><div class="cross v"></div><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o3"></div><canvas id="field"></canvas></div><div id="modeLabel" class="idle">resting...</div></div>
@@ -38,7 +38,7 @@ const Orb = (function () {
   const cv = document.getElementById("field"), ctx = cv.getContext("2d");
   const COUNT = 1400; let w, h, R, ps = [], beams = [], nextCh = 0, activeN = 1400;
   let extL = 0, extT = -9; let gather = 0, gT = 0, sLevel = 0, sTarget = 0, sRate = .3, nextSp = 0, lLevel = 0, lIn = 0, lVel = 0, lTarget = 0, nextL = 0, tW = 0, lW = 0, iW = 0;
-  const STOPS = [[255, 214, 102], [255, 236, 170], [255, 190, 90], [255, 226, 150], [240, 170, 70], [255, 214, 102]];
+  const STOPS = [[102,224,255], [170,238,255], [90,222,255], [150,234,255], [70,206,240], [102,224,255]];
   function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), t = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   const TBL = []; for (let ti = 0; ti < 96; ti++) { const tc = siri(ti / 96); TBL.push("rgb(" + (tc[0] | 0) + "," + (tc[1] | 0) + "," + (tc[2] | 0) + ")"); }
   function shape(a, t) { const v = .24 * Math.sin(a * 3 + t * .45) + .17 * Math.cos(a * 5 - t * .33) + .13 * Math.sin(a * 2 + t * .21) + .1 * Math.cos(a * 7 + t * .52) + .07 * Math.sin(a * 4 - t * .38); return Math.max(.35, 1 - Math.abs(v) * .7); }
