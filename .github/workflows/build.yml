@@ -41,6 +41,7 @@ jobs:
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp themes.xml app/src/main/res/values/themes.xml
           cp ic_launcher.xml app/src/main/res/drawable/ic_launcher.xml
+          cp ic_stat.xml app/src/main/res/drawable/ic_stat.xml
           cp app-build.gradle.kts app/build.gradle.kts
           cp dummy.keystore app/dummy.keystore
       - uses: actions/setup-java@v4

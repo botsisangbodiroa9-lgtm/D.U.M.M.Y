@@ -59,7 +59,7 @@ object Powers {
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, channel)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_HIGH)
         avatar(ctx)?.let { b.setLargeIcon(it) }
-        b.setSmallIcon(R.drawable.ic_launcher)
+        b.setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(android.app.Notification.BigTextStyle().bigText(text))
@@ -186,7 +186,7 @@ object Powers {
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, CH_ALERT)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_MAX)
         avatar(ctx)?.let { b.setLargeIcon(it) }
-        b.setSmallIcon(R.drawable.ic_launcher).setContentTitle("D.U.M.M.Y").setContentText("Incoming call")
+        b.setSmallIcon(R.drawable.ic_stat).setContentTitle("D.U.M.M.Y").setContentText("Incoming call")
             .setCategory(android.app.Notification.CATEGORY_CALL).setContentIntent(pi).setAutoCancel(true)
             .setFullScreenIntent(pi, true)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

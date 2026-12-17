@@ -82,7 +82,7 @@ class OverlayService : Service() {
         )
         val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this))
             .setContentTitle("D.U.M.M.Y is awake")
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentIntent(open)
             .setOngoing(true)
             .build()

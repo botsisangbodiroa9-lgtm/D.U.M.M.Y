@@ -68,6 +68,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun ack(ts: Double): Boolean = ear.ack(ts.toLong())
         @JavascriptInterface fun setBrain(t: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("brain", t.take(7000)).apply() }
         @JavascriptInterface fun speakEnd() { speaker.end() }
+        @JavascriptInterface fun filler() { ear.onJsSpoke(); speaker.filler() }
+        @JavascriptInterface fun prepFiller() { speaker.prepFiller() }
+        @JavascriptInterface fun takeCalls(): String { val p = getSharedPreferences("dummy", MODE_PRIVATE); val t = p.getString("callEvents", "[]") ?: "[]"; p.edit().putString("callEvents", "[]").apply(); return t }
         @JavascriptInterface fun stopSpeak() { speaker.stop() }
         @JavascriptInterface fun partSync(): Boolean = true
         @JavascriptInterface fun voiceOn(): Boolean = speaker.on

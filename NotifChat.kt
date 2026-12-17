@@ -19,22 +19,35 @@ object NotifChat {
     const val KEY = "reply_text"
     private val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
 
+    private val recent = ArrayList<Pair<String, Long>>()          // the last few lines, shown together like a WhatsApp chat
+    fun clearRecent() { synchronized(recent) { recent.clear() } }
+
+    // her message is a normal notification in the notification bar, like a chat app: her picture, her name, a Reply box
     fun post(ctx: Context, text: String) {
-        val ov = OverlayService.instance
-        if (ov != null && OverlayService.canDraw(ctx)) { ov.showCard(text); return }          // the blue card over any app: the only place she writes when it is allowed
         Powers.channels(ctx)
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(ctx, ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val rin = RemoteInput.Builder(KEY).setLabel("Say something back").build()
+        val rin = RemoteInput.Builder(KEY).setLabel("Reply").build()
         val rp = PendingIntent.getBroadcast(ctx, ID, Intent(ctx, ReplyReceiver::class.java).setPackage(ctx.packageName),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-        val act = android.app.Notification.Action.Builder(android.R.drawable.ic_menu_send, "Reply", rp).addRemoteInput(rin).build()
+        val act = android.app.Notification.Action.Builder(android.R.drawable.ic_menu_send, "Reply", rp).addRemoteInput(rin).setAllowGeneratedReplies(true).build()
         val b = if (android.os.Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, Powers.CH_ALERT)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_HIGH)
-        Powers.avatar(ctx)?.let { b.setLargeIcon(it) }
-        b.setSmallIcon(R.drawable.ic_launcher).setContentTitle("D.U.M.M.Y").setContentText(text)
-            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
-            .setContentIntent(pi).setAutoCancel(false).addAction(act)
+        val pic = Powers.avatar(ctx)
+        pic?.let { b.setLargeIcon(it) }
+        val lines = synchronized(recent) { recent.add(text to System.currentTimeMillis()); while (recent.size > 5) recent.removeAt(0); ArrayList(recent) }
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val pb = android.app.Person.Builder().setName("D.U.M.M.Y")
+            pic?.let { pb.setIcon(android.graphics.drawable.Icon.createWithBitmap(it)) }
+            val me = pb.build()
+            val st = android.app.Notification.MessagingStyle(android.app.Person.Builder().setName("You").build())
+            for ((t, ts) in lines) st.addMessage(android.app.Notification.MessagingStyle.Message(t, ts, me))
+            b.setStyle(st)
+        } else {
+            b.setContentTitle("D.U.M.M.Y").setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(lines.joinToString("\n") { it.first }))
+        }
+        b.setSmallIcon(R.drawable.ic_stat).setCategory(android.app.Notification.CATEGORY_MESSAGE).setShowWhen(true)
+            .setContentIntent(pi).setAutoCancel(true).addAction(act)
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(ID, b.build()) } catch (e: Exception) { }
     }
 
@@ -80,6 +93,7 @@ class ReplyReceiver : BroadcastReceiver() {
         val said = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(NotifChat.KEY)?.toString()?.trim() ?: return
         if (said.isEmpty()) return
         val app = ctx.applicationContext
+        NotifChat.clearRecent()
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(NotifChat.ID) } catch (e: Exception) { }      // sent: the notification disappears
         val pending = goAsync()
         Thread {

@@ -236,7 +236,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     fun fishSave(key: String, voice: String) {
         if (key.isNotBlank()) prefs.edit().putString("fishKey", key.trim()).apply()
         prefs.edit().putString("fishVoice", voice.trim()).apply()
-        fishDownUntil = 0L; note = ""
+        fishDownUntil = 0L; note = ""; prepFiller()
     }
     fun fishClear() { prefs.edit().remove("fishKey").apply() }
     private fun fishReady() = fishOn && fishKey().isNotEmpty() && System.currentTimeMillis() >= fishDownUntil
@@ -350,6 +350,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
             mp.setOnErrorListener { m, _, _ -> stopVis(); try { m.release() } catch (e: Exception) { }; if (player === m) player = null; next(mine); true }
             mp.prepare()
             player = mp
+            stopFiller()
             mp.start()
             currentText = text; remember(text)
             onPart(text, mp.duration)                      // the sound is really playing now: subtitles and orb start now
@@ -361,6 +362,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     }
 
     private fun phonePart(text: String, mine: Int) {
+        stopFiller()
         val t = tts
         if (t == null || !ttsReady) { next(mine); return }
         val limit = minOf(900, TextToSpeech.getMaxSpeechInputLength() - 1)
@@ -368,6 +370,44 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         phoneText = EdgeTts.DIRECTION.replace(text, " "); currentText = phoneText; remember(text)
         t.speak(EdgeTts.DIRECTION.replace(text, " ").take(limit), TextToSpeech.QUEUE_FLUSH, null, lastUtt)
     }
+
+    // ---- thinking sounds: "mmm, let me think..." made ONCE in her own voice, kept on the phone, played the instant she is quiet ----
+    private val fillTexts = listOf("(thinking) Mmm...", "(thinking) Mmm, let me think...", "(thinking) Hmm, let me check...", "(thinking) Mm, okay...")
+    private var filler: MediaPlayer? = null
+    private fun fillDir() = File(ctx.filesDir, "filler").also { it.mkdirs() }
+    fun prepFiller() {
+        if (voiceId.startsWith("phone")) return
+        pool.submit {
+            try {
+                val useFish = fishReady()
+                val sig = if (useFish) "fish:" + fishVoice() else "edge:" + voiceId
+                if (prefs.getString("fillSig", "") != sig) { fillDir().listFiles()?.forEach { it.delete() }; prefs.edit().putString("fillSig", sig).apply() }
+                for ((i, t) in fillTexts.withIndex()) {
+                    val f = File(fillDir(), "f$i.mp3"); if (f.isFile && f.length() > 1000) continue
+                    note = ""
+                    val b = if (useFish) fish(t) else try { EdgeTts.synth(t.replace(Regex("\\(.*?\\)\\s*"), ""), voiceId.removePrefix("edge:")) } catch (e: Exception) { null }
+                    if (b != null && b.size > 1000 && !note.startsWith("Fish voice not used")) f.writeBytes(b) else break
+                }
+            } catch (e: Exception) { }
+        }
+    }
+    fun filler() {
+        main.post {
+            if (!on || busy) return@post
+            val fs = fillDir().listFiles()?.filter { it.length() > 1000 } ?: emptyList()
+            if (fs.isEmpty()) return@post
+            stopFiller(); remember("mmm let me think hmm let me check mm okay")
+            try {
+                val mp = MediaPlayer()
+                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                mp.setDataSource(fs.random().path)
+                mp.setOnCompletionListener { m -> try { m.release() } catch (e: Exception) { }; if (filler === m) filler = null }
+                mp.setOnErrorListener { m, _, _ -> try { m.release() } catch (e: Exception) { }; if (filler === m) filler = null; true }
+                mp.prepare(); filler = mp; mp.start()
+            } catch (e: Exception) { filler = null }
+        }
+    }
+    private fun stopFiller() { try { filler?.release() } catch (e: Exception) { }; filler = null }
 
     private fun stopSound() {
         stopVis()
@@ -378,6 +418,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
 
     fun stop() {
         main.post {
+            stopFiller()
             gen++
             parts.clear(); playing = false; ended = true
             val was = busy

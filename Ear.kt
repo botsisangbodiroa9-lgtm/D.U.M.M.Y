@@ -518,7 +518,7 @@ class Ear(
             if (after != null) w = after
             if (w.isEmpty()) { send("dummy"); return }
         }
-        if (isSleep(w)) { goToSleep(); return }
+        if (isSleep(w)) { goToSleep(w.any { it.startsWith("thank") }); return }
         val all = carry + w
         carry = emptyList()
         if (speechOn || inflight > 0) { carry = all; main.removeCallbacks(flushTask); return }      // you are still talking: she waits for you to finish
@@ -601,7 +601,7 @@ class Ear(
     }
 
     // "take five": she says goodbye and really rests until you say her name again
-    private fun goToSleep() {
+    private fun goToSleep(thanked: Boolean = false) {
         main.removeCallbacks(flushTask); main.removeCallbacks(idleTask)
         carry = emptyList(); queued = null
         turnBusy = true
@@ -611,7 +611,7 @@ class Ear(
         say("heard", "take five")
         stamp()
         heard("take five")                       // the page writes its diary note
-        speaker.speak("Okay. Say dummy when you need me.", force = true)
+        speaker.speak(if (thanked) "You're welcome. Say dummy when you need me." else "Okay. Say dummy when you need me.", force = true)
     }
 
     private fun flushCarry() {

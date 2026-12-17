@@ -1250,7 +1250,7 @@ function ordersText() { return state.orders && state.orders.length ? "\n\nTHINGS
 const ordered = rx => (state.orders || []).some(o => rx.test(o));
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText() + ordersText()
+  return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText() + ordersText() + callsText()
     + "\n\n" + COMMON_SENSE + ACT_RULES
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
@@ -1908,24 +1908,12 @@ const Wait = {
     el.textContent = "last wait: thinking " + s(this.t1 - this.t0) + " · voice " + s(Date.now() - this.t1); el.hidden = false; this.t0 = 0;
   }
 };
-const Hum = {                                   // a soft "mmm" she hums while she thinks: made in the page, instant, never queued behind her voice
-  ctx: null, nodes: null, timer: 0, kill: 0,
-  arm() { return; /* off: the synthesized hum sounded alien. The real one will be her own voice, cached (needs the APK) */ this.stop(); clearTimeout(this.timer); this.timer = setTimeout(() => { if (Wait.t0 && !Wait.t1 && Say.ok() && DummyApp.voiceOn && DummyApp.voiceOn()) this.start(); }, 1200); },
-  start() {
-    try {
-      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; this.ctx = this.ctx || new A(); const c = this.ctx; if (c.state === "suspended") c.resume();
-      const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), lfo = c.createOscillator(), lg = c.createGain();
-      const base = 128 + Math.random() * 40; o.type = "sawtooth"; o2.type = "sine"; o.frequency.value = base; o2.frequency.value = base * 2; f.type = "lowpass"; f.frequency.value = 520; f.Q.value = 4;
-      lfo.frequency.value = 5; lg.gain.value = 3; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-      g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(c.destination);
-      const t = c.currentTime; let at = t + 0.05;
-      for (let i = 0; i < 6; i++) { const len = 0.9 + Math.random() * 0.8; g.gain.setTargetAtTime(0.05, at, 0.15); o.frequency.setTargetAtTime(base * (0.94 + Math.random() * 0.1), at, 0.2); g.gain.setTargetAtTime(0, at + len, 0.12); at += len + 0.5 + Math.random() * 0.5; }
-      o.start(); o2.start(); lfo.start(); this.nodes = { o, o2, lfo, g };
-      clearTimeout(this.kill); this.kill = setTimeout(() => this.stop(), (at - t) * 1000 + 300);
-    } catch (e) {}
-  },
-  stop() { clearTimeout(this.timer); clearTimeout(this.kill); const n = this.nodes; this.nodes = null; if (!n) return; try { n.g.gain.cancelScheduledValues(0); n.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04); setTimeout(() => { try { n.o.stop(); n.o2.stop(); n.lfo.stop(); } catch (e) {} }, 250); } catch (e) {} }
+const Hum = {                                   // "mmm, let me think" in her OWN voice: made once on the phone, played the instant she is quiet; the phone stops it when her real words start
+  timer: 0,
+  arm() { clearTimeout(this.timer); this.timer = setTimeout(() => { try { if (Wait.t0 && !Wait.t1 && Say.ok() && DummyApp.voiceOn && DummyApp.voiceOn() && DummyApp.filler) DummyApp.filler(); } catch (e) {} }, 900); },   // "mmm, let me think": her own voice, made once, kept on the phone
+  stop() { clearTimeout(this.timer); }
 };
+try { setTimeout(() => { if (window.DummyApp && DummyApp.prepFiller) DummyApp.prepFiller(); }, 6000); } catch (e) {}
 const Say = {
   began: false, done: 0, mood: "",
   reset() { this.began = false; this.done = 0; this.mood = ""; try { Caps.said = ""; } catch (e) {} },
@@ -2689,7 +2677,7 @@ window.dummyNotif = function (line) { if (earWaiting) phWhenFree(() => herSay(St
 window.dummyAnswered = async function (reason) {
   await whenBooted();
   try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
-  Act.add("you answered her call");
+  Act.add("you answered her call"); noteCall("answered", String(reason || ""));
   if (/Answer and I will brief you/.test(String(reason))) { try { herSay(await phBrief()); } catch (e) { herSay("Good morning."); } return; }
   const why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
   let line = "";
@@ -2702,7 +2690,18 @@ window.dummyAnswered = async function (reason) {
   } catch (e) {}
   herSay(line || (/^Remind him.*about: (.+?)\.?$/.exec(why) ? "Sir, it is time for " + /^Remind him.*about: (.+?)\.?$/.exec(why)[1] + ". Come on, no more delays." : "Hey, it's me. I just wanted to talk to you."));
 };
-window.dummyDeclined = function () { Act.add("you declined her call"); };
+window.dummyDeclined = function () { window.dummyCallSync(); };
+function callsText() { try { const a = JSON.parse(localStorage.getItem("dummy:calls") || "[]").slice(-4); if (!a.length) return ""; return "\n\nHOW YOUR LAST CALLS WENT (you notice this and learn from it; never nag him about it):\n" + a.map(c => "- at " + hhmm(c.t) + ", you called about: " + String(c.why).slice(0, 80) + " -> he " + c.k).join("\n"); } catch (e) { return ""; } }
+function noteCall(k, why, t) { try { const a = JSON.parse(localStorage.getItem("dummy:calls") || "[]"); a.push({ k, why: why || "", t: t || Date.now() }); localStorage.setItem("dummy:calls", JSON.stringify(a.slice(-10))); } catch (e) {} }
+window.dummyCallSync = async function () {              // the phone tells her how her calls went: declined or missed
+  await whenBooted(); let a = []; try { a = JSON.parse((window.DummyApp && DummyApp.takeCalls && DummyApp.takeCalls()) || "[]"); } catch (e) {}
+  for (const c of a) {
+    noteCall(c.k, c.why, c.t); Act.add("you " + c.k + " her call");
+    try { applyFeel(c.k === "declined" ? { sad: (state.mood.sad || 0) + 8, angry: (state.mood.angry || 0) + 4 } : { sad: (state.mood.sad || 0) + 5, curious: (state.mood.curious || 0) + 5 }); } catch (e) {}
+    try { Live.push("feel", "he " + c.k + " my call"); } catch (e) {}
+  }
+};
+setTimeout(() => { try { if (window.DummyApp && DummyApp.takeCalls) window.dummyCallSync(); } catch (e) {} }, 3000);
 
 /* ---- commands she does by herself, before any AI is asked (so they are fast and never wrong) ---- */
 const SAYN = n => n === 0 ? "off" : n + " percent";
