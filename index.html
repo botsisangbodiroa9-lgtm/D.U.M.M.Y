@@ -1675,8 +1675,8 @@ function cleanSpeech(text) {
 let viaNotif = false;                          // he answered in a notification: she answers there in text and also out loud
 let typingUntil = 0;                             // while she "types" a text she does not speak
 function speakOut(text) {
-  if (viaNotif) {                                          // a text reply takes the time a person takes to read, think and type: 8 to 60 seconds, never the same
-    const len = String(noDir(text)).length, ms = Math.min(60000, 7000 + len * 70 + Math.random() * 15000) - (Date.now() - busySince);
+  if (viaNotif) {                                          // a text reply takes a short, human moment: 2 to 8 seconds, never the same
+    const len = String(noDir(text)).length, ms = Math.min(8000, 2000 + len * 15 + Math.random() * 2000) - (Date.now() - busySince);
     typingUntil = Date.now() + Math.max(0, ms);
     const go = () => { if (speaking) { setTimeout(go, 1000); return; } typingUntil = 0; speakNow(text, true); };       // and she never types while she is speaking
     setTimeout(go, Math.max(200, ms)); return;
@@ -2926,7 +2926,7 @@ async function send(text) {
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 4) ? { reasoning_effort: "low" } : undefined,
+      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 12) ? { reasoning_effort: "low" } : undefined,
       onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
