@@ -1231,9 +1231,19 @@ function phoneNow() {
 }
 // "don't ... / stop ...ing / never ..." is kept for good and obeyed, until he removes it in Persona
 function noteOrder(t) {
-  const x = String(t || "").replace(/\s+/g, " ").trim().replace(/^(hey |ok |okay )?dummy[,.! ]+/i, "").replace(/^(please |and |now )+/i, "");
-  if (!/^(don'?t|do not|never|no more|quit|stop \w+ing|i (told|said) you (not to|to stop))\b/i.test(x) || x.split(" ").length < 3 || x.length > 200) return false;
+  let x = String(t || "").replace(/\s+/g, " ").trim().replace(/^(hey |ok |okay )?dummy[,.! ]+/i, "").replace(/^(please |and |now )+/i, "");
+  const strong = /\b(don'?t|do not|never|stop) (bring|mention|talk|speak|say|ask|remind|raise|repeat)\b[^.!?]*\b(again|up|about|it|that|this)\b/i.test(x);
+  if (!(strong || /^(don'?t|do not|never|no more|quit|stop \w+ing|i (told|said) you (not to|to stop))\b/i.test(x)) || x.split(" ").length < 3 || x.length > 200) return false;
   if (/^(don'?t|do not) (worry|mind|know|think so|you|forget)\b|^never ?mind|^stop (talking|speaking)\b/i.test(x)) return false;
+  if (/\b(it|that|this|them)\b/i.test(x)) {                      // "don't bring it up again": what is "it"? what she said just before
+    const la = [...state.history].reverse().find(m => m.role === "assistant" && m.content);
+    if (la) {
+      x += " (he means what you just said: \"" + la.content.replace(/\s+/g, " ").slice(0, 140) + "\")";
+      const big = new Set((la.content.toLowerCase().match(/[a-z]{5,}/g) || []));       // forget notes on that same topic, so it cannot come back
+      const same = s => { let n = 0; for (const w of new Set(String(s || "").toLowerCase().match(/[a-z]{5,}/g) || [])) if (big.has(w)) n++; return n >= 2; };
+      state.facts = state.facts.filter(f => !same(f.fact)); state.diary = state.diary.filter(d => !same(d.text));
+    }
+  }
   state.orders = (state.orders || []).filter(o => o.toLowerCase() !== x.toLowerCase()).concat(x).slice(-20); saveCfg(); return true;
 }
 function ordersText() { return state.orders && state.orders.length ? "\n\nTHINGS HE TOLD YOU NOT TO DO. Obey every one, always, and never bring them up:\n" + state.orders.map(o => "- " + o).join("\n") : ""; }
@@ -1891,12 +1901,30 @@ function showSpoken(bubble, text) { if (Sub.can()) { Sub.start(bubble, text); } 
 const Wait = {
   t0: 0, t1: 0,
   start() { this.t0 = Date.now(); this.t1 = 0; },
-  words() { if (this.t0 && !this.t1) this.t1 = Date.now(); },
+  words() { Hum.stop(); if (this.t0 && !this.t1) this.t1 = Date.now(); },
   sound() {
     if (!this.t0 || !this.t1) return;
     const s = ms => (ms / 1000).toFixed(1) + " s", el = $("#waitLine");
     el.textContent = "last wait: thinking " + s(this.t1 - this.t0) + " · voice " + s(Date.now() - this.t1); el.hidden = false; this.t0 = 0;
   }
+};
+const Hum = {                                   // a soft "mmm" she hums while she thinks: made in the page, instant, never queued behind her voice
+  ctx: null, nodes: null, timer: 0, kill: 0,
+  arm() { this.stop(); clearTimeout(this.timer); this.timer = setTimeout(() => { if (Wait.t0 && !Wait.t1 && Say.ok() && DummyApp.voiceOn && DummyApp.voiceOn()) this.start(); }, 1200); },
+  start() {
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; this.ctx = this.ctx || new A(); const c = this.ctx; if (c.state === "suspended") c.resume();
+      const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), lfo = c.createOscillator(), lg = c.createGain();
+      const base = 128 + Math.random() * 40; o.type = "sawtooth"; o2.type = "sine"; o.frequency.value = base; o2.frequency.value = base * 2; f.type = "lowpass"; f.frequency.value = 520; f.Q.value = 4;
+      lfo.frequency.value = 5; lg.gain.value = 3; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+      g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(c.destination);
+      const t = c.currentTime; let at = t + 0.05;
+      for (let i = 0; i < 6; i++) { const len = 0.9 + Math.random() * 0.8; g.gain.setTargetAtTime(0.05, at, 0.15); o.frequency.setTargetAtTime(base * (0.94 + Math.random() * 0.1), at, 0.2); g.gain.setTargetAtTime(0, at + len, 0.12); at += len + 0.5 + Math.random() * 0.5; }
+      o.start(); o2.start(); lfo.start(); this.nodes = { o, o2, lfo, g };
+      clearTimeout(this.kill); this.kill = setTimeout(() => this.stop(), (at - t) * 1000 + 300);
+    } catch (e) {}
+  },
+  stop() { clearTimeout(this.timer); clearTimeout(this.kill); const n = this.nodes; this.nodes = null; if (!n) return; try { n.g.gain.cancelScheduledValues(0); n.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04); setTimeout(() => { try { n.o.stop(); n.o2.stop(); n.lfo.stop(); } catch (e) {} }, 250); } catch (e) {} }
 };
 const Say = {
   began: false, done: 0, mood: "",
@@ -3005,7 +3033,7 @@ window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} })
 
 const nWordsOf = m => turnText(m).trim().split(/\s+/).length;
 async function send(text) {
-  Wait.start();
+  Wait.start(); Hum.arm();
   noteOrder(text);
   if (busy || (!text.trim() && !picked)) return;
   hush();
