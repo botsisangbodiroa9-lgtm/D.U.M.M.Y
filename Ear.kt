@@ -46,16 +46,16 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
-        private const val END_CHUNKS = 12                    // 1.5 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
+        private const val END_CHUNKS = 10                    // 1.25 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
-        private const val CARRY_MS = 1_800L                  // wait this long after a hanging sentence
+        private const val CARRY_MS = 1_500L                  // wait this long after a hanging sentence
         private const val IDLE_SLEEP_MS = 0L                 // she never leaves on her own: only you send her away
         private val HANGING = setOf("about", "the", "a", "an", "and", "or", "but", "to", "of", "in", "on", "at", "for",
             "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
             "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
         private val STARTERS = setOf("tell", "show", "give", "ask", "help", "remind", "explain")
-        private val WAKE = Regex("^(dumm?(y|ie|ies|i|ey)|dummy's|dumi|dhumi|tummy|tommy|tumi|thummy)$")
+        private val WAKE = Regex("^(dumm?(y|ie|ies|i|ey|e|a)|dummy's|dumby|dumbie|dumi|dhumi|tummy|tommy|tumi|thummy|dami|domi|dummies|dumdum|dumme|dummi)$")
         private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a", "oh", "uh", "um")
         // Whisper sometimes invents these out of noise
         private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "bye bye", "thanks for watching", "thank you for watching", "thank you so much", "the end", "uh", "um", "hmm", "mm", "mhm", "music", "applause", "laughter", "subscribe", "please subscribe", "like and subscribe", "see you next time", "see you in the next video", "subtitles by the amara org community")
@@ -203,7 +203,7 @@ class Ear(
         if (!wakeOn || !hasMic() || worker != null) return
         try {
             // this recognizer only knows her name: very good at spotting it, nothing else
-            val wakeRec = Recognizer(m, 16000.0f, "[\"dummy\", \"hey dummy\", \"hay dummy\", \"wake up\", \"dummy wake up\", \"wake up dummy\", \"come back\", \"are you there\", \"you there\", \"[unk]\"]")
+            val wakeRec = Recognizer(m, 16000.0f, "[\"dummy\", \"hey dummy\", \"hay dummy\", \"wake up\", \"dummy wake up\", \"wake up dummy\", \"come back\", \"are you there\", \"you there\", \"hello dummy\", \"hi dummy\", \"yo dummy\", \"oi dummy\", \"come here\", \"come here dummy\", \"come on dummy\", \"wake\", \"are you awake\", \"are you up\", \"you awake\", \"where are you\", \"where did you go\", \"i am back\", \"i need you\", \"rise and shine\", \"get up\", \"talk to me\", \"listen to me\", \"speak to me\", \"say something\", \"good morning dummy\", \"morning dummy\", \"wake up now\", \"please wake up\", \"hey dummy wake up\", \"[unk]\"]")
             val minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             @Suppress("MissingPermission")
             val rec = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
@@ -220,7 +220,7 @@ class Ear(
             }
             running = true; paused = false
             mode = "rest"
-            val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"wait\", \"hold on\", \"hush\", \"stop it\", \"stop talking\", \"silence\", \"[unk]\"]")
+            val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"wait\", \"hold on\", \"hush\", \"stop it\", \"stop talking\", \"silence\", \"go sleep\", \"go and rest\", \"rest up\", \"have a rest\", \"take a nap\", \"take a break\", \"nap\", \"get some sleep\", \"sleep tight\", \"night night\", \"sweet dreams\", \"see you tomorrow\", \"see you soon\", \"talk later\", \"catch you later\", \"later\", \"that will be all\", \"that is it\", \"that is enough\", \"off you go\", \"run along\", \"power off\", \"switch off\", \"turn off\", \"shut down\", \"sign off\", \"go quiet\", \"go silent\", \"be silent\", \"go offline\", \"you are done\", \"you can leave\", \"take ten\", \"call it a day\", \"thank you\", \"thanks\", \"take five thank you\", \"[unk]\"]")
             val liveRec = Recognizer(m, 16000.0f)            // free words: the live subtitles of what you say
             val t = Thread { loop(rec, wakeRec, cmdRec, liveRec) }
             worker = t; t.start()
@@ -307,7 +307,7 @@ class Ear(
                     if (mode == "rest" && !wakeSeen) {
                         val j = if (wakeRec.acceptWaveForm(chunk, n)) wakeRec.result else wakeRec.partialResult
                         val t = try { val o = JSONObject(j); o.optString("partial", o.optString("text", "")) } catch (e: Exception) { "" }
-                        if (t.split(" ").any { WAKE.matches(it) } || Regex("\\b(wake up|come back|are you there|you there)\\b").containsMatchIn(t)) wakeSeen = true      // no orb yet: it shows only when Whisper confirms her name
+                        if (t.split(" ").any { WAKE.matches(it) } || Regex("\\b(wake up|wake|come back|come here|come on|are you (there|awake|up|alive)|you (there|awake)|where are you|i'?m back|i need you|get up|rise and shine|talk to me|speak to me|say something)\\b").containsMatchIn(t)) wakeSeen = true      // no orb yet: it shows only when Whisper confirms her name
                     }
                     if (mode == "awake") {                               // live subtitles: what you say appears while you say it
                         val jl = if (liveRec.acceptWaveForm(chunk, n)) liveRec.result else liveRec.partialResult
@@ -472,7 +472,7 @@ class Ear(
     // finds her name and returns what is left; null if the name was not said
     private fun withoutWake(w: List<String>): List<String>? {
         if (w.size <= 4) {                                   // "wake up", "come back", "are you there": same as her name
-            val m = Regex("^((hey|ok|okay|please|dummy) )*(wake up|come back|are you there|you there)( dummy)?( now| please)?").find(w.joinToString(" "))
+            val m = Regex("^((hey|hi|hello|yo|oi|ok|okay|please|dummy|good morning|good evening|good afternoon|morning) )*(wake up|wake|come back|come here|come on|come over|are you (there|awake|up|alive)|you (there|awake|up)|where are you|where did you go|i'?m back|i need you|i want you|get up|rise and shine|talk to me|listen to me|speak to me|say something)( up| now| please| dummy)*").find(w.joinToString(" "))
             if (m != null) return w.drop(m.value.trim().split(" ").size)
         }
         for (i in 0 until minOf(4, w.size)) {
@@ -528,7 +528,7 @@ class Ear(
         if (hanging(all) || unfinished) {                                // "tell me about..." or a sentence with no ending: wait a little for the rest
             carry = all
             say("hear", all.joinToString(" "))
-            main.removeCallbacks(flushTask); main.postDelayed(flushTask, if (hanging(all)) CARRY_MS else 900L)
+            main.removeCallbacks(flushTask); main.postDelayed(flushTask, if (hanging(all)) CARRY_MS else 700L)
             return
         }
         send(all.joinToString(" "))
@@ -571,8 +571,8 @@ class Ear(
         return null
     }
 
-    private val SLEEP = Regex("^(ok(ay)? |alright |right |yeah |yes )?(please )?(dummy )?(thanks |thank you )?(take (5|five)|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?)( now| please| dummy| for now| thanks| thank you| away)?$")
-    private val SLEEP_CORE = setOf("rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause")
+    private val SLEEP = Regex("^(ok(ay)? |alright |right |yeah |yes )?(please )?(dummy )?(thanks |thank you )?(take (5|five)|go sleep|go and sleep|go and rest|go rest|rest up|rest yourself|have a rest|have a nap|take a nap|nap|take a (break|rest|breather)|take (ten|10)|go take (5|five)|get some sleep|go lie down|lie down|sleep tight|sleep well|night night|nighty night|sweet dreams|see you (tomorrow|soon)|talk (to you )?(later|tomorrow)|catch you later|ttyl|that'?ll be all|that will be all|that'?s it|that is it|off you go|run along|be gone|power (down|off)|switch off|turn off|shut down|sign off|log off|go quiet|go silent|stay quiet|be silent|silence|hush|go offline|go idle|chill out|that'?s enough|that is enough|enough for (today|now|tonight)|call it a day|i don'?t need you (now|anymore)|you'?re (done|dismissed|free to go)|you are (done|dismissed|free to go)|goodnight|good night|good bye|cheerio|peace out|i'?ll see you later|go off|go away now|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?)( now| please| dummy| for now| thanks| thank you| away)?$")
+    private val SLEEP_CORE = setOf("nap", "hush", "silent", "silence", "offline", "dismissed", "rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause")
     private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
     private fun isHerEcho(w: List<String>): Boolean {
@@ -591,7 +591,7 @@ class Ear(
     }
 
     // an order to rest inside a longer sentence: "I would like you to take 5", "dummy, can you please take five?", "thank you and take 5"
-    private val SLEEP_ORDER = Regex("\\b(take (5|five)|go (to )?(sleep|rest)|go and rest|get some rest|time (for you )?to (rest|sleep)|you can (rest|sleep|go)|stop listening|go away)\\b")
+    private val SLEEP_ORDER = Regex("\\b(take (5|five|ten|10)|go (to )?(sleep|rest|quiet|silent|offline)|go and (rest|sleep)|get some (rest|sleep)|have a (rest|nap)|take a (nap|break|rest|breather)|time (for you )?to (rest|sleep)|you can (rest|sleep|go|go now|leave)|you (may|should|must|need to) (rest|sleep|go)|stop listening|go away|be quiet|be silent|stay quiet|power (down|off)|switch off|turn off|shut down|sign off|log off|off you go|run along|that'?ll be all|that will be all|call it a day|sleep tight|night night|nighty night|good ?night)\\b")
     private val SLEEP_NOT = Regex("\\b(don'?t|do not|never|not|no|without|why|if|when|how|what)\\b|^(should|can|may|could|let|am|will) (i|me|we)\\b|\\b(i|we)('ll| will| am|'m| want to| need to| have to| going to)\\b.*\\b(take|go)\\b")
     private fun isSleep(w: List<String>): Boolean {
         if (w.isEmpty()) return false
