@@ -1097,13 +1097,52 @@ function moodText() {
   const items = deltas().filter(d => feelVal(d[0]) >= 35 || d[1] >= 8).slice(0, 7).map(d => d[0] + " " + feelVal(d[0]));
   return items.join(", ") || "calm and settled";
 }
-function factsText() {                       // her library: the notes that matter for what he just said, plus the newest
+/* ===== her filing cabinet: every note lives in one drawer; she always has a short card, and opens the drawers that fit the moment ===== */
+const DRAWER_LIST = [["you", "About him"], ["people", "People"], ["routines", "Routines"], ["projects", "Projects and goals"], ["places", "Places"], ["plans", "Plans and dates"], ["likes", "What he likes"], ["history", "Our history"]];
+const DRAWER_RX = [
+  ["plans", /plan|date|birthday|appointment|deadline|schedule|event|remind|exam|trip|meeting|holiday/i],
+  ["people", /person|people|friend|family|mother|\bmom\b|father|\bdad\b|sister|brother|girlfriend|boyfriend|cousin|colleague|boss|neighbo|aunt|uncle|gran/i],
+  ["routines", /routine|habit|daily|morning|evening|\bnight\b|sleep|wake|usually|every (day|week)|weekend/i],
+  ["projects", /project|goal|working on|building|study|school|career|\bjob\b|business|design|dream|learn/i],
+  ["places", /\bplace|\blive|\bcity|\btown|village|\bhome\b|travel|location|house/i],
+  ["likes", /prefer|\blike|\blove|\bhate|favou?rite|music|food|film|movie|game|style|taste|dislike/i],
+  ["history", /history|milestone|created|first time|\bborn\b|\bour\b|we (talked|built|met)/i]
+];
+function drawerOf(f) { if (f.drawer) return f.drawer; const topic = String(f.topic || ""), s = String(f.fact || ""); for (const [k, rx] of DRAWER_RX) if (rx.test(topic)) return k; for (const [k, rx] of DRAWER_RX) if (k !== "history" && rx.test(s)) return k; return "you"; }
+const DRAWER_HINT = [["people", /\b(my|his|her|your) (mom|mother|dad|father|brother|sister|friend|cousin|girlfriend|boyfriend|family|boss)|\bwho is\b|\bwho are\b/i], ["plans", /tomorrow|schedule|\bwhen is\b|birthday|appointment|\bplan|deadline|next week|this weekend/i], ["routines", /usually|routine|every day|each morning|my morning|my night|\bhabit/i], ["projects", /project|goal|exam|study|working on|dummy|design|career|\bjob\b/i], ["places", /\bwhere\b|\blive\b|my town|my city|travel/i], ["likes", /\blike\b|\blove\b|favou?rite|prefer|music|food|\bwatch\b|\bplay\b/i], ["history", /remember when|the first|\bborn\b|created|history|how long|when did (we|i)/i]];
+function drawers() { const by = {}; for (const [k] of DRAWER_LIST) by[k] = []; for (const f of state.facts) (by[drawerOf(f)] || by.you).push(f); return by; }
+function cardText() {                           // the short card she always carries: the firm notes and the newest of each drawer
+  const by = drawers(), lines = [];
+  for (const [k, label] of DRAWER_LIST) { const a = by[k]; if (!a.length) continue; const pick = []; for (const f of a.filter(x => x.keep).concat(a.slice(-2))) if (!pick.includes(f)) pick.push(f); lines.push(label + ": " + pick.map(f => f.fact).join(" | ")); }
+  return lines.join("\n").slice(0, 1200);
+}
+const BRAIN_MANUAL = "\n\nHOW YOUR MEMORY WORKS (use it on purpose, like a good assistant): you keep notes in drawers: about him, people, routines, projects and goals, places, plans and dates, what he likes, and our history; his orders are kept separately. Every turn you get a short PROFILE CARD and the notes that fit the moment. Trust them over your guesses. When a note answers what he asks, use it naturally in your own words. When none does, say you do not know and ask once; never invent a memory. Do not recite notes, and do not bring one up unless it helps him now. A note he said himself is firmer than one you guessed; if two disagree, the newest wins, and ask him if it matters. If he corrects you, the correction replaces the old note. If he asks what you remember, answer honestly from the drawers.";
+async function tidyNotes() {                    // no model call: merge near-copies, keep the newest and the firm notes
+  try {
+    const keepers = [], seen = []; const words = s => new Set(String(s).toLowerCase().match(/[a-z]{4,}/g) || []);
+    for (const f of state.facts.slice().reverse()) {                       // newest first
+      const w = words(f.fact); let dup = false;
+      if (!f.keep) for (const o of seen) { let n = 0; for (const x of w) if (o.has(x)) n++; if (w.size >= 3 && n / Math.max(w.size, o.size) >= 0.8) { dup = true; break; } }
+      if (dup) { await Store.delFact(f.id); continue; } seen.push(w); keepers.push(f);
+    }
+  } catch (e) {}
+}
+async function seedHistory() {                  // her own birth: a firm note a wipe or a tidy never removes
+  try {
+    if (state.facts.some(f => f.keep && /created/i.test(f.fact))) return;
+    await Store.addFact({ fact: "I, D.U.M.M.Y, was created by him on 10 December 2026. On 11 December 2026 I became an Android app on his phone (the first build worked that afternoon).", topic: "our history", drawer: "history", keep: true, how: "from his first messages to me", when: "10 Dec 2026" });
+  } catch (e) {}
+}
+function factsText() {                       // the card she always has, then the notes that fit what he just said
   const recent = state.history.filter(m => m.role === "user").slice(-3).map(m => m.content).join(" ");
-  const q = (String(state.recallQ || "") + " " + String(state.recallQ || "") + " " + recent).toLowerCase().match(/[a-z]{4,}/g) || [], all = state.facts.slice(-150);
-  const score = f => { const hay = ((f.topic || "") + " " + f.fact).toLowerCase(); let n = 0; for (const w of q) if (hay.includes(w)) n += 2; return n; };
-  const rel = all.map(f => [score(f), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[1]);
-  const set = []; for (const f of rel.concat(all.slice(-(rel.length >= 3 ? 3 : 6)))) if (!set.includes(f)) set.push(f);          // what fits the moment first; only a few of the newest as background
-  return set.map(f => "- " + (f.topic ? "[" + f.topic + "] " : "") + f.fact + (f.why || f.how || f.when ? " (" + [f.when ? "learnt " + f.when : "", f.why ? "because " + f.why : "", f.how ? "he said it: " + f.how : ""].filter(Boolean).join("; ") + ")" : "")).join("\n") || "(nothing yet)";
+  const q = (String(state.recallQ || "") + " " + String(state.recallQ || "") + " " + recent).toLowerCase().match(/[a-z]{4,}/g) || [], all = state.facts.slice(-200);
+  const score = f => { const hay = ((f.topic || "") + " " + f.fact).toLowerCase(); let n = 0; for (const w of q) if (hay.includes(w)) n += 2; return n + (f.keep ? 0.5 : 0); };
+  const rel = all.map(f => [score(f), f]).filter(x => x[0] >= 1).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[1]);
+  const by = drawers(), set = rel.slice(), said = (state.recallQ || "") + " " + recent;
+  for (const [k, rx] of DRAWER_HINT) if (rx.test(said)) for (const f of by[k].slice(-3)) if (!set.includes(f)) set.push(f);          // the drawer the topic points to
+  const line = f => "- " + (f.topic ? "[" + f.topic + "] " : "") + f.fact + (f.why || f.how || f.when ? " (" + [f.when ? "learnt " + f.when : "", f.why ? "because " + f.why : "", f.how ? "he said it: " + f.how : ""].filter(Boolean).join("; ") + ")" : "");
+  const card = cardText();
+  return (card ? "PROFILE CARD:\n" + card + "\n\nNOTES THAT FIT NOW:\n" : "") + (set.map(line).join("\n") || "(none beyond the card)");
 }
 /* common sense: exact date maths done by code, because a language model is unreliable at it */
 const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -1252,7 +1291,7 @@ const ordered = rx => (state.orders || []).some(o => rx.test(o));
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
   return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText() + ordersText() + callsText()
-    + "\n\n" + COMMON_SENSE + ACT_RULES
+    + "\n\n" + COMMON_SENSE + ACT_RULES + BRAIN_MANUAL
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
@@ -2713,6 +2752,7 @@ window.dummyCallSync = async function () {              // the phone tells her h
   }
 };
 setTimeout(() => { try { if (window.DummyApp && DummyApp.takeCalls) window.dummyCallSync(); } catch (e) {} }, 3000);
+(async () => { try { await whenBooted(); await new Promise(r => setTimeout(r, 4000)); await seedHistory(); await tidyNotes(); } catch (e) {} })();
 
 /* ---- commands she does by herself, before any AI is asked (so they are fast and never wrong) ---- */
 const SAYN = n => n === 0 ? "off" : n + " percent";
@@ -3160,7 +3200,7 @@ async function endChat(silent) {
     await Store.addDiary({ text: String(out.diary || "").trim() || "We talked. Nothing new to note.", ts: Date.now(), mins });
     if (typeof out.profile === "string" && out.profile.trim().length > 10) state.profile = out.profile.trim().slice(0, 460);
     if (typeof out.thread === "string") { state.thread = out.thread.trim().slice(0, 300); } await saveCfg();
-    if (state.facts.length > 24) await tidyLibrary();
+    await tidyNotes(); if (state.facts.length > 24) await tidyLibrary();
     state.learnedAt = fresh[fresh.length - 1].t; await saveHist(); updateLearn();
     if (!silent) Orb.set("idle");
   } catch (e) { if (!silent) { const m = errText(e); if (m) note(m); } }
@@ -3171,11 +3211,11 @@ async function endChat(silent) {
 // keeps the library small and sharp: merges repeats, turns details into patterns, drops what is stale
 async function tidyLibrary() {
   try {
-    const list = state.facts.map((f, i) => i + ". [" + (f.topic || "Other") + "] " + f.fact).join("\n");
+    const list = state.facts.filter(f => !f.keep).map((f, i) => i + ". [" + (f.topic || "Other") + "] " + f.fact).join("\n");
     const out = await Mind.json({ prompt: "You are the librarian of D.U.M.M.Y's memory. Below are her notes about one person. Rewrite them as a smaller, cleaner library of at most 30 notes: merge duplicates, turn several small details into one pattern, drop what is outdated or trivial, keep every note one plain sentence under 22 words, and use only these shelves: Preferences, About him, People, Routines, Projects, Goals, Places, Plans, Our talks. Never copy exact words. Reply with only JSON: {\"notes\":[{\"topic\":\"\",\"note\":\"\"}]}\n\nNOTES:\n" + list });
     const notes = (Array.isArray(out.notes) ? out.notes : []).map(n => ({ topic: String(n.topic || "").slice(0, 24), fact: String(n.note || "").trim().slice(0, 220) })).filter(n => n.fact);
-    if (notes.length < 3 || notes.length > state.facts.length) return;       // a bad answer never replaces the library
-    for (const f of state.facts.slice()) await Store.delFact(f.id);
+    if (notes.length < 3 || notes.length > state.facts.filter(f => !f.keep).length) return;       // a bad answer never replaces the library
+    for (const f of state.facts.slice()) if (!f.keep) await Store.delFact(f.id);
     const today = new Date().toISOString().slice(0, 10);
     for (const n of notes) await Store.addFact({ fact: n.fact, topic: n.topic, date: today });
   } catch (e) {}
@@ -3185,7 +3225,7 @@ async function tidyLibrary() {
 function herJson() {
   return JSON.stringify({ app: "dummy", version: 1, exportedAt: new Date().toISOString(), cfg: cfgObj(),
     hist: { messages: state.history.map(m => { const c = { ...m }; delete c.llm; return c; }), learnedAt: state.learnedAt },
-    facts: state.facts.map(f => ({ fact: f.fact, date: f.date })), diary: state.diary.map(d => ({ text: d.text, ts: d.ts, mins: d.mins })), energy: Energy.snapshot() }, null, 1);
+    facts: state.facts.map(f => ({ fact: f.fact, date: f.date, topic: f.topic, drawer: f.drawer, keep: f.keep, why: f.why, how: f.how, when: f.when })), diary: state.diary.map(d => ({ text: d.text, ts: d.ts, mins: d.mins })), energy: Energy.snapshot() }, null, 1);
 }
 function vmsg(t) { const e = $("#vaultMsg"); if (e) e.textContent = t; else note(t); }
 async function exportHer() {
@@ -3199,7 +3239,7 @@ async function importHer(file) {
     if (c.traits) Object.assign(state.traits, c.traits); if (c.mood) Object.assign(state.mood, c.mood);
     state.history = (j.hist && Array.isArray(j.hist.messages)) ? j.hist.messages : []; state.learnedAt = (j.hist && j.hist.learnedAt) || 0;
     const kf = new Set(state.facts.map(f => f.fact.toLowerCase())), kd = new Set(state.diary.map(d => d.ts));
-    for (const f of (j.facts || [])) if (f.fact && !kf.has(f.fact.toLowerCase())) await Store.addFact({ fact: f.fact, date: f.date || "" });
+    for (const f of (j.facts || [])) if (f.fact && !kf.has(f.fact.toLowerCase())) await Store.addFact({ fact: f.fact, date: f.date || "", topic: f.topic, drawer: f.drawer, keep: f.keep, why: f.why, how: f.how, when: f.when });
     for (const d of (j.diary || [])) if (d.text && !kd.has(d.ts)) await Store.addDiary({ text: d.text, ts: d.ts || Date.now(), mins: d.mins });
     Energy.restore(j.energy);
     await saveCfg(); await saveHist(); renderAll(); vmsg("Memory restored. She is back.");
@@ -3673,7 +3713,8 @@ function data() {
   return [
     ["Energy", Energy.real() + "%", () => [Energy.detail()]],
     ["Replies left", t.left, () => ["About " + t.left + " replies left of " + t.full + " for a full day.", "Groq counts are exact. Other providers are careful estimates."]],
-    ["Notes kept", state.facts.length, () => state.facts.map(f => [f.fact, [f.when || f.date || "", f.why ? "why: " + f.why : ""].filter(Boolean).join(" · ")])],
+    ["Notes kept", state.facts.length, () => { const by = drawers(), rows = []; for (const [k, label] of DRAWER_LIST) { if (!by[k].length) continue; rows.push([label.toUpperCase() + " · " + by[k].length]); for (const f of by[k]) rows.push([(f.keep ? "★ " : "") + f.fact, [f.when || f.date || "", f.why ? "why: " + f.why : ""].filter(Boolean).join(" · ")]); } return rows; }],
+    ["Drawers", (() => { const by = drawers(); return DRAWER_LIST.filter(([k]) => by[k].length).length + "/" + DRAWER_LIST.length; })(), () => { const by = drawers(); return DRAWER_LIST.map(([k, l]) => [l + ": " + by[k].length + " notes"]).concat([["Her card, the part she always has:"], [cardText() || "(empty)"]]); }],
     ["Diary pages", state.diary.length, () => state.diary.map(d => [d.text, new Date(d.ts).toLocaleString()])],
     ["Lessons", state.lessons.length, () => state.lessons.map(l => [l])],
     ["Messages today", mt.length, () => mt.slice(-40).map(m => [(m.role === "user" ? "You: " : "She: ") + String(m.content).slice(0, 220), new Date(m.t).toLocaleTimeString()])],
