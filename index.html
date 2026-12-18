@@ -1942,8 +1942,8 @@ const Say = {
     while ((m = re.exec(rest))) cut = m.index + m[0].length;
     if (cut <= 0 && !this.began) {                 // the very first piece does not wait for a full sentence
       const cm = /[,;:\u2014\u2013]\s+(?=\S)/g; let m2, c2 = -1;
-      while ((m2 = cm.exec(rest))) if (m2.index >= 10) c2 = m2.index + m2[0].length;
-      if (c2 > 0) cut = c2; else if (rest.length >= 90) { const sp = rest.lastIndexOf(" "); if (sp > 40) cut = sp + 1; }
+      while ((m2 = cm.exec(rest))) if (m2.index >= 6) c2 = m2.index + m2[0].length;
+      if (c2 > 0) cut = c2; else if (rest.length >= 60) { const sp = rest.lastIndexOf(" "); if (sp > 28) cut = sp + 1; }
     }
     if (cut <= 0) return;
     const head = rest.slice(0, cut);
@@ -3077,7 +3077,7 @@ async function send(text) {
   ctl = new AbortController();
   let th = null, reply = null, started = false, failMsg = "";
   try {
-    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text) && !WEB_ASK.test(text);   // she answers at once; she thinks about it after, in the background
+    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text);   // she answers at once; she thinks about it after, in the background
     if (simple) th = { error: "skipped" };
     else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
@@ -3094,7 +3094,7 @@ async function send(text) {
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as D.U.M.M.Y, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 12) ? { reasoning_effort: "low" } : undefined,
+      turns, tier: (simple && state.tier !== "complex" && nWords <= 8) ? "quick" : state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 20) ? { reasoning_effort: "low" } : undefined,
       onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
