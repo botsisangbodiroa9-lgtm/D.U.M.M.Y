@@ -242,7 +242,33 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     private fun fishReady() = fishOn && fishKey().isNotEmpty() && System.currentTimeMillis() >= fishDownUntil
 
     // her (directions) and {directions} become Fish's [tone cues]
-    private fun forFish(t: String): String = EdgeTts.DIRECTION.replace(t) { m -> "[" + (m.groupValues[1].ifEmpty { m.groupValues[2] }).trim().lowercase() + "]" }
+    // Her (directions) become the cues Fish understands, tied to real behaviour. Unknown words pass through as they are:
+    // Fish reads free descriptions too ("menacing, low voice"), which is how she can sound scary or tender.
+    private val CUES = listOf(
+        Regex("scream|shriek") to "screaming", Regex("shout|yell|roar|bellow|bark|snap") to "shouting",
+        Regex("whisper|hushed|under (her|his) breath|hiss") to "whispering", Regex("giggl|titter|snicker") to "giggling",
+        Regex("chuckl") to "chuckling", Regex("laugh|cackl|crack up|burst out") to "laughing",
+        Regex("sigh|exhale|breathes out") to "sighing", Regex("groan|moan") to "groaning", Regex("gasp|startled|shocked") to "gasping",
+        Regex("sob|weep") to "sobbing", Regex("cry|crying|tearful|tears") to "crying", Regex("pant|out of breath|breathless") to "panting",
+        Regex("clears? (her |his )?throat|ahem") to "clearing throat", Regex("yawn") to "yawning", Regex("sniff") to "sniffing",
+        Regex("scoff|snort|\\btut|roll(s)? (her |his )?eyes") to "scoffing", Regex("\\bhum(s|ming)?\\b") to "humming", Regex("\\bsing(s|ing)?\\b") to "singing",
+        Regex("mutter|mumble|grumble") to "muttering", Regex("angry|furious|rage|\\bmad\\b|irritated|annoyed|fed up") to "angry",
+        Regex("sad|\\bdown\\b|heartbroken|hurt|gloomy") to "sad", Regex("excited|thrilled|cheer|delighted|overjoyed") to "excited",
+        Regex("scared|afraid|frightened|terrified|trembl|shaking|nervous") to "scared", Regex("worried|anxious|concerned") to "worried",
+        Regex("surprised|amazed|astonished|wow") to "surprised", Regex("tired|sleepy|exhausted|weary") to "tired",
+        Regex("soft|gentle|tender|warm|kind|comfort") to "soft tone", Regex("proud") to "proud", Regex("curious|intrigued") to "curious",
+        Regex("sarcastic|dry|deadpan") to "sarcastic", Regex("playful|teasing|cheeky|mischievous") to "playful"
+    )
+    private fun cueOf(raw: String): String {
+        val parts = raw.lowercase().split(Regex("\\s*(,| then | and |;)\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
+        return parts.joinToString("") { p -> "[" + (CUES.firstOrNull { it.first.containsMatchIn(p) }?.second ?: p) + "]" }
+    }
+    private fun forFish(t: String): String {
+        var s = EdgeTts.DIRECTION.replace(t) { m -> cueOf(m.groupValues[1].ifEmpty { m.groupValues[2] }) + " " }
+        // a shout is shouted: the words right after a shouting cue, up to the end of that sentence, are capitals
+        s = Regex("(\\[(?:shouting|screaming)\\]\\s*)([^.!?\\n]{1,80})").replace(s) { m -> m.groupValues[1] + m.groupValues[2].uppercase() }
+        return s
+    }
 
     private fun fish(text: String): ByteArray? {
         var why: String
