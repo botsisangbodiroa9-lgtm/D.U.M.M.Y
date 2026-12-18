@@ -372,35 +372,45 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
     }
 
     // ---- thinking sounds: "mmm, let me think..." made ONCE in her own voice, kept on the phone, played the instant she is quiet ----
-    private val fillTexts = listOf("(thinking) Mmm...", "(thinking) Mmm, let me think...", "(thinking) Hmm, let me check...", "(thinking) Mm, okay...")
+    private val fillTexts = mapOf(
+        "think" to listOf("(thinking) Mmm...", "(thinking) Mmm, let me think...", "(thinking) Hmm... okay...", "(thinking) Mm, one second..."),
+        "check" to listOf("(thinking) Hmm, let me check...", "(thinking) Let me look that up...", "(thinking) One sec, I'm checking...", "(thinking) Mm, let me see..."),
+        "calc" to listOf("(thinking) Mm, let me work that out...", "(thinking) Hmm, doing the numbers...", "(thinking) Give me a second, calculating..."),
+        "deep" to listOf("(thinking) Hmm... that's a good one...", "(thinking) Mm... let me think about that properly...", "(thinking) Hmm, give me a moment, sir...", "(thinking) Mmm... okay, let me think...")
+    )
     private var filler: MediaPlayer? = null
+    private val lastFill = HashMap<String, Int>()
     private fun fillDir() = File(ctx.filesDir, "filler").also { it.mkdirs() }
     fun prepFiller() {
         if (voiceId.startsWith("phone")) return
         pool.submit {
             try {
                 val useFish = fishReady()
-                val sig = if (useFish) "fish:" + fishVoice() else "edge:" + voiceId
+                val sig = "v2:" + (if (useFish) "fish:" + fishVoice() else "edge:" + voiceId)
                 if (prefs.getString("fillSig", "") != sig) { fillDir().listFiles()?.forEach { it.delete() }; prefs.edit().putString("fillSig", sig).apply() }
-                for ((i, t) in fillTexts.withIndex()) {
-                    val f = File(fillDir(), "f$i.mp3"); if (f.isFile && f.length() > 1000) continue
+                for ((kind, list) in fillTexts) for ((i, t) in list.withIndex()) {
+                    val f = File(fillDir(), "f_${kind}_$i.mp3"); if (f.isFile && f.length() > 1000) continue
                     note = ""
                     val b = if (useFish) fish(t) else try { EdgeTts.synth(t.replace(Regex("\\(.*?\\)\\s*"), ""), voiceId.removePrefix("edge:")) } catch (e: Exception) { null }
-                    if (b != null && b.size > 1000 && !note.startsWith("Fish voice not used")) f.writeBytes(b) else break
+                    if (b != null && b.size > 1000 && !note.startsWith("Fish voice not used")) f.writeBytes(b) else return@submit
                 }
             } catch (e: Exception) { }
         }
     }
-    fun filler() {
+    // kind = what she is about to do: think, check (look up), calc, deep. The sound always fits the moment.
+    fun filler(kind: String) {
         main.post {
             if (!on || busy) return@post
-            val fs = fillDir().listFiles()?.filter { it.length() > 1000 } ?: emptyList()
+            val k = if (fillTexts.containsKey(kind)) kind else "think"
+            val fs = (fillDir().listFiles()?.filter { it.length() > 1000 && it.name.startsWith("f_${k}_") } ?: emptyList()).sortedBy { it.name }
             if (fs.isEmpty()) return@post
-            stopFiller(); remember("mmm let me think hmm let me check mm okay")
+            stopFiller(); remember("mmm hmm let me think check look that up work out calculating a good one moment sir one second okay see")
+            val last = lastFill[k] ?: -1
+            var i = (0 until fs.size).random(); if (fs.size > 1 && i == last) i = (i + 1) % fs.size; lastFill[k] = i
             try {
                 val mp = MediaPlayer()
                 mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                mp.setDataSource(fs.random().path)
+                mp.setDataSource(fs[i].path)
                 mp.setOnCompletionListener { m -> try { m.release() } catch (e: Exception) { }; if (filler === m) filler = null }
                 mp.setOnErrorListener { m, _, _ -> try { m.release() } catch (e: Exception) { }; if (filler === m) filler = null; true }
                 mp.prepare(); filler = mp; mp.start()
