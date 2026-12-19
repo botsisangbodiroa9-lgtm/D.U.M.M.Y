@@ -2832,6 +2832,8 @@ async function localCommand(raw) {
   if (new RegExp("^" + lead + "(?:leave|exit|quit|close|minimi[sz]e|hide)\\s+(?:the |this |your )?(?:app|dummy|window)(?: now| please)?$|^" + lead + "(?:go (?:to )?(?:the )?home(?: screen)?|go home)$").test(t)) {
     try { P.leaveApp(); } catch (e) {} Act.add("left the app"); return "Okay, I am on your home screen. Say my name when you need me.";
   }
+  // remove places or the picture
+  if (/\b(remove|clear|hide|delete|take away|get rid of)\b.*\b(places?|pins?|pictures?|images?|photos?)\b/.test(t) && Places.list().length) { Places.clear("all"); return "Done. The place and its picture are gone."; }
   // music
   { const mm = musicLocal(P, t, lead); if (mm) return mm; }
   // "open WhatsApp and check my new messages"
@@ -2914,8 +2916,8 @@ async function localCommand(raw) {
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
 function noTags(s) { return String(s || "").replace(/^\s*\[\d{1,2}:\d{2}\]\s*/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
 function takeActions(reply) {
-  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
-  return { text: noTags(text).trim(), acts: acts.slice(0, 2) };
+  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music|place|clearplaces|automate|stopauto)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
+  return { text: noTags(text).trim(), acts: acts.slice(0, 3) };
 }
 // he asked for it in this message, or he said yes to her offer
 function askedFor(his, before) {
@@ -2969,6 +2971,10 @@ function runActions(acts) {
   for (const a of acts) {
     try {
       if (a.k === "open") { const l = P.openApp(a.v); Act.add(l ? "opened " + l : "could not open " + a.v); if (!l) notes.push("(I could not find the app " + a.v + ".)"); }
+      else if (a.k === "place") { const q = a.v.split("|").map(s => s.trim()); const ok = Places.add(q[0], q[1], q[2], q[3]); Act.add(ok ? "pinned " + q[0] : "could not pin place"); if (!ok) notes.push("(I could not pin that place.)"); }
+      else if (a.k === "clearplaces") { const n = Places.clear(a.v); Act.add("removed " + n + " place(s)"); }
+      else if (a.k === "automate") { const q = a.v.replace(/^daily\s*/i, "").split("|").map(s => s.trim()); const ok = Auto.add(q[0], q[1]); Act.add(ok ? "automation at " + q[0] : "could not add automation"); if (!ok) notes.push("(I could not set that automation. Tell me the time again, like 07:30.)"); }
+      else if (a.k === "stopauto") { const n = Auto.stop(a.v); Act.add("stopped " + n + " automation(s)"); }
       else if (a.k === "leave") { try { P.leaveApp(); Act.add("left the app"); } catch (e) {} }
       else if (a.k === "music") { const r = musicSay(P, a.v); Act.add("music: " + a.v.slice(0, 40)); if (r.fail) notes.push("(" + r.say + ")"); }
       else if (a.k === "torch") { P.torch(/^on/i.test(a.v)); Act.add("flashlight " + a.v); }
@@ -2989,7 +2995,7 @@ function runActions(acts) {
 }
 function phoneTagsPrompt() {
   if (!PH()) return "";
-  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to (reminders and calls ONLY when he asks), put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. [[leave: app]] takes you out of this app to his home screen (use it when he says leave, exit, go home, or after you open another app and nothing more is needed here). [[music: play song name]] plays a song stored on his phone, or [[music: pause]], play, next, previous. Say only what really happened. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
+  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to (reminders and calls ONLY when he asks), put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. [[leave: app]] takes you out of this app to his home screen (use it when he says leave, exit, go home, or after you open another app and nothing more is needed here). [[place: Name | latitude | longitude | why you chose it]] pins a place on his map with its picture (real coordinates only; use it when he asks where you would like to go, what place you prefer, or to see a place), [[clearplaces: all]] removes the pins and picture (when he asks), [[automate: daily 07:30 | the exact message to send him]] sets a daily automation, [[stopauto: all]] removes automations. [[music: play song name]] plays a song stored on his phone, or [[music: pause]], play, next, previous. Say only what really happened. Use at most 3 tags. When he asks which place you would prefer, choose ONE real place thoughtfully, say in two natural sentences why it fits you (not a generic famous-city answer), then pin it. If he did not ask and you do not really mean it, use none.";
 }
 
 /* ---- her surprises: she decides when, and whether, to reach out ---- */
@@ -3757,11 +3763,12 @@ function drawMap() {
     for (let col = c0 - (c0 % step); col <= c1; col += step) {
       if (!LAND[Math.min(MH - 1, r + h) * MW + Math.min(MW - 1, col + h)]) continue;
       const lon = (-180 + (col + h + 0.5) * 0.5) * rad, xx = X(col + h + 0.5), P = a + b * Math.cos(lon - sub * rad) > 0 ? day : night;
-      if (SUB > 1) { const sp = px / SUB, rr = sp * 0.37; for (let i = 0; i < SUB; i++) for (let j = 0; j < SUB; j++) { const sx = xx - px / 2 + (i + 0.5) * sp, sy = y - px / 2 + (j + 0.5) * sp; P.moveTo(sx + rr, sy); P.arc(sx, sy, rr, 0, 6.3); } }
-      else { P.moveTo(xx + dr, y); P.arc(xx, y, dr, 0, 6.3); }
+      if (SUB > 1) { const sp = px / SUB, rr = sp * 0.37; for (let i = 0; i < SUB; i++) for (let j = 0; j < SUB; j++) { const sx = xx - px / 2 + (i + 0.5) * sp, sy = y - px / 2 + (j + 0.5) * sp; P.rect(sx - rr, sy - rr, rr * 2, rr * 2); } }
+      else { const w = Math.max(1.6, step * px * 0.8); P.rect(xx - w / 2, y - w / 2, w, w); }
     }
   }
   x.fillStyle = "rgba(70,130,150,.45)"; x.fill(night); x.fillStyle = "rgba(120,230,255,.88)"; x.fill(day);
+  try { window.Places && Places.draw(x, X, Y, dpr); } catch (e) {}
   const p = place(), t = document.getElementById("hubMapTxt");
   if (p && isFinite(p.lat) && isFinite(p.lon)) {
     const pxx = X((p.lon + 180) * 2), pyy = Y((90 - p.lat) * 2), k = (Date.now() / 900) % 1;
@@ -3795,6 +3802,7 @@ function data() {
     ["Replies left", t.left, () => ["About " + t.left + " replies left of " + t.full + " for a full day.", "Groq counts are exact. Other providers are careful estimates."]],
     ["Notes kept", state.facts.length, () => { const by = drawers(), rows = []; for (const [k, label] of DRAWER_LIST) { if (!by[k].length) continue; rows.push([label.toUpperCase() + " · " + by[k].length]); for (const f of by[k]) rows.push([(f.keep ? "★ " : "") + f.fact, [f.when || f.date || "", f.why ? "why: " + f.why : ""].filter(Boolean).join(" · ")]); } return rows; }],
     ["Drawers", (() => { const by = drawers(); return DRAWER_LIST.filter(([k]) => by[k].length).length + "/" + DRAWER_LIST.length; })(), () => { const by = drawers(); return DRAWER_LIST.map(([k, l]) => [l + ": " + by[k].length + " notes"]).concat([["Her card, the part she always has:"], [cardText() || "(empty)"]]); }],
+    ...(window.dummyHubCards ? window.dummyHubCards() : []),
     ["Diary pages", state.diary.length, () => state.diary.map(d => [d.text, new Date(d.ts).toLocaleString()])],
     ["Lessons", state.lessons.length, () => state.lessons.map(l => [l])],
     ["Messages today", mt.length, () => mt.slice(-40).map(m => [(m.role === "user" ? "You: " : "She: ") + String(m.content).slice(0, 220), new Date(m.t).toLocaleTimeString()])],
@@ -3922,4 +3930,84 @@ document.getElementById("name").addEventListener("click", () => { taps++; clearT
 })();
 </script>
 
+<script>
+/* =====================================================================
+   Round C: places she picks (with a picture), pixel map, automations, system cards
+   ===================================================================== */
+const Places = {
+  list() { try { return JSON.parse(localStorage.getItem("dummy:places") || "[]"); } catch (e) { return []; } },
+  save(a) { try { localStorage.setItem("dummy:places", JSON.stringify(a.slice(-6))); } catch (e) {} },
+  add(name, lat, lon, why) {
+    name = String(name || "").trim().slice(0, 60); lat = +lat; lon = +lon;
+    if (!name || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return false;
+    const a = this.list().filter(p => p.name.toLowerCase() !== name.toLowerCase()); const p = { name, lat, lon, why: String(why || "").slice(0, 200), img: "" };
+    a.push(p); this.save(a); this.focus(p); this.photo(p); return true;
+  },
+  clear(which) {
+    const w = String(which || "all").toLowerCase().trim(), a = this.list(), keep = (w === "all" || !w) ? [] : a.filter(p => !p.name.toLowerCase().includes(w));
+    this.save(keep); this.card(); try { window.drawMap && drawMap(); } catch (e) {} return a.length - keep.length;
+  },
+  focus(p) { try { Ctl.open("hub"); MV.z = 7; MV.cx = (p.lon + 180) * 2; MV.cy = (90 - p.lat) * 2; setTimeout(() => { drawMap(); this.card(); }, 450); } catch (e) {} },
+  async photo(p) {                                                    // a real picture of the place, from Wikipedia (free)
+    try {
+      const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(p.name.replace(/ /g, "_")));
+      if (!r.ok) return; const j = await r.json(); const img = (j.thumbnail && j.thumbnail.source) || (j.originalimage && j.originalimage.source) || "";
+      if (!img) return; const a = this.list(), q = a.find(x => x.name === p.name); if (q) { q.img = img; this.save(a); this.card(); }
+    } catch (e) {}
+  },
+  card() {                                                            // the picture card on the map, with a cross to remove it
+    const box = document.getElementById("hubMapBox"); if (!box) return; let c = document.getElementById("placeCard");
+    const a = this.list(), p = a[a.length - 1];
+    if (!p) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement("div"); c.id = "placeCard"; box.appendChild(c); }
+    c.replaceChildren();
+    if (p.img) { const im = document.createElement("img"); im.src = p.img; im.alt = p.name; c.appendChild(im); }
+    const t = document.createElement("div"); t.className = "pt"; const b = document.createElement("b"); b.textContent = p.name; const s = document.createElement("span"); s.textContent = p.why || "";
+    t.append(b, s); c.appendChild(t);
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Remove this place"); x.onclick = () => Places.clear(p.name); c.appendChild(x);
+  },
+  draw(x, X, Y, dpr) {                                                // amber pins and names on the map
+    for (const p of this.list()) {
+      const px = X((p.lon + 180) * 2), py = Y((90 - p.lat) * 2);
+      x.fillStyle = "#ffcf5a"; x.shadowColor = "#ffcf5a"; x.shadowBlur = 12 * dpr; x.beginPath(); x.arc(px, py, 4 * dpr, 0, 6.3); x.fill(); x.shadowBlur = 0;
+      x.strokeStyle = "rgba(255,207,90,.6)"; x.lineWidth = 1.5 * dpr; x.beginPath(); x.arc(px, py, 9 * dpr, 0, 6.3); x.stroke();
+      x.font = "600 " + 10 * dpr + "px Orbitron, monospace"; x.fillStyle = "#ffe29a"; x.fillText(p.name.toUpperCase(), px + 12 * dpr, py + 4 * dpr);
+    }
+  }
+};
+window.Places = Places;
+
+/* automations: things she does at a time, every day, that she set up with him */
+const Auto = {
+  list() { try { return JSON.parse(localStorage.getItem("dummy:autos") || "[]"); } catch (e) { return []; } },
+  save(a) { try { localStorage.setItem("dummy:autos", JSON.stringify(a.slice(-8))); } catch (e) {} },
+  add(time, text) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(time).trim()); if (!m || +m[1] > 23 || +m[2] > 59 || !String(text).trim()) return false;
+    const t = (m[1].length < 2 ? "0" : "") + m[1] + ":" + m[2], a = this.list().filter(x => !(x.time === t && x.text === String(text).trim()));
+    a.push({ id: Date.now(), time: t, text: String(text).trim().slice(0, 200), last: "" }); this.save(a); return true;
+  },
+  stop(which) { const w = String(which || "all").toLowerCase().trim(), a = this.list(), keep = (w === "all" || !w) ? [] : a.filter(x => !x.text.toLowerCase().includes(w) && x.time !== w); this.save(keep); return a.length - keep.length; },
+  tick() {
+    const n = new Date(), hm = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"), d = n.toDateString(), a = this.list(); let ch = false;
+    for (const x of a) if (x.time <= hm && x.last !== d && (hm.localeCompare(x.time) >= 0) && (n.getHours() * 60 + n.getMinutes()) - (+x.time.slice(0, 2) * 60 + +x.time.slice(3)) < 90) {
+      x.last = d; ch = true; try { const P = PH(); if (P && P.chatNotify) P.chatNotify(x.text); } catch (e) {} try { Act.add("automation: " + x.text.slice(0, 50)); } catch (e) {}
+    }
+    if (ch) this.save(a);
+  }
+};
+window.Auto = Auto; setInterval(() => { try { Auto.tick(); } catch (e) {} }, 30000);
+
+/* the Hub shows them */
+window.dummyHubCards = () => [
+  ["Places", Places.list().length, () => Places.list().length ? Places.list().map(p => [p.name, p.why || ""]) : [["She has not picked a place yet. Ask her: what place would you prefer?"]]],
+  ["Automations", Auto.list().length, () => Auto.list().length ? Auto.list().map(x => ["Every day at " + x.time + ": " + x.text, x.last ? "last done " + x.last : "not yet"]) : [["No automations. Ask her to do something every day at a time."]]],
+  ["Systems", (() => { let n = 0; for (const k of ["groq", "gemini", "openrouter"]) try { if (state.keys && state.keys[k]) n++; } catch (e) {} return navigator.onLine ? "online" : "offline"; })(), () => [
+    ["Connection: " + (navigator.onLine ? "online" : "offline")], ["Voice: " + (window.DummyApp && DummyApp.voiceOn && DummyApp.voiceOn() ? "on" : "off")],
+    ["Page build: " + ((document.getElementById("build") || {}).textContent || "unknown")], ["Places pinned: " + Places.list().length + " · Automations: " + Auto.list().length]]]
+];
+const css = document.createElement("style");
+css.textContent = "#placeCard{position:absolute;left:12px;right:12px;bottom:34px;max-width:420px;display:flex;gap:10px;align-items:stretch;padding:8px;border-radius:18px;background:rgba(8,28,38,.82);backdrop-filter:blur(10px);box-shadow:0 0 0 1px #ffcf5a88,0 0 24px #ffcf5a33}#placeCard img{width:84px;height:84px;object-fit:cover;border-radius:12px}#placeCard .pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;justify-content:center}#placeCard b{font:700 12px Orbitron,sans-serif;letter-spacing:.1em;color:#ffe29a}#placeCard span{font-size:12px;line-height:1.35;color:#d9f4fb;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}#placeCard button{align-self:flex-start;width:28px;height:28px;border-radius:50%;border:1px solid #ffcf5a88;background:#0006;color:#ffe29a;cursor:pointer}";
+document.head.appendChild(css);
+Places.card();
+</script>
 </body></html>
