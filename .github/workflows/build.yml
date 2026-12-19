@@ -33,6 +33,7 @@ jobs:
           cp PinGate.kt app/src/main/java/com/dummy/home/PinGate.kt
           cp NotifChat.kt app/src/main/java/com/dummy/home/NotifChat.kt
           cp PageUpdate.kt app/src/main/java/com/dummy/home/PageUpdate.kt
+          cp Music.kt app/src/main/java/com/dummy/home/Music.kt
           cp Powers.kt app/src/main/java/com/dummy/home/Powers.kt
           cp AlarmReceiver.kt app/src/main/java/com/dummy/home/AlarmReceiver.kt
           cp BootReceiver.kt app/src/main/java/com/dummy/home/BootReceiver.kt
