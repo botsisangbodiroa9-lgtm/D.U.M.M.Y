@@ -2941,7 +2941,7 @@ function musicSay(P, v) {
   const q = s.replace(/^play\s+/i, "").replace(/^(some |the |my )/i, "").replace(/\s+(music|songs?)$/i, "");
   const r = P.musicPlay(/^(music|songs?|something|anything)$/i.test(q) ? "" : q);
   if (r === "needs_access") { try { P.askMusic(); } catch (e) {} return { say: "I need your okay to see the songs on your phone. Allow it, then ask me again.", fail: 1 }; }
-  if (!r) return { say: "I could not start that. I could not find it on your phone.", fail: 1 };
+  if (!r) return { say: "I could not find that song on your phone, so I did not start anything.", fail: 1 };
   return { say: "Playing " + r + "." };
 }
 function musicLocal(P, t, lead) {

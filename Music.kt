@@ -54,25 +54,22 @@ object Music {
         return a.toString()
     }
 
-    // returns what she started: "Title - Artist", "needs_access", or "" when nothing could be played
+    // returns what she started: "Title by Artist", "needs_access", or "" when it is not on the phone
     fun play(ctx: Context, q: String): String {
         if (q.isBlank()) { return if (key(ctx, KeyEvent.KEYCODE_MEDIA_PLAY)) "your music" else "" }
-        if (hasAccess(ctx)) {
-            val s = find(ctx, q).firstOrNull()
-            if (s != null) {
-                val uri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id)
-                return try {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    s.title + (if (s.artist.isNotBlank() && s.artist != "<unknown>") " by " + s.artist else "")
-                } catch (e: Exception) { "" }
-            }
-        }
-        // not on the phone, or no access: ask his music app to search for it
-        return try {
-            ctx.startActivity(Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").putExtra(android.app.SearchManager.QUERY, q)
-                .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            q
-        } catch (e: Exception) { if (!hasAccess(ctx)) "needs_access" else "" }
+        if (!hasAccess(ctx)) return "needs_access"                 // ask for the permission first: never guess with another app
+        val s = find(ctx, q).firstOrNull() ?: return ""
+        val uri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id)
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // his own player first (a player app whose name says "music player"), never a video or streaming app
+        try {
+            val pm = ctx.packageManager
+            val hs = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*"), 0)
+            val pick = hs.firstOrNull { it.loadLabel(pm).toString().lowercase().replace(" ", "").contains("musicplayer") }
+                ?: hs.firstOrNull { val l = it.loadLabel(pm).toString().lowercase(); !l.contains("youtube") && !l.contains("tiktok") && !l.contains("video") }
+            if (pick != null) i.setPackage(pick.activityInfo.packageName)
+        } catch (e: Exception) { }
+        return try { ctx.startActivity(i); s.title + (if (s.artist.isNotBlank() && s.artist != "<unknown>") " by " + s.artist else "") } catch (e: Exception) { "" }
     }
 
     private fun key(ctx: Context, code: Int): Boolean = try {

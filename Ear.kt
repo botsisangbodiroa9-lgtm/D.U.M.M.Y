@@ -578,7 +578,7 @@ class Ear(
         if (pl != null && !has("\\b(game|games|video|videos)\\b")) {
             val q = pl.groupValues[1].replace(Regex("^(some |the |my )"), "").replace(Regex(" (music|songs?)$"), "")
             val r = Music.play(ctx, if (Regex("^(music|songs?|something|anything)$").matches(q)) "" else q)
-            return when { r == "needs_access" -> "I need your okay to see the songs on your phone. Ask me again after you allow it."; r.isEmpty() -> "I could not start that."; else -> "Playing $r." }
+            return when { r == "needs_access" -> "I need your okay to see the songs on your phone. Ask me again after you allow it."; r.isEmpty() -> "I could not find that song on your phone."; else -> "Playing $r." }
         }
         val m = Regex("^(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|just|now) )*(?:open|launch|start) (?:the |my )?(.{2,30}?)(?: app| please| now| for me)?$").find(t)
         if (m != null && m.groupValues[1].split(" ").size <= 3 && !Regex("^(it|that|this|up|something|a new)\\b").containsMatchIn(m.groupValues[1])) {
