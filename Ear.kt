@@ -576,8 +576,8 @@ class Ear(
         }
         val pl = Regex("^(?:(?:hey|ok|okay|please|dummy|buddy|can you|could you|would you|just|now) )*play (.{2,40}?)(?: for me| please| now)?$").find(t)
         if (pl != null && !has("\\b(game|games|video|videos)\\b")) {
-            val q = pl.groupValues[1].replace(Regex("^(some |the |my )"), "").replace(Regex(" (music|songs?)$"), "")
-            val r = Music.play(ctx, if (Regex("^(music|songs?|something|anything)$").matches(q)) "" else q)
+            val q = pl.groupValues[1].replace(Regex("^((a|an|any|one|some|the|my|random) )+"), "").replace(Regex(" ?(music|songs?|tracks?)$"), "").trim()
+            val r = Music.play(ctx, q)
             return when { r == "needs_access" -> "I need your okay to see the songs on your phone. Ask me again after you allow it."; r.isEmpty() -> "I could not find that song on your phone."; else -> "Playing $r." }
         }
         val m = Regex("^(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|just|now) )*(?:open|launch|start) (?:the |my )?(.{2,30}?)(?: app| please| now| for me)?$").find(t)

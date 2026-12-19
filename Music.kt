@@ -56,9 +56,9 @@ object Music {
 
     // returns what she started: "Title by Artist", "needs_access", or "" when it is not on the phone
     fun play(ctx: Context, q: String): String {
-        if (q.isBlank()) { return if (key(ctx, KeyEvent.KEYCODE_MEDIA_PLAY)) "your music" else "" }
         if (!hasAccess(ctx)) return "needs_access"                 // ask for the permission first: never guess with another app
-        val s = find(ctx, q).firstOrNull() ?: return ""
+        // "play a song" / "play music": any song from the phone, picked at random
+        val s = (if (words(q).isEmpty() || Regex("^(a |an |any |one |some |random )*(song|songs|music|track|tracks|something|anything)?$").matches(q.trim().lowercase())) all(ctx).randomOrNull() else find(ctx, q).firstOrNull()) ?: return ""
         val uri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id)
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // his own player first (a player app whose name says "music player"), never a video or streaming app
