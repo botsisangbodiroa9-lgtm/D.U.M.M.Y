@@ -126,7 +126,7 @@ class Ear(
 
     fun setWake(on: Boolean) {
         prefs.edit().putBoolean("earWake", on).apply()
-        if (on) startWake() else { stopListening(); mode = "off"; say("off", "") }
+        if (on) startWake() else { stopListening(); mode = "off"; Music.listening(act.applicationContext, false); say("off", "") }
     }
 
     // called when the app opens: carry on listening
@@ -274,6 +274,7 @@ class Ear(
         var floor = 60.0
         var speechLevel = 900.0        // how loud you usually are; she turns the volume up to match
         var wakeSeen = false
+        var musicTick = 0; var musicOn = false
         try {
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
@@ -285,7 +286,9 @@ class Ear(
                 }
                 val raw = buf.copyOf(n)
                 val level = rms(raw)
-                val loud = level > maxOf(110.0, floor * 1.8 + 40)         // quiet voices count too: no shouting
+                if (++musicTick >= 25) { musicTick = 0; musicOn = Music.playing(act.applicationContext) }
+                // with music or a video playing, only sound clearly above the room counts as you
+                val loud = if (musicOn) level > maxOf(220.0, floor * 2.6 + 80) else level > maxOf(110.0, floor * 1.8 + 40)
                 if (loud) speechLevel = (speechLevel * 0.97 + level * 0.03).coerceIn(150.0, 9000.0)
                 val gain = (4000.0 / speechLevel).coerceIn(1.0, 6.0)
                 val chunk = amplify(raw, gain)
@@ -508,7 +511,7 @@ class Ear(
         if (wasRest) {
             val after = withoutWake(w)
             if (after == null) { say("ignored", shown); return }          // false alarm: it was not her name
-            mode = "awake"; say("awake", "")
+            mode = "awake"; Music.listening(act.applicationContext, true); say("awake", "")
             scheduleIdle()
             w = after
             if (w.isEmpty()) { send("dummy"); return }              // only her name: she reacts in her own way, not a fixed word
@@ -563,6 +566,20 @@ class Ear(
             val b = Powers.battery(ctx); val lv = b.optInt("level", -1)
             if (lv >= 0) return "Your battery is at $lv percent" + (if (b.optBoolean("charging")) " and charging." else ".")
         }
+        if (has("^(?:(?:hey|ok|okay|please|dummy|buddy|can you|could you|would you|just|now) )*(leave|exit|quit|close|minimi[sz]e|hide) (the |this |your )?(app|dummy|window)( now| please)?$") || has("^(?:(?:please|dummy|buddy) )*(go (to )?(the )?home( screen)?|go home)$")) {
+            MainActivity.instance?.leave(); return "Okay, I am on your home screen."
+        }
+        if (has("\\b(music|song|track|playlist)\\b") || has("^(skip|next song|previous song)\\b")) {
+            if (has("\\b(pause|stop|hold)\\b")) return if (Music.control(ctx, "pause")) "Paused." else "I could not reach your music."
+            if (has("\\b(next|skip)\\b")) return if (Music.control(ctx, "next")) "Next one." else "I could not reach your music."
+            if (has("\\b(previous|back|last)\\b")) return if (Music.control(ctx, "previous")) "Going back." else "I could not reach your music."
+        }
+        val pl = Regex("^(?:(?:hey|ok|okay|please|dummy|buddy|can you|could you|would you|just|now) )*play (.{2,40}?)(?: for me| please| now)?$").find(t)
+        if (pl != null && !has("\\b(game|games|video|videos)\\b")) {
+            val q = pl.groupValues[1].replace(Regex("^(some |the |my )"), "").replace(Regex(" (music|songs?)$"), "")
+            val r = Music.play(ctx, if (Regex("^(music|songs?|something|anything)$").matches(q)) "" else q)
+            return when { r == "needs_access" -> "I need your okay to see the songs on your phone. Ask me again after you allow it."; r.isEmpty() -> "I could not start that."; else -> "Playing $r." }
+        }
         val m = Regex("^(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|just|now) )*(?:open|launch|start) (?:the |my )?(.{2,30}?)(?: app| please| now| for me)?$").find(t)
         if (m != null && m.groupValues[1].split(" ").size <= 3 && !Regex("^(it|that|this|up|something|a new)\\b").containsMatchIn(m.groupValues[1])) {
             val label = Powers.openApp(ctx, m.groupValues[1])
@@ -606,7 +623,7 @@ class Ear(
         carry = emptyList(); queued = null
         turnBusy = true
         main.removeCallbacks(busyTimeout); main.postDelayed(busyTimeout, 20_000)
-        mode = "rest"; say("wake", "")                  // the orb is gone before she says goodbye
+        mode = "rest"; Music.listening(act.applicationContext, false); say("wake", "")                  // the orb is gone before she says goodbye
         speaker.stop()
         say("heard", "take five")
         stamp()
@@ -683,7 +700,7 @@ class Ear(
     private fun fallAsleep(quiet: Boolean) {
         main.removeCallbacks(idleTask); main.removeCallbacks(flushTask)
         carry = emptyList(); queued = null
-        if (mode == "awake") { mode = "rest"; say("wake", "") }
+        if (mode == "awake") { mode = "rest"; Music.listening(act.applicationContext, false); say("wake", "") }
     }
 
     // the page says her answer is finished. rest = you told her to sleep.
@@ -699,7 +716,7 @@ class Ear(
     // a call was answered: she is awake and listening at once
     fun wakeUp() {
         if (!wakeOn || mode == "off") return
-        if (mode == "rest") { mode = "awake"; say("awake", ""); scheduleIdle() }
+        if (mode == "rest") { mode = "awake"; Music.listening(act.applicationContext, true); say("awake", ""); scheduleIdle() }
     }
 
     // she must not hear herself: the microphone stays open but the sound is thrown away

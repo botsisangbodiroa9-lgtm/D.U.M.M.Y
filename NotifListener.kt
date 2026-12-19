@@ -12,7 +12,7 @@ class NotifListener : NotificationListenerService() {
         private val recent = ArrayList<JSONObject>()
         @Synchronized fun latest(): String { val a = JSONArray(); for (o in recent) a.put(o); return a.toString() }
         @Synchronized fun clear() { recent.clear() }
-        @Synchronized private fun add(o: JSONObject) { recent.add(0, o); while (recent.size > 15) recent.removeAt(recent.size - 1) }
+        @Synchronized private fun add(o: JSONObject) { recent.add(0, o); while (recent.size > 40) recent.removeAt(recent.size - 1) }
     }
 
     private val lastSpoken = HashMap<String, Long>()
@@ -30,7 +30,9 @@ class NotifListener : NotificationListenerService() {
             if (title.isBlank() && text.isBlank()) return
             val pm = packageManager
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString() } catch (e: Exception) { sbn.packageName }
-            add(JSONObject().put("app", app).put("title", title).put("text", text.take(300)).put("at", sbn.postTime))
+            var all = text
+            try { val ms = ex.getParcelableArray(Notification.EXTRA_MESSAGES); if (ms != null && ms.isNotEmpty()) all = ms.takeLast(5).joinToString(" | ") { (it as? android.os.Bundle)?.getCharSequence("text")?.toString() ?: "" } } catch (e: Exception) { }
+            add(JSONObject().put("app", app).put("pkg", sbn.packageName).put("title", title).put("text", all.take(400)).put("at", sbn.postTime))
             if (!Powers.flag(this, "readNotifs", false)) return
             val key = sbn.packageName + title
             val now = System.currentTimeMillis()

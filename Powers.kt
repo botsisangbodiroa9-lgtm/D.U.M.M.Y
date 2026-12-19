@@ -201,6 +201,13 @@ object Powers {
         "maps" to "maps", "texts" to "messages", "sms" to "messages", "browser" to "chrome", "contacts" to "contacts", "recorder" to "soundrecorder",
         "tiktok" to "tiktok", "whatsapp" to "whatsapp", "music" to "musicplayer", "camera" to "camera", "clock" to "clock", "calculator" to "calculator")
 
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) { var prev = d[0]; d[0] = i
+            for (j in 1..b.length) { val t = d[j]; d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1); prev = t } }
+        return d[b.length]
+    }
+
     fun openApp(ctx: Context, name: String): String {
         val pm = ctx.packageManager
         val q0 = norm(name)
@@ -219,6 +226,16 @@ object Powers {
             }
             if (score > bestScore || (score == bestScore && score > 0 && label.length < bestLabel.length)) {
                 bestScore = score; best = ri.activityInfo.packageName; bestLabel = label
+            }
+        }
+        if (best == null) {                                        // a loose or mis-heard name: closest app label (one or two letters off), or a word in the package name
+            var bd = 99
+            for (ri in pm.queryIntentActivities(i, 0)) {
+                val l = norm(ri.loadLabel(pm).toString()); val pk = norm(ri.activityInfo.packageName)
+                val d = minOf(lev(q, l), if (l.length > q.length) lev(q, l.substring(0, q.length)) else 99)
+                val limit = if (q.length >= 8) 2 else if (q.length >= 5) 1 else 0
+                if (d <= limit && d < bd) { bd = d; best = ri.activityInfo.packageName; bestLabel = ri.loadLabel(pm).toString() }
+                else if (bd == 99 && q.length >= 4 && pk.contains(q)) { best = ri.activityInfo.packageName; bestLabel = ri.loadLabel(pm).toString() }
             }
         }
         val pkg = best ?: return ""

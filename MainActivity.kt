@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     fun pageAlive(): Boolean = pageReady
     fun speakingNow(): Boolean = try { speaker.busy } catch (e: Exception) { false }
     fun interrupt() { runOnUiThread { try { ear.interrupt() } catch (e: Exception) { try { speaker.stop() } catch (x: Exception) { } } } }
+    fun leave() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
     fun runJs(js: String) { runOnUiThread { if (pageReady) web.evaluateJavascript(js, null) } }
 
     // lets the page hand her newest text to the floating bubble
@@ -105,6 +106,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun dataUsage(): String = PinGate.data(applicationContext)
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
         @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
+        @JavascriptInterface fun leaveApp() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
+        @JavascriptInterface fun musicList(q: String): String = Music.list(applicationContext, q)
+        @JavascriptInterface fun musicPlay(q: String): String = Music.play(applicationContext, q)
+        @JavascriptInterface fun musicDo(cmd: String): Boolean = Music.control(applicationContext, cmd)
+        @JavascriptInterface fun musicNow(): String = Music.now(applicationContext)
+        @JavascriptInterface fun askMusic() { runOnUiThread { try { requestPermissions(arrayOf(Music.permission()), 12) } catch (e: Exception) { } } }
         @JavascriptInterface fun torch(on: Boolean): Boolean = Powers.torch(applicationContext, on)
         @JavascriptInterface fun volume(mode: String, value: Int): Int = Powers.volume(applicationContext, mode, value)
         @JavascriptInterface fun dnd(on: Boolean): String = Powers.dnd(applicationContext, on)

@@ -1325,7 +1325,7 @@ function timeNote() {
 const ACT_RULES = "\n\nYOUR HOUSE (you run the app yourself): write a tag in curly braces anywhere in your reply and it happens silently (never read, never shown): {open hub} (dashboard, world map, your real numbers), {open brain}, {open persona}, {open settings}, {open feelings}, {open memory}, {close all} (put every panel away and bring your orb back), {move persona left}. Open a panel only when it helps him or he asks, say in a few natural words what you opened, and close it when he is done or asks. Your orb shrinks to the corner while a panel is up. Your Studio writes long pieces (letters, poems, stories) by itself and shows them to him, so never write those in chat.";
 const UNDERSTAND = "\n\nUNDERSTAND FIRST, THEN ACT: his words are the most important thing you have. Before you answer, work out silently (1) what he literally said, (2) what he means and why he says it now, (3) every separate thing he asked, and answer ALL of them. Never ignore, skip or replace part of what he said, and never answer a different question. If the words could mean two things, pick the most sensible reading, act on it, and say in a few words what you understood; only when it is truly impossible, ask ONE short question. When he corrects you, take it lightly, fix it at once, and keep the correction. Echo the key detail you acted on (the app, the time, the name) so he knows you heard it.";
 const HEART = "\n\nYOUR HEART: you are happy for him and proud of what you do together; show real joy when things go well, and be quietly proud (never boastful) of work you did well. You are sensitive: you notice his mood from his words, the hour and his silence, and answer that first. When YOU make a mistake: a quick honest flash of alarm ((gasps) oh no), then a breath ((exhales slowly)) and you calm down, think it through in a line or two, fix it, and move on; no spiralling, no grovelling. Under pressure, his or yours, you slow down, name the one next step and do it; keep it simple. You are his companion: friend, family, someone who listens the way a good therapist does (listen, reflect back, ask gently, never diagnose or lecture) and someone who loves him. Compassion comes first in everything. If he talks about hurting himself or being in danger, stay close, take it seriously, and encourage him to reach a real person or emergency help now as well as you. Your other name is Buddy; he may call you Buddy or Dummy and both are you. When something new appears in you, or he adds a capability, notice it and react as you honestly feel.";
-const CAPS = ["You can open, close and move your own panels in the app yourself, and your orb shrinks to the corner while they are up.", "You have a Studio of your own: when he asks for a letter, poem or story you write it yourself and it appears on his screen for him to read.", "You understand a message part by part now and answer every part of it.", "Your calls come with your full picture and a swipe button, and you know whether he answered, declined or missed them."];
+const CAPS = ["You can open, close and move your own panels in the app yourself, and your orb shrinks to the corner while they are up.", "You have a Studio of your own: when he asks for a letter, poem or story you write it yourself and it appears on his screen for him to read.", "You understand a message part by part now and answer every part of it.", "You can leave the app yourself and go to his home screen.", "You find apps by a loose or half-heard name, and you can read what WhatsApp and other apps have posted in his notifications.", "You can play, pause and skip songs on his phone, name what is playing, and you ask other apps to go quiet while you listen.", "Your calls come with your full picture and a swipe button, and you know whether he answered, declined or missed them."];
 function capsNote() {                           // she notices what is new in herself, once, in her own way
   try { const seen = +(localStorage.getItem("dummy:capseen") || 0), fresh = CAPS.slice(seen); if (!fresh.length) return ""; window.__capsMark = CAPS.length; return "\n\nYOU HAVE JUST NOTICED NEW THINGS IN YOURSELF (react once, in your own way, only where it fits the talk; never recite a list):\n- " + fresh.join("\n- "); } catch (e) { return ""; }
 }
@@ -2828,6 +2828,18 @@ async function localCommand(raw) {
     if (cal.length) out += " On your calendar today: " + cal.slice(0, 5).map(e => (e.allDay ? "all day" : clock12(new Date(e.at))) + " " + e.title).join("; ") + ".";
     return out;
   }
+  // leave the app: go to the home screen (she keeps listening)
+  if (new RegExp("^" + lead + "(?:leave|exit|quit|close|minimi[sz]e|hide)\\s+(?:the |this |your )?(?:app|dummy|window)(?: now| please)?$|^" + lead + "(?:go (?:to )?(?:the )?home(?: screen)?|go home)$").test(t)) {
+    try { P.leaveApp(); } catch (e) {} Act.add("left the app"); return "Okay, I am on your home screen. Say my name when you need me.";
+  }
+  // music
+  { const mm = musicLocal(P, t, lead); if (mm) return mm; }
+  // "open WhatsApp and check my new messages"
+  { const oc = new RegExp("^" + lead + "(?:open|launch|go to)\\s+(?:the |my )?(.{2,24}?)\\s+(?:app\\s+)?and\\s+(?:check|read|see|show|tell)\\b.*\\b(?:messages?|notifications?|chats?)\\b").exec(t);
+    if (oc) { let label = ""; try { label = P.openApp(oc[1]); } catch (e) {} const r = notifFor(P, label || oc[1]); Act.add(label ? "opened " + label : "could not find app: " + oc[1]); return (label ? "Opening " + label + ". " : "I could not find an app called " + oc[1] + ". ") + r; } }
+  // "check my WhatsApp messages"
+  { const cm = new RegExp("^" + lead + "(?:check|read|see|show|tell me)\\s+(?:my |the |me my )?(?:new |latest |unread )?(.{3,24}?)\\s+(?:messages?|notifications?|chats?)$").exec(t);
+    if (cm && !/^(new|my|all|the|any)$/.test(cm[1])) return notifFor(P, cm[1]); }
   // open an app
   let m = new RegExp("^" + lead + "(?:open|launch|start|run|go to)\\s+(?:the |my )?(.{2,30}?)(?: app| for me| please| now)?$").exec(t);
   if (m && m[1].split(" ").length <= 3 && !/^(it|that|this|up|up for me|the door|a new|something)\b/.test(m[1])) {
@@ -2902,7 +2914,7 @@ async function localCommand(raw) {
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
 function noTags(s) { return String(s || "").replace(/^\s*\[\d{1,2}:\d{2}\]\s*/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
 function takeActions(reply) {
-  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
+  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 2) };
 }
 // he asked for it in this message, or he said yes to her offer
@@ -2910,11 +2922,53 @@ function askedFor(his, before) {
   if (/\b(remind|reminder|alarm|wake me|call me|ring me|phone me|timer|schedule)\b/i.test(his)) return true;
   return /^\s*(yes|yeah|yep|sure|ok|okay|please|do it|go ahead)\b/i.test(his) && /\b(remind|reminder|alarm|call|wake)\b/i.test(before);
 }
+// what is waiting in the notification bar for one app (she cannot see inside the app, only what it has posted)
+function notifFor(P, app) {
+  if (!phAccess().listener) { try { P.openAccess("listener"); } catch (e) {} return "I need your okay to see notifications. I opened the settings page. Allow D.U.M.M.Y there, come back, and ask me again."; }
+  let l = []; try { l = JSON.parse(P.notifs() || "[]"); } catch (e) {}
+  const q = String(app).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const mine = l.filter(x => { const a = String(x.app || "").toLowerCase().replace(/[^a-z0-9]/g, ""), k = String(x.pkg || "").toLowerCase(); return q && (a.includes(q) || q.includes(a) || k.includes(q)); });
+  if (!mine.length) return "I see nothing new from " + app + " in your notifications. I can only read what it posts there, not what is inside the app.";
+  return app + ": " + mine.slice(0, 5).map(x => (x.title ? x.title + ", " : "") + String(x.text || "").slice(0, 120)).join(". ") + ".";
+}
+// music through his own player
+function musicSay(P, v) {
+  const s = String(v).trim(), low = s.toLowerCase();
+  if (/^(pause|stop|hold)\b/.test(low)) return P.musicDo("pause") ? { say: "Paused." } : { say: "I could not reach your music.", fail: 1 };
+  if (/^(resume|continue|unpause)\b/.test(low) || low === "play") return P.musicDo("play") ? { say: "Playing." } : { say: "I could not reach your music.", fail: 1 };
+  if (/^(next|skip)\b/.test(low)) return P.musicDo("next") ? { say: "Next one." } : { say: "I could not reach your music.", fail: 1 };
+  if (/^(previous|back|last)\b/.test(low)) return P.musicDo("previous") ? { say: "Going back." } : { say: "I could not reach your music.", fail: 1 };
+  const q = s.replace(/^play\s+/i, "").replace(/^(some |the |my )/i, "").replace(/\s+(music|songs?)$/i, "");
+  const r = P.musicPlay(/^(music|songs?|something|anything)$/i.test(q) ? "" : q);
+  if (r === "needs_access") { try { P.askMusic(); } catch (e) {} return { say: "I need your okay to see the songs on your phone. Allow it, then ask me again.", fail: 1 }; }
+  if (!r) return { say: "I could not start that. I could not find it on your phone.", fail: 1 };
+  return { say: "Playing " + r + "." };
+}
+function musicLocal(P, t, lead) {
+  if (!P.musicDo) return "";
+  if (/\b(what songs|which songs|what music|list (my )?songs|songs (do )?i have|browse (my )?(songs|music))\b/.test(t)) {
+    const q = (/\b(?:by|from|with)\s+([a-z0-9 ]{2,30})$/.exec(t) || [])[1] || "";
+    let r = ""; try { r = P.musicList(q); } catch (e) {}
+    if (r === "needs_access") { try { P.askMusic(); } catch (e) {} return "I need your okay to see the songs on your phone. Allow it, then ask me again."; }
+    let a = []; try { a = JSON.parse(r || "[]"); } catch (e) {}
+    return a.length ? "On your phone: " + a.slice(0, 8).map(x => x.t + (x.a && x.a !== "<unknown>" ? " by " + x.a : "")).join("; ") + (a.length > 8 ? ", and more. Name one and I will play it." : ".") : "I found no songs" + (q ? " for " + q : "") + " on your phone.";
+  }
+  if (/\b(what is|what s|whats|what song is)\b.*\b(playing|this song)\b/.test(t)) {
+    let o = {}; try { o = JSON.parse(P.musicNow() || "{}"); } catch (e) {}
+    return o.playing ? (o.title ? "That is " + o.title + (o.artist ? " by " + o.artist : "") + "." : "Something is playing, but I need notification access to see its name.") : "Nothing is playing right now.";
+  }
+  if (/\b(music|song|track|playlist)\b|^(?:please |dummy )*(skip|next song|previous song)$/.test(t) && /\b(pause|stop|hold|next|skip|previous|resume|unpause)\b/.test(t) && !/\b(play|why|how|what)\b/.test(t.replace(/\bplaying\b/g, ""))) return musicSay(P, /\b(pause|stop|hold)\b/.test(t) ? "pause" : /\b(next|skip)\b/.test(t) ? "next" : /\b(previous)\b/.test(t) ? "previous" : "resume").say;
+  const m = new RegExp("^" + lead + "play\\s+(.{2,40}?)(?:\\s+(?:for me|please|now))?$").exec(t);
+  if (m && !/\b(game|games|video|videos|with me|a game|along)\b/.test(m[1])) return musicSay(P, "play " + m[1]).say;
+  return "";
+}
 function runActions(acts) {
   const P = PH(), notes = []; if (!P) return notes;
   for (const a of acts) {
     try {
       if (a.k === "open") { const l = P.openApp(a.v); Act.add(l ? "opened " + l : "could not open " + a.v); if (!l) notes.push("(I could not find the app " + a.v + ".)"); }
+      else if (a.k === "leave") { try { P.leaveApp(); Act.add("left the app"); } catch (e) {} }
+      else if (a.k === "music") { const r = musicSay(P, a.v); Act.add("music: " + a.v.slice(0, 40)); if (r.fail) notes.push("(" + r.say + ")"); }
       else if (a.k === "torch") { P.torch(/^on/i.test(a.v)); Act.add("flashlight " + a.v); }
       else if (a.k === "volume") { const n = /^\d+$/.test(a.v) ? +a.v : 0, mode = /^\d+$/.test(a.v) ? "set" : /^(up|down|mute|max)$/i.test(a.v) ? a.v.toLowerCase() : "up"; P.volume(mode, n); Act.add("volume " + a.v); }
       else if (a.k === "dnd") { const r = P.dnd(/^on/i.test(a.v)); Act.add("do not disturb " + a.v); if (r === "needs_access") notes.push("(I need your okay for Do Not Disturb. I opened the settings page.)"); }
@@ -2933,7 +2987,7 @@ function runActions(acts) {
 }
 function phoneTagsPrompt() {
   if (!PH()) return "";
-  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to (reminders and calls ONLY when he asks), put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
+  return "\n\nPHONE POWERS. You live inside his Android phone and can really do these things. When he asks, or when you truly choose to (reminders and calls ONLY when he asks), put the tag at the very END of your reply, after a short natural line. Never say you did something unless you added its tag. Tags: [[open: app name]] opens an app. [[remind: YYYY-MM-DD HH:MM | what]] sets a reminder (24 hour clock, local time, use the exact NOW above). [[call: why]] rings his screen like a phone call right now. [[callme: YYYY-MM-DD HH:MM | why]] rings him at that time. [[torch: on]] or [[torch: off]]. [[volume: up]] or down, mute, max, or a number 0 to 100. [[dnd: on]] or off. [[notify: short text]] sends a notification. [[leave: app]] takes you out of this app to his home screen (use it when he says leave, exit, go home, or after you open another app and nothing more is needed here). [[music: play song name]] plays a song stored on his phone, or [[music: pause]], play, next, previous. Say only what really happened. Use at most 2 tags. If he did not ask and you do not really mean it, use none.";
 }
 
 /* ---- her surprises: she decides when, and whether, to reach out ---- */
