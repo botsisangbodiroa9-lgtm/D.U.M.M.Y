@@ -2938,9 +2938,9 @@ function musicSay(P, v) {
   if (/^(resume|continue|unpause)\b/.test(low) || low === "play") return P.musicDo("play") ? { say: "Playing." } : { say: "I could not reach your music.", fail: 1 };
   if (/^(next|skip)\b/.test(low)) return P.musicDo("next") ? { say: "Next one." } : { say: "I could not reach your music.", fail: 1 };
   if (/^(previous|back|last)\b/.test(low)) return P.musicDo("previous") ? { say: "Going back." } : { say: "I could not reach your music.", fail: 1 };
-  const q = s.replace(/^play\s+/i, "").replace(/^((a|an|any|one|some|the|my|random)\s+)+/i, "").replace(/\s*(music|songs?|tracks?)$/i, "").trim();
+  const q = s.replace(/^play\s+/i, "").replace(/^(me\s+)?((a|an|any|one|some|the|my|random)\s+)+/i, "").replace(/\s+(for me|available|on my phone)$/i, "").replace(/^me$/i, "").replace(/\s*(music|songs?|tracks?)$/i, "").trim();
   const r = P.musicPlay(/^(music|songs?|something|anything|)$/i.test(q) ? "" : q);
-  if (r === "needs_access") { try { P.askMusic(); } catch (e) {} return { say: "I need your okay to see the songs on your phone. Allow it, then ask me again.", fail: 1 }; }
+  if (r === "needs_access") { window.__lastMusic = s; try { P.askMusic(); } catch (e) {} return { say: "I need your okay to see the songs on your phone. A box should appear: tap Allow, and I will play it at once. If no box appears, I opened the settings page: switch on Music and audio there.", fail: 1 }; }
   if (!r) return { say: "I could not find that song on your phone, so I did not start anything.", fail: 1 };
   return { say: "Playing " + r + "." };
 }
@@ -2962,6 +2962,8 @@ function musicLocal(P, t, lead) {
   if (m && !/\b(game|games|video|videos|with me|a game|along)\b/.test(m[1])) return musicSay(P, "play " + m[1]).say;
   return "";
 }
+// after he taps Allow, the song she was asked for starts by itself
+window.dummyMusicAllowed = function () { const P = PH(); if (!P || !window.__lastMusic) return; const r = musicSay(P, window.__lastMusic); window.__lastMusic = ""; if (!r.fail) phWhenFree(() => herSay(r.say, { keep: false })); };
 function runActions(acts) {
   const P = PH(), notes = []; if (!P) return notes;
   for (const a of acts) {

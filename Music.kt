@@ -56,7 +56,7 @@ object Music {
 
     // returns what she started: "Title by Artist", "needs_access", or "" when it is not on the phone
     fun play(ctx: Context, q: String): String {
-        if (!hasAccess(ctx)) return "needs_access"                 // ask for the permission first: never guess with another app
+        if (!hasAccess(ctx)) return openPlayer(ctx, q)            // no permission: still open his own music app and press play, never a video app
         // "play a song" / "play music": any song from the phone, picked at random
         val s = (if (words(q).isEmpty() || Regex("^(a |an |any |one |some |random )*(song|songs|music|track|tracks|something|anything)?$").matches(q.trim().lowercase())) all(ctx).randomOrNull() else find(ctx, q).firstOrNull()) ?: return ""
         val uri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id)
@@ -70,6 +70,17 @@ object Music {
             if (pick != null) i.setPackage(pick.activityInfo.packageName)
         } catch (e: Exception) { }
         return try { ctx.startActivity(i); s.title + (if (s.artist.isNotBlank() && s.artist != "<unknown>") " by " + s.artist else "") } catch (e: Exception) { "" }
+    }
+
+    // without the audio permission: open the phone's music app and press play (it plays what it played last)
+    private fun openPlayer(ctx: Context, q: String): String {
+        if (q.isNotBlank() && words(q).any { it !in setOf("me", "a", "an", "any", "some", "song", "songs", "music", "one", "random") }) return "needs_access"
+        return try {
+            val i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ key(ctx, KeyEvent.KEYCODE_MEDIA_PLAY) }, 1800)
+            "your music"
+        } catch (e: Exception) { "needs_access" }
     }
 
     private fun key(ctx: Context, code: Int): Boolean = try {

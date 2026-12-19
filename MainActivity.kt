@@ -111,7 +111,13 @@ class MainActivity : Activity() {
         @JavascriptInterface fun musicPlay(q: String): String = Music.play(applicationContext, q)
         @JavascriptInterface fun musicDo(cmd: String): Boolean = Music.control(applicationContext, cmd)
         @JavascriptInterface fun musicNow(): String = Music.now(applicationContext)
-        @JavascriptInterface fun askMusic() { runOnUiThread { try { requestPermissions(arrayOf(Music.permission()), 12) } catch (e: Exception) { } } }
+        @JavascriptInterface fun askMusic() { runOnUiThread { try {
+            val pr = getSharedPreferences("dummy", MODE_PRIVATE)
+            // asked before and Android will not show the box again: open this app's settings page so he can switch it on
+            if (pr.getBoolean("askedMusic", false) && !shouldShowRequestPermissionRationale(Music.permission())) {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else { pr.edit().putBoolean("askedMusic", true).apply(); requestPermissions(arrayOf(Music.permission()), 12) }
+        } catch (e: Exception) { } } }
         @JavascriptInterface fun torch(on: Boolean): Boolean = Powers.torch(applicationContext, on)
         @JavascriptInterface fun volume(mode: String, value: Int): Int = Powers.volume(applicationContext, mode, value)
         @JavascriptInterface fun dnd(on: Boolean): String = Powers.dnd(applicationContext, on)
@@ -359,6 +365,9 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == Ear.MIC_CODE) {
             ear.onPermission(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            askPermissions()
+        } else if (requestCode == 12) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) runJs("window.dummyMusicAllowed&&dummyMusicAllowed()")
             askPermissions()
         } else askPermissions()
     }
