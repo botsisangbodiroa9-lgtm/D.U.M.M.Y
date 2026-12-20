@@ -132,6 +132,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun dnd(on: Boolean): String = Powers.dnd(applicationContext, on)
         @JavascriptInterface fun battery(): String = Powers.battery(applicationContext).toString()
         @JavascriptInterface fun usage(): String = if (Powers.hasUsage(applicationContext)) Powers.usageToday(applicationContext).toString() else ""
+        @JavascriptInterface fun setData(kind: String, on: Boolean) { runOnUiThread { Powers.setData(applicationContext, kind, on) { msg -> speaker.speak(msg, force = true) } } }
         @JavascriptInterface fun calendar(): String = Powers.calendar(applicationContext).toString()
         @JavascriptInterface fun calRange(from: Long, to: Long): String = Powers.calendarRange(applicationContext, from, to).toString()
         @JavascriptInterface fun calDel(id: Long): String = Powers.deleteEvent(applicationContext, id)

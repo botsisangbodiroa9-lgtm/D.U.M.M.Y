@@ -39,6 +39,39 @@ class ScreenService : AccessibilityService() {
             return pkg == ctx.packageName || allowed(ctx).contains(pkg)
         }
 
+        fun back() { instance?.performGlobalAction(GLOBAL_ACTION_BACK) }
+
+        // inside the phone's own Internet panel only: find the mobile-data (or Wi-Fi) switch and set it. Returns done / already / notfound.
+        fun setSwitch(kind: String, on: Boolean): String {
+            val s = instance ?: return "notfound"
+            val root = s.rootInActiveWindow ?: return "notfound"
+            val pkg = root.packageName?.toString() ?: return "notfound"
+            if (!(pkg.contains("settings") || pkg.contains("systemui"))) return "notfound"
+            val want = if (kind == "wifi") Regex("wi-?fi|wireless") else Regex("mobile data|cellular|mobile network|sim|data")
+            val never = if (kind == "wifi") Regex("^$") else Regex("wi-?fi|airplane|flight|hotspot|bluetooth|saver")
+            fun texts(n: AccessibilityNodeInfo?, out: StringBuilder, d: Int) {
+                if (n == null || d > 6) return
+                n.text?.let { out.append(it).append(' ') }; n.contentDescription?.let { out.append(it).append(' ') }
+                for (i in 0 until n.childCount) texts(n.getChild(i), out, d + 1)
+            }
+            var hit: AccessibilityNodeInfo? = null
+            fun walk(n: AccessibilityNodeInfo?) {
+                if (n == null || hit != null) return
+                if (n.isCheckable || (n.className?.toString() ?: "").contains("Switch")) {
+                    var p: AccessibilityNodeInfo? = n; var label = ""
+                    for (k in 0..2) { p = p?.parent ?: break; val b = StringBuilder(); texts(p, b, 0); label = b.toString().lowercase(); if (label.isNotBlank()) break }
+                    if (want.containsMatchIn(label) && !never.containsMatchIn(label)) { hit = n; return }
+                }
+                for (i in 0 until n.childCount) walk(n.getChild(i))
+            }
+            walk(root)
+            val sw = hit ?: return "notfound"
+            if (sw.isChecked == on) return "already"
+            var c: AccessibilityNodeInfo? = sw
+            while (c != null && !c.isClickable) c = c.parent
+            return if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "done" else "notfound"
+        }
+
         // what is on the screen now, as short lines she can read
         fun dump(ctx: Context): String {
             val s = instance ?: return JSONObject().put("error", "Screen control is not switched on.").toString()

@@ -562,6 +562,12 @@ class Ear(
             }
             return if (has("\\b(mute|silence)\\b") && !has("unmute")) "Muted." else "Volume is now $lv percent."
         }
+        if (has("\\b(turn|switch|put|set|enable|disable|cut|kill|stop|start)\\b") && has("\\b(data|internet|wifi|wi fi|mobile data)\\b") && !has("\\b(what|why|how|who|usage|used|left|much|plan|bundle|balance|speed)\\b")) {
+            val kind = if (has("\\b(wifi|wi fi)\\b")) "wifi" else "data"
+            val on = !has("\\b(off|disable|cut|kill|stop)\\b")
+            Powers.setData(ctx, kind, on) { msg -> main.post { speaker.speak(msg, force = true) } }
+            return if (on) "Okay, turning it on." else "Okay, turning it off."
+        }
         if (has("^(what time is it|what is the time|what s the time|what is the time now|tell me the time|what time is it now|time please)$")) {
             return "It is " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date()) + "."
         }

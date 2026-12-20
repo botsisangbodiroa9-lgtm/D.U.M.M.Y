@@ -206,6 +206,28 @@ object Powers {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ring(ctx, reason, 0, next) }, REDIAL_MS[attempt])
     }
 
+    // mobile data / Wi-Fi: Android does not let any normal app flip these switches, so she opens the phone's own Internet panel and
+    // (only when her screen control is on) taps the one switch herself. She tells him the real result.
+    fun setData(ctx: Context, kind: String, on: Boolean, done: (String) -> Unit) {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val name = if (kind == "wifi") "Wi-Fi" else "mobile data"
+        try {
+            val i = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { done("I could not open the internet panel."); return }
+        if (!ScreenService.enabled()) { done("I opened the internet panel. Tap the $name switch. If you switch on my screen control, I can tap it myself."); return }
+        var tries = 0
+        val step = object : Runnable { override fun run() {
+            tries++
+            when (ScreenService.setSwitch(kind, on)) {
+                "done" -> { h.postDelayed({ ScreenService.back(); done(if (on) "$name is on." else "$name is off.") }, 700) }
+                "already" -> { ScreenService.back(); done(if (on) "$name was already on." else "$name was already off.") }
+                else -> if (tries < 6) h.postDelayed(this, 700) else done("I opened the panel but could not find the $name switch. Please tap it.")
+            }
+        } }
+        h.postDelayed(step, 1400)
+    }
+
     // ---- opening apps ------------------------------------------------------------------
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
