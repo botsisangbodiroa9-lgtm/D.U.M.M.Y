@@ -109,7 +109,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun calAdd(title: String, startMs: Double, durMin: Int, remindMin: Int): String = Powers.addEvent(applicationContext, title, startMs.toLong(), durMin, remindMin)
         @JavascriptInterface fun myLocation(): String = Powers.location(applicationContext)
         @JavascriptInterface fun lockOn(): Boolean = getSharedPreferences("dummy", MODE_PRIVATE).getBoolean("lockApp", false)
-        @JavascriptInterface fun hasPin(): Boolean = PinGate.has(applicationContext)
         @JavascriptInterface fun setLock(on: Boolean) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putBoolean("lockApp", on && PinGate.has(applicationContext)).apply() }
         @JavascriptInterface fun endCall() { RingActivity.live?.let { r -> r.runOnUiThread { r.hangUp() } } }
         @JavascriptInterface fun leaveApp() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
@@ -335,10 +334,6 @@ class MainActivity : Activity() {
         askPermissions()
         if (OverlayService.canDraw(this)) OverlayService.start(this)
         ear.resumeIfWanted()
-    }
-
-    override fun onStart() {
-        super.onStart()
         try {
             val now = System.currentTimeMillis()
             val away = AppLock.stoppedAt > 0 && now - AppLock.stoppedAt > 30_000
