@@ -15,6 +15,9 @@ import java.util.Date
 import java.util.Locale
 
 // Her PIN gate: the PIN is checked here on the phone and never goes through the page or the AI.
+// whole-app lock: the page stays alive for her ears, but the screen asks for the PIN on open and after 30 seconds away
+object AppLock { @Volatile var unlockedAt = 0L; @Volatile var stoppedAt = 0L }
+
 object PinGate {
     @Volatile var until = 0L                 // a correct PIN opens the gate for 60 seconds
     @Volatile private var fails = 0
@@ -67,14 +70,21 @@ class PinActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         setShowWhenLocked(true)
+        val lock = intent.getBooleanExtra("lock", false)
         val box = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; hint = "PIN"; setPadding(48, 32, 48, 32) }
-        val d = AlertDialog.Builder(this).setTitle("D.U.M.M.Y needs your PIN").setMessage(intent.getStringExtra("why") ?: "For this step she needs your PIN.")
+        val d = AlertDialog.Builder(this).setTitle("Buddy needs your PIN").setMessage(if (lock) "Enter your PIN to open Buddy." else (intent.getStringExtra("why") ?: "For this step she needs your PIN."))
             .setView(box).setCancelable(false)
             .setPositiveButton("OK") { _, _ ->
                 val r = PinGate.check(this, box.text.toString())
-                MainActivity.instance?.runJs("window.dummyPin&&dummyPin(" + org.json.JSONObject.quote(r) + ")"); finish()
+                if (lock) {
+                    if (r == "ok") { AppLock.unlockedAt = System.currentTimeMillis(); AppLock.stoppedAt = 0L; finish() }
+                    else { android.widget.Toast.makeText(this, if (r == "locked") "Too many tries. Wait 5 minutes." else "Wrong PIN", android.widget.Toast.LENGTH_LONG).show(); recreate() }
+                } else { MainActivity.instance?.runJs("window.dummyPin&&dummyPin(" + org.json.JSONObject.quote(r) + ")"); finish() }
             }
-            .setNegativeButton("Cancel") { _, _ -> MainActivity.instance?.runJs("window.dummyPin&&dummyPin('cancel')"); finish() }
+            .setNegativeButton("Cancel") { _, _ ->
+                if (lock) { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
+                else { MainActivity.instance?.runJs("window.dummyPin&&dummyPin('cancel')"); finish() }
+            }
             .create()
         d.show()
         d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)

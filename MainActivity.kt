@@ -106,6 +106,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun dataUsage(): String = PinGate.data(applicationContext)
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
         @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
+        @JavascriptInterface fun calAdd(title: String, startMs: Double, durMin: Int, remindMin: Int): String = Powers.addEvent(applicationContext, title, startMs.toLong(), durMin, remindMin)
+        @JavascriptInterface fun myLocation(): String = Powers.location(applicationContext)
+        @JavascriptInterface fun lockOn(): Boolean = getSharedPreferences("dummy", MODE_PRIVATE).getBoolean("lockApp", false)
+        @JavascriptInterface fun hasPin(): Boolean = PinGate.has(applicationContext)
+        @JavascriptInterface fun setLock(on: Boolean) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putBoolean("lockApp", on && PinGate.has(applicationContext)).apply() }
+        @JavascriptInterface fun endCall() { RingActivity.live?.let { r -> r.runOnUiThread { r.hangUp() } } }
         @JavascriptInterface fun leaveApp() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
         @JavascriptInterface fun musicList(q: String): String = Music.list(applicationContext, q)
         @JavascriptInterface fun musicPlay(q: String): String = Music.play(applicationContext, q)
@@ -331,8 +337,20 @@ class MainActivity : Activity() {
         ear.resumeIfWanted()
     }
 
+    override fun onStart() {
+        super.onStart()
+        try {
+            val now = System.currentTimeMillis()
+            val away = AppLock.stoppedAt > 0 && now - AppLock.stoppedAt > 30_000
+            if (PinGate.has(this) && getSharedPreferences("dummy", MODE_PRIVATE).getBoolean("lockApp", false) && (AppLock.unlockedAt == 0L || away)) startActivity(Intent(this, PinActivity::class.java).putExtra("lock", true))
+        } catch (e: Exception) { }
+    }
+
+    fun answeredCall(reason: String) { runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
+
     override fun onStop() {
         visible = false
+        AppLock.stoppedAt = System.currentTimeMillis()
         super.onStop()
     }
 

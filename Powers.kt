@@ -38,10 +38,10 @@ object Powers {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CH_REMIND, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Reminders you ask D.U.M.M.Y to set"
+            description = "Reminders you ask Buddy to set"
             enableVibration(true)
         })
-        nm.createNotificationChannel(NotificationChannel(CH_ALERT, "D.U.M.M.Y speaks up", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Buddy speaks up", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Battery, screen time, messages and things she wants to tell you"
         })
     }
@@ -71,7 +71,7 @@ object Powers {
     }
 
     // a notification plus her voice (if the app is alive)
-    fun alert(ctx: Context, text: String, title: String = "D.U.M.M.Y") {
+    fun alert(ctx: Context, text: String, title: String = "Buddy") {
         notify(ctx, (System.currentTimeMillis() % 100000).toInt() + 9000, title, text)
         MainActivity.instance?.runJs("window.dummyAlert&&dummyAlert(" + JSONObject.quote(text) + ")")
     }
@@ -186,7 +186,7 @@ object Powers {
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, CH_ALERT)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_MAX)
         avatar(ctx)?.let { b.setLargeIcon(it) }
-        b.setSmallIcon(R.drawable.ic_stat).setContentTitle("D.U.M.M.Y").setContentText("Incoming call")
+        b.setSmallIcon(R.drawable.ic_stat).setContentTitle("Buddy").setContentText("Incoming call")
             .setCategory(android.app.Notification.CATEGORY_CALL).setContentIntent(pi).setAutoCancel(true)
             .setFullScreenIntent(pi, true)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -359,6 +359,47 @@ object Powers {
 
     // ---- calendar ------------------------------------------------------------------------
 
+    // writes one event into his own calendar (the Google one when there is one), with a pop-up reminder
+    fun addEvent(ctx: Context, title: String, startMs: Long, durMin: Int, remindMin: Int): String {
+        val g = android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) != g || ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != g) return "needs_access"
+        var calId = -1L
+        try {
+            ctx.contentResolver.query(CalendarContract.Calendars.CONTENT_URI,
+                arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.Calendars.IS_PRIMARY),
+                CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL + " >= 500 AND " + CalendarContract.Calendars.VISIBLE + " = 1", null, null)?.use { c ->
+                var best = -1
+                while (c.moveToNext()) { var s = 0; if (c.getString(1) == "com.google") s += 2; if (c.getInt(2) == 1) s += 3; if (s > best) { best = s; calId = c.getLong(0) } }
+            }
+        } catch (e: Exception) { }
+        if (calId < 0) return "no_calendar"
+        return try {
+            val v = android.content.ContentValues().apply {
+                put(CalendarContract.Events.CALENDAR_ID, calId); put(CalendarContract.Events.TITLE, title.take(120))
+                put(CalendarContract.Events.DTSTART, startMs); put(CalendarContract.Events.DTEND, startMs + durMin.coerceIn(5, 1440) * 60_000L)
+                put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().id); put(CalendarContract.Events.HAS_ALARM, 1)
+            }
+            val u = ctx.contentResolver.insert(CalendarContract.Events.CONTENT_URI, v) ?: return "failed"
+            ctx.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, android.content.ContentValues().apply {
+                put(CalendarContract.Reminders.EVENT_ID, android.content.ContentUris.parseId(u)); put(CalendarContract.Reminders.MINUTES, remindMin.coerceIn(0, 1440)); put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+            })
+            "ok"
+        } catch (e: Exception) { "failed" }
+    }
+
+    // where he is: the newest position the phone already knows (GPS, network or passive), with how old it is
+    fun location(ctx: Context): String {
+        val g = android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != g && ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != g) return "needs_access"
+        return try {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+            var best: android.location.Location? = null
+            for (pr in lm.getProviders(true)) { val l = try { lm.getLastKnownLocation(pr) } catch (e: SecurityException) { null } ?: continue; if (best == null || l.time > best!!.time) best = l }
+            val b = best ?: return "none"
+            org.json.JSONObject().put("lat", b.latitude).put("lon", b.longitude).put("acc", b.accuracy.toInt()).put("age", (System.currentTimeMillis() - b.time) / 60000).toString()
+        } catch (e: Exception) { "none" }
+    }
+
     fun hasCalendar(ctx: Context) = ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     // today's and tomorrow's events: [{"title":..,"at":ms,"allDay":bool}]
@@ -391,7 +432,7 @@ object Powers {
         return JSONObject()
             .put("notif", nm.areNotificationsEnabled())
             .put("usage", hasUsage(ctx)).put("listener", listener).put("dnd", nm.isNotificationPolicyAccessGranted)
-            .put("calendar", hasCalendar(ctx)).put("battery", pw.isIgnoringBatteryOptimizations(ctx.packageName))
+            .put("calendar", hasCalendar(ctx) && ctx.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED).put("location", ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED).put("battery", pw.isIgnoringBatteryOptimizations(ctx.packageName))
             .put("fullscreen", if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true)
     }
 
@@ -406,7 +447,8 @@ object Powers {
             "fullscreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + act.packageName)) else null
             else -> null
         }
-        if (which == "calendar") { act.requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR), 31); return }
+        if (which == "calendar") { act.requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR), 31); return }
+        if (which == "location") { act.requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), 32); return }
         if (i != null) try { act.startActivity(i) } catch (e: Exception) { }
     }
 }

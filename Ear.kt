@@ -55,7 +55,7 @@ class Ear(
             "with", "from", "by", "which", "who", "whose", "my", "your", "his", "her", "their", "our", "some", "any",
             "if", "because", "so", "than", "as", "like", "into", "over", "between", "through", "that", "these", "those")
         private val STARTERS = setOf("tell", "show", "give", "ask", "help", "remind", "explain")
-        private val WAKE = Regex("^(dumm?(y|ie|ies|i|ey|e|a)|dummy's|dumby|dumbie|dumi|dhumi|tummy|tommy|tumi|thummy|dami|domi|dummies|dumdum|dumme|dummi)$")
+        private val WAKE = Regex("^(budd(y|ie|ies|i|ey|ys)|buddy's|buddi|bhuddy|baddy|dumm?(y|ie|ies|i|ey|e|a)|dummy's|dumby|dumbie|dumi|dhumi|tummy|tommy|tumi|thummy|dami|domi|dummies|dumdum|dumme|dummi)$")
         private val FILLER = setOf("hey", "hay", "hi", "hello", "okay", "ok", "so", "yo", "a", "oh", "uh", "um")
         // Whisper sometimes invents these out of noise
         private val PHANTOM = setOf("thank you", "thanks", "you", "bye", "bye bye", "thanks for watching", "thank you for watching", "thank you so much", "the end", "uh", "um", "hmm", "mm", "mhm", "music", "applause", "laughter", "subscribe", "please subscribe", "like and subscribe", "see you next time", "see you in the next video", "subtitles by the amara org community")
@@ -203,7 +203,7 @@ class Ear(
         if (!wakeOn || !hasMic() || worker != null) return
         try {
             // this recognizer only knows her name: very good at spotting it, nothing else
-            val wakeRec = Recognizer(m, 16000.0f, "[\"dummy\", \"hey dummy\", \"hay dummy\", \"wake up\", \"dummy wake up\", \"wake up dummy\", \"come back\", \"are you there\", \"you there\", \"hello dummy\", \"hi dummy\", \"yo dummy\", \"oi dummy\", \"come here\", \"come here dummy\", \"come on dummy\", \"wake\", \"are you awake\", \"are you up\", \"you awake\", \"where are you\", \"where did you go\", \"i am back\", \"i need you\", \"rise and shine\", \"get up\", \"talk to me\", \"listen to me\", \"speak to me\", \"say something\", \"good morning dummy\", \"morning dummy\", \"wake up now\", \"please wake up\", \"hey dummy wake up\", \"[unk]\"]")
+            val wakeRec = Recognizer(m, 16000.0f, "[\"buddy\", \"hey buddy\", \"hi buddy\", \"hello buddy\", \"yo buddy\", \"oi buddy\", \"wake up buddy\", \"buddy wake up\", \"come here buddy\", \"come on buddy\", \"good morning buddy\", \"morning buddy\", \"dummy\", \"hey dummy\", \"hay dummy\", \"wake up\", \"dummy wake up\", \"wake up dummy\", \"come back\", \"are you there\", \"you there\", \"hello dummy\", \"hi dummy\", \"yo dummy\", \"oi dummy\", \"come here\", \"come here dummy\", \"come on dummy\", \"wake\", \"are you awake\", \"are you up\", \"you awake\", \"where are you\", \"where did you go\", \"i am back\", \"i need you\", \"rise and shine\", \"get up\", \"talk to me\", \"listen to me\", \"speak to me\", \"say something\", \"good morning dummy\", \"morning dummy\", \"wake up now\", \"please wake up\", \"hey dummy wake up\", \"[unk]\"]")
             val minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             @Suppress("MissingPermission")
             val rec = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
@@ -323,7 +323,10 @@ class Ear(
                         val ws = norm(t)
                         if (ws.isNotEmpty() && isSleep(ws)) sleepSeen = true
                     }
-                    if (quiet >= (if (sleepSeen) 4 else END_CHUNKS) || seg.size() >= MAX_PCM) {
+                    // the longer he has been talking, the longer she waits before she thinks he is done (a long thought has pauses in it)
+                    val spoken = seg.size() / 32000
+                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) 17 else if (spoken > 4) 13 else END_CHUNKS
+                    if (quiet >= endNeed || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
                         val heardName = wakeSeen
                         if (mode == "awake") main.post { say("liveend", "") }
@@ -475,7 +478,7 @@ class Ear(
     // finds her name and returns what is left; null if the name was not said
     private fun withoutWake(w: List<String>): List<String>? {
         if (w.size <= 4) {                                   // "wake up", "come back", "are you there": same as her name
-            val m = Regex("^((hey|hi|hello|yo|oi|ok|okay|please|dummy|good morning|good evening|good afternoon|morning) )*(wake up|wake|come back|come here|come on|come over|are you (there|awake|up|alive)|you (there|awake|up)|where are you|where did you go|i'?m back|i need you|i want you|get up|rise and shine|talk to me|listen to me|speak to me|say something)( up| now| please| dummy)*").find(w.joinToString(" "))
+            val m = Regex("^((hey|hi|hello|yo|oi|ok|okay|please|dummy|buddy|good morning|good evening|good afternoon|morning) )*(wake up|wake|come back|come here|come on|come over|are you (there|awake|up|alive)|you (there|awake|up)|where are you|where did you go|i'?m back|i need you|i want you|get up|rise and shine|talk to me|listen to me|speak to me|say something)( up| now| please| dummy)*").find(w.joinToString(" "))
             if (m != null) return w.drop(m.value.trim().split(" ").size)
         }
         for (i in 0 until minOf(4, w.size)) {
@@ -588,9 +591,9 @@ class Ear(
         return null
     }
 
-    private val SLEEP = Regex("^(ok(ay)? |alright |right |yeah |yes )?(please )?(dummy )?(thanks |thank you )?(take (5|five)|go sleep|go and sleep|go and rest|go rest|rest up|rest yourself|have a rest|have a nap|take a nap|nap|take a (break|rest|breather)|take (ten|10)|go take (5|five)|get some sleep|go lie down|lie down|sleep tight|sleep well|night night|nighty night|sweet dreams|see you (tomorrow|soon)|talk (to you )?(later|tomorrow)|catch you later|ttyl|that'?ll be all|that will be all|that'?s it|that is it|off you go|run along|be gone|power (down|off)|switch off|turn off|shut down|sign off|log off|go quiet|go silent|stay quiet|be silent|silence|hush|go offline|go idle|chill out|that'?s enough|that is enough|enough for (today|now|tonight)|call it a day|i don'?t need you (now|anymore)|you'?re (done|dismissed|free to go)|you are (done|dismissed|free to go)|goodnight|good night|good bye|cheerio|peace out|i'?ll see you later|go off|go away now|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?)( now| please| dummy| for now| thanks| thank you| away)?$")
+    private val SLEEP = Regex("^(ok(ay)? |alright |right |yeah |yes )?(please )?((dummy|buddy) )?(thanks |thank you )?(take (5|five)|go sleep|go and sleep|go and rest|go rest|rest up|rest yourself|have a rest|have a nap|take a nap|nap|take a (break|rest|breather)|take (ten|10)|go take (5|five)|get some sleep|go lie down|lie down|sleep tight|sleep well|night night|nighty night|sweet dreams|see you (tomorrow|soon)|talk (to you )?(later|tomorrow)|catch you later|ttyl|that'?ll be all|that will be all|that'?s it|that is it|off you go|run along|be gone|power (down|off)|switch off|turn off|shut down|sign off|log off|go quiet|go silent|stay quiet|be silent|silence|hush|go offline|go idle|chill out|that'?s enough|that is enough|enough for (today|now|tonight)|call it a day|i don'?t need you (now|anymore)|you'?re (done|dismissed|free to go)|you are (done|dismissed|free to go)|goodnight|good night|good bye|cheerio|peace out|i'?ll see you later|go off|go away now|go to sleep|sleep( now)?|stop listening|good ?night|goodbye|bye( bye)?|rest( now)?|go to rest|go away|go now|go|leave( now| me alone| me)?|you can go|you may go|that'?s all|that is all|i'?m done|we'?re done|enough|dismiss( yourself)?|disappear|hide|be quiet|quiet|shut up|stop|never ?mind|see you( later)?)( now| please| dummy| for now| thanks| thank you| away)?$")
     private val SLEEP_CORE = setOf("nap", "hush", "silent", "silence", "offline", "dismissed", "rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause")
-    private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
+    private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "buddy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
     private fun isHerEcho(w: List<String>): Boolean {
         if (w.size < 3) return false
@@ -628,7 +631,7 @@ class Ear(
         say("heard", "take five")
         stamp()
         heard("take five")                       // the page writes its diary note
-        speaker.speak(if (thanked) "You're welcome. Say dummy when you need me." else "Okay. Say dummy when you need me.", force = true)
+        speaker.speak(if (thanked) "You're welcome. Say Buddy when you need me." else "Okay. Say Buddy when you need me.", force = true)
     }
 
     private fun flushCarry() {
@@ -660,7 +663,7 @@ class Ear(
 
     // a quick answer straight from the phone: short memory of her mind, the last few lines, the new sentence
     private fun chat(keys: List<String>, cmd: String): String? {
-        val brain = (prefs.getString("brain", "") ?: "").ifBlank { "You are D.U.M.M.Y, a warm, sharp AI companion who lives in his phone. You are not the person you talk to." }
+        val brain = (prefs.getString("brain", "") ?: "").ifBlank { "You are Buddy, a warm, sharp AI companion who lives in his phone. You are not the person you talk to." }
         val sys = brain + "\n\nNOW: " + java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", java.util.Locale.US).format(java.util.Date()) +
             "\nYou are heard out loud: one to three short plain spoken sentences, no markdown, no lists, no emoji. Never invent facts. Never say you will take five or rest. You are the phone backup: her main mind did not answer in time, so you cannot set reminders, alarms, timers or calls and you must never ask him what time for them; if he asks for one, say honestly that her main mind was slow and ask him to say it once more."
         val msgs = org.json.JSONArray().put(JSONObject().put("role", "system").put("content", sys))

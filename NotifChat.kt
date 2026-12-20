@@ -37,14 +37,14 @@ object NotifChat {
         pic?.let { b.setLargeIcon(it) }
         val lines = synchronized(recent) { recent.add(text to System.currentTimeMillis()); while (recent.size > 5) recent.removeAt(0); ArrayList(recent) }
         if (android.os.Build.VERSION.SDK_INT >= 28) {
-            val pb = android.app.Person.Builder().setName("D.U.M.M.Y")
+            val pb = android.app.Person.Builder().setName("Buddy")
             pic?.let { pb.setIcon(android.graphics.drawable.Icon.createWithBitmap(it)) }
             val me = pb.build()
             val st = android.app.Notification.MessagingStyle(android.app.Person.Builder().setName("You").build())
             for ((t, ts) in lines) st.addMessage(android.app.Notification.MessagingStyle.Message(t, ts, me))
             b.setStyle(st)
         } else {
-            b.setContentTitle("D.U.M.M.Y").setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(lines.joinToString("\n") { it.first }))
+            b.setContentTitle("Buddy").setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(lines.joinToString("\n") { it.first }))
         }
         b.setSmallIcon(R.drawable.ic_stat).setCategory(android.app.Notification.CATEGORY_MESSAGE).setShowWhen(true)
             .setContentIntent(pi).setAutoCancel(true).addAction(act)
@@ -56,7 +56,7 @@ object NotifChat {
         val prefs = ctx.getSharedPreferences("dummy", Context.MODE_PRIVATE)
         val memo = try { JSONArray(prefs.getString("nmemo", "[]")) } catch (e: Exception) { JSONArray() }
         val keys = try { JSONArray(prefs.getString("groqKey", "[]")) } catch (e: Exception) { JSONArray() }
-        val brain = (prefs.getString("brain", "") ?: "").ifBlank { "You are D.U.M.M.Y, a warm, sharp AI companion who lives in his phone. You are not the person you talk to." }
+        val brain = (prefs.getString("brain", "") ?: "").ifBlank { "You are Buddy, a warm, sharp AI companion who lives in his phone. You are not the person you talk to." }
         val sys = brain + "\n\nNOW: " + java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", java.util.Locale.US).format(java.util.Date()) +
             "\nYou are replying in a notification: one to three short plain sentences, no markdown, no emoji. Never invent facts."
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", sys))

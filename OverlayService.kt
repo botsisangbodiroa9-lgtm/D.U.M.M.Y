@@ -74,14 +74,14 @@ class OverlayService : Service() {
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "D.U.M.M.Y is awake", NotificationManager.IMPORTANCE_MIN))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Buddy is awake", NotificationManager.IMPORTANCE_MIN))
         }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val note = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this))
-            .setContentTitle("D.U.M.M.Y is awake")
+            .setContentTitle("Buddy is awake")
             .setSmallIcon(R.drawable.ic_stat)
             .setContentIntent(open)
             .setOngoing(true)
@@ -170,7 +170,7 @@ class OverlayService : Service() {
                 elevation = dp(10).toFloat()
             }
             val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            head.addView(TextView(this).apply { this.text = "D.U.M.M.Y"; setTextColor(Color.parseColor("#7FD6E8")); textSize = 12f; letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            head.addView(TextView(this).apply { this.text = "BUDDY"; setTextColor(Color.parseColor("#7FD6E8")); textSize = 12f; letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             head.addView(TextView(this).apply { this.text = "✕"; setTextColor(Color.parseColor("#9FD3DC")); textSize = 18f; setPadding(dp(12), 0, 0, 0); setOnClickListener { hideCard() } })
             box.addView(head)
             val msg = TextView(this).apply { this.text = text; setTextColor(Color.parseColor("#E6F7FA")); textSize = 16f; maxLines = 8; setPadding(0, dp(8), 0, dp(10)) }
