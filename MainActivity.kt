@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     }
 
     fun pageAlive(): Boolean = pageReady
+    // her floating orb and words show only over OTHER apps; never over her own call screen
+    private fun floatOk() = !visible && RingActivity.live == null
     fun speakingNow(): Boolean = try { speaker.busy } catch (e: Exception) { false }
     fun interrupt() { runOnUiThread { try { ear.interrupt() } catch (e: Exception) { try { speaker.stop() } catch (x: Exception) { } } } }
     fun leave() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
@@ -60,7 +62,8 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun say(text: String, mood: String) {
-            if (!visible) OverlayService.instance?.show(text, mood)
+            RingActivity.live?.caption(text)
+            if (floatOk()) OverlayService.instance?.show(text, mood)
         }
 
         @JavascriptInterface fun speak(text: String) { ear.onJsSpoke(); speaker.speak(text) }
@@ -226,33 +229,35 @@ class MainActivity : Activity() {
         speaker = Speaker(this) { talking ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyTalk&&dummyTalk(" + talking + ")", null)
-                if (!visible) OverlayService.instance?.orb(if (talking) "thinking" else "rest")      // "talking" starts with the real sound (onPart)
+                RingActivity.live?.status(if (talking) "speaking" else "listening")
+                if (floatOk()) OverlayService.instance?.orb(if (talking) "thinking" else "rest")      // "talking" starts with the real sound (onPart)
                 if (::ear.isInitialized) { if (talking) ear.onSpeakStart() else ear.onSpeakEnd() }
             }
         }
         speaker.onPart = { text, ms ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyPart&&dummyPart(" + org.json.JSONObject.quote(text) + "," + ms + ")", null)
-                if (!visible) OverlayService.instance?.orb("talking")
+                if (floatOk()) OverlayService.instance?.orb("talking")
             }
         }
         speaker.onLevel = { lv ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyLevel&&dummyLevel(" + lv + ")", null)
-                if (!visible) OverlayService.instance?.level(lv)
+                if (floatOk()) OverlayService.instance?.level(lv)
             }
         }
         ear = Ear(
             this, speaker,
             { state, detail -> runOnUiThread {
                 // her orb floats over other apps while you talk to her
-                if (!visible) when (state) {
+                if (floatOk()) when (state) {
                     "hear", "partial" -> OverlayService.instance?.orb("listening")
                     "awake" -> OverlayService.instance?.orb("listening", true)
                     "wake" -> OverlayService.instance?.leave()
                     "ignored" -> OverlayService.instance?.cancelListening()
                     "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
+                RingActivity.live?.let { r -> when (state) { "hear", "partial", "awake" -> r.status("listening"); "heard", "process" -> r.status("thinking") } }
                 web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
             { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + "," + ear.sendTs + ")", null) } }
         )
@@ -341,7 +346,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) { }
     }
 
-    fun answeredCall(reason: String) { runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
+    fun answeredCall(reason: String) { runOnUiThread { try { OverlayService.instance?.hide() } catch (e: Exception) { } }; runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
 
     override fun onStop() {
         visible = false

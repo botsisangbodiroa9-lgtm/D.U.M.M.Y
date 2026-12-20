@@ -22,7 +22,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-// "Buddy is calling": a full-screen call like a real phone call. Swipe right to answer, left to decline.
+// "Buddy is calling": a full-screen call like a real phone call: round green button answers, round red declines.
 // Answered, declined or missed: she is told every time, remembers it, and learns from it.
 class RingActivity : Activity() {
     private var tone: Ringtone? = null
@@ -32,7 +32,14 @@ class RingActivity : Activity() {
     private var done = false
     private var ended = false
     private var callStart = 0L
-    companion object { @Volatile var live: RingActivity? = null }
+    private var attempt = 1
+    private var capView: TextView? = null
+    private var statView: TextView? = null
+    companion object { @Volatile var live: RingActivity? = null; @Volatile var ringing = false }
+
+    // her words and what she is doing, shown on the call like a real caller
+    fun caption(t: String) { runOnUiThread { capView?.text = t.replace(Regex("[({\\[][^)}\\]]*[)}\\]]"), "").replace(Regex("\\s+"), " ").trim().take(220) } }
+    fun status(s: String) { runOnUiThread { statView?.text = s } }
 
     // her full picture edge to edge, with soft dark glass at the top and bottom so words and buttons read easily
     private fun backdrop(root: FrameLayout) {
@@ -59,6 +66,11 @@ class RingActivity : Activity() {
         head.addView(android.widget.Chronometer(this).apply { setTextColor(pale); textSize = 20f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); base = android.os.SystemClock.elapsedRealtime(); start() })
         head.addView(TextView(this).apply { text = "on the line"; setTextColor(Color.parseColor("#80B0EFFF")); textSize = 13f; gravity = Gravity.CENTER; letterSpacing = 0.1f })
         root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(70) })
+        statView = head.getChildAt(2) as TextView
+        capView = TextView(this).apply { setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; setShadowLayer(10f, 0f, 2f, Color.BLACK); setPadding(dp(28), dp(10), dp(28), dp(10)); maxLines = 4 }
+        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#99051218")); setStroke(dp(1), Color.parseColor("#4468D6F2")) } }
+        panel.addView(capView, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = dp(18); rightMargin = dp(18); bottomMargin = dp(190) })
         val end = TextView(this).apply {
             text = "\u260E"; rotation = 135f; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#E5483B")) }; elevation = dp(6).toFloat()
@@ -83,6 +95,8 @@ class RingActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         reason = intent?.getStringExtra("reason") ?: "I wanted to talk to you."
+        attempt = intent?.getIntExtra("attempt", 1) ?: 1
+        ringing = true
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -97,41 +111,27 @@ class RingActivity : Activity() {
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         head.addView(TextView(this).apply { text = "Buddy"; setTextColor(Color.WHITE); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f; setShadowLayer(12f, 0f, 2f, Color.BLACK) })
-        val calling = TextView(this).apply { text = "calling you"; setTextColor(pale); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); letterSpacing = 0.1f; setShadowLayer(8f, 0f, 1f, Color.BLACK) }
+        val calling = TextView(this).apply { text = if (attempt > 1) "calling you again" else "calling you"; setTextColor(pale); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); letterSpacing = 0.1f; setShadowLayer(8f, 0f, 1f, Color.BLACK) }
         head.addView(calling)
         root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(70) })
         var dots = 0
-        main.postDelayed(object : Runnable { override fun run() { dots = (dots + 1) % 4; calling.text = "calling you" + ".".repeat(dots); main.postDelayed(this, 500) } }, 500)
+        main.postDelayed(object : Runnable { override fun run() { dots = (dots + 1) % 4; calling.text = (if (attempt > 1) "calling you again" else "calling you") + ".".repeat(dots); main.postDelayed(this, 500) } }, 500)
 
-        // the swipe slider: left = decline, right = answer
-        val tw = resources.displayMetrics.widthPixels - dp(56); val th = dp(80); val hs = dp(68)
-        val track = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(40).toFloat(); setColor(Color.parseColor("#33FFFFFF")); setStroke(dp(1), Color.parseColor("#66B0EFFF")) } }
-        track.addView(TextView(this).apply { text = "\u2715"; setTextColor(Color.parseColor("#FF6B5E")); textSize = 24f; gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(70), -1, Gravity.START))
-        track.addView(TextView(this).apply { text = "\u260E"; setTextColor(Color.parseColor("#4CE58A")); textSize = 24f; gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(70), -1, Gravity.END))
-        track.addView(TextView(this).apply { text = "slide to answer"; setTextColor(Color.parseColor("#C8F4FF")); textSize = 13f; gravity = Gravity.CENTER; letterSpacing = 0.14f }, FrameLayout.LayoutParams(-1, -1))
-        val handle = TextView(this).apply { text = "\u2039  \u203A"; setTextColor(Color.parseColor("#04161B")); textSize = 22f; gravity = Gravity.CENTER; background = circle(Color.WHITE); elevation = dp(8).toFloat() }
-        track.addView(handle, FrameLayout.LayoutParams(hs, hs, Gravity.CENTER))
-        val max = (tw - hs) / 2f - dp(6)
-        var x0 = 0f
-        handle.setOnTouchListener { v, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; v.parent.requestDisallowInterceptTouchEvent(true); true }
-                MotionEvent.ACTION_MOVE -> {
-                    val x = (e.rawX - x0).coerceIn(-max, max); v.translationX = x
-                    (v.background as GradientDrawable).setColor(if (x > max * 0.5f) Color.parseColor("#4CE58A") else if (x < -max * 0.5f) Color.parseColor("#FF6B5E") else Color.WHITE)
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val x = v.translationX
-                    if (x > max * 0.8f) finishRing("answered") else if (x < -max * 0.8f) finishRing("declined")
-                    else { v.animate().translationX(0f).setDuration(180).start(); (v.background as GradientDrawable).setColor(Color.WHITE) }
-                    true
-                }
-                else -> false
+        // two round buttons like a real phone: red declines, green answers
+        fun roundBtn(color: String, rot: Float, label: String, side: Int, action: () -> Unit) {
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val b = TextView(this).apply {
+                text = "\u260E"; rotation = rot; textSize = 32f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                background = circle(Color.parseColor(color)); elevation = dp(6).toFloat(); setOnClickListener { action() }
             }
+            col.addView(b, LinearLayout.LayoutParams(dp(78), dp(78)))
+            col.addView(TextView(this).apply { text = label; setTextColor(pale); textSize = 13f; gravity = Gravity.CENTER; letterSpacing = 0.08f; setPadding(0, dp(8), 0, 0) })
+            root.addView(col, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or side).apply { bottomMargin = dp(80); if (side == Gravity.START) leftMargin = dp(56) else rightMargin = dp(56) })
+            android.animation.ObjectAnimator.ofFloat(b, "scaleX", 1f, if (side == Gravity.END) 1.1f else 1f, 1f).apply { duration = 1100; repeatCount = android.animation.ValueAnimator.INFINITE; start() }
+            if (side == Gravity.END) android.animation.ObjectAnimator.ofFloat(b, "scaleY", 1f, 1.1f, 1f).apply { duration = 1100; repeatCount = android.animation.ValueAnimator.INFINITE; start() }
         }
-        root.addView(track, FrameLayout.LayoutParams(tw, th, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(70) })
-        android.animation.ObjectAnimator.ofFloat(handle, "translationX", 0f, dp(10).toFloat(), 0f).apply { duration = 1400; repeatCount = android.animation.ValueAnimator.INFINITE; start() }
+        roundBtn("#E5483B", 135f, "Decline", Gravity.START) { finishRing("declined") }
+        roundBtn("#34C759", 0f, "Answer", Gravity.END) { finishRing("answered") }
         setContentView(root)
 
         try {
@@ -167,19 +167,21 @@ class RingActivity : Activity() {
         (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(7777)
         val m = MainActivity.instance
         if (result == "answered" && m != null) {
-            m.answeredCall(reason); callStart = android.os.SystemClock.elapsedRealtime(); live = this; callScreen(); return      // she is on the line: stay on the call screen
+            callStart = android.os.SystemClock.elapsedRealtime(); live = this; m.answeredCall(reason); callScreen(); return      // she is on the line: stay on the call screen
         }
         if (result == "answered") {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("answered", reason))
         } else {
             logCall(result)
+            Powers.redial(applicationContext, reason, attempt)
             MainActivity.instance?.runJs("window.dummyCallSync&&dummyCallSync()")
         }
         finish()
     }
 
     override fun onDestroy() {
+        ringing = false
         if (live === this) live = null
         try { tone?.stop() } catch (e: Exception) { }
         try { vib?.cancel() } catch (e: Exception) { }

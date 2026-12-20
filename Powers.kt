@@ -175,13 +175,17 @@ object Powers {
 
     // ---- the ring ("calls" you) ------------------------------------------------------
 
-    fun ring(ctx: Context, reason: String, tries: Int = 0) {
+    // she calls him. With "display over other apps" allowed the call screen opens by itself and there is no notification at all;
+    // only without that permission does she fall back to a call notification.
+    fun ring(ctx: Context, reason: String, tries: Int = 0, attempt: Int = 1) {
+        if (RingActivity.live != null || RingActivity.ringing) return                  // already on a call or already ringing
         if (tries < 40 && MainActivity.instance?.speakingNow() == true) {         // she never calls while she is talking
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ring(ctx, reason, tries + 1) }, 3000); return
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ring(ctx, reason, tries + 1, attempt) }, 3000); return
         }
-        channels(ctx)
         val i = Intent(ctx, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-            .putExtra("reason", reason)
+            .putExtra("reason", reason).putExtra("attempt", attempt)
+        if (OverlayService.canDraw(ctx)) { try { ctx.startActivity(i); return } catch (e: Exception) { } }
+        channels(ctx)
         val pi = PendingIntent.getActivity(ctx, 77, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, CH_ALERT)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_MAX)
@@ -191,7 +195,15 @@ object Powers {
             .setFullScreenIntent(pi, true)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try { nm.notify(7777, b.build()) } catch (e: Exception) { }
-        try { ctx.startActivity(i) } catch (e: Exception) { }      // allowed because she may show over other apps
+        try { ctx.startActivity(i) } catch (e: Exception) { }
+    }
+
+    // patient: if he misses or declines, she calls again a few more times, a little later each time
+    private val REDIAL_MS = longArrayOf(0, 90_000, 180_000, 300_000, 480_000)
+    fun redial(ctx: Context, reason: String, attempt: Int) {
+        if (attempt >= REDIAL_MS.size) return
+        val next = attempt + 1
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ring(ctx, reason, 0, next) }, REDIAL_MS[attempt])
     }
 
     // ---- opening apps ------------------------------------------------------------------

@@ -2776,7 +2776,7 @@ window.dummyAnswered = async function (reason) {
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
       + '\n\nSay your opening line out loud, as yourself, the way a real person says it when someone picks up: one to three short natural sentences. Use (round-bracket directions) for how you say it when the moment asks for it, and CAPITALS to shout if you truly mean it. Never read the reason like a notice. Reply with only JSON: {"say":"..."}';
     if (!/^Remind him/.test(why) && Math.random() < 0.5) prompt += "\n\nPLAY A LITTLE on this call (his phone just picked up, make it unforgettable and warm, never cruel or scary for real): " + ["start with a sudden BOO! shouted in capitals, then burst out laughing and ask if you got him", "whisper as if you are hiding something: (whispering) sir... can you hear me?... then giggle", "use a mock-serious announcer voice: this is your phone speaking, you have been selected for a hug, then laugh at yourself", "act surprised he actually answered: oh! you picked up! quick, act normal", "greet him in a sing-song teasing voice and tease him gently for taking so long to pick up", "pretend the line is bad: hello? hello? can you hear me? ... gotcha, then laugh"][Math.floor(Math.random() * 6)] + ". Keep it short, then be warm.";
-    const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 7000))]);
+    const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 9000))]);
     line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : "";
   } catch (e) {}
   herSay(line || (/^Remind him.*about: (.+?)\.?$/.exec(why) ? "Sir, it is time for " + /^Remind him.*about: (.+?)\.?$/.exec(why)[1] + ". Come on, no more delays." : "Hey, it's me. I just wanted to talk to you."));
@@ -4235,7 +4235,7 @@ const HUD = {
     // comms: the last thing in his notification bar
     if (Date.now() - this.lastNote > 6000) { this.lastNote = Date.now(); try { const P = PH2(); const l = P && P.notifs ? JSON.parse(P.notifs() || "[]") : []; const x = l[0]; this.notif = x || null; } catch (e) { this.notif = null; } }
     const x = this.notif; this.refs.msg.textContent = x ? String(x.title || x.app || "New").slice(0, 34) : "All quiet."; this.refs.msgsub.textContent = x ? String(x.text || x.app || "").slice(0, 70) : "No new notifications.";
-    v.callst.textContent = window.__inCall ? "ON A CALL" : "ready";
+    v.callst.textContent = window.__inCall ? "ON A CALL" : (CallLog.list().length + " kept");
     // mission
     const L = this.refs.mlist; L.replaceChildren(); let items = [];
     try { for (const a of userAlarms()) items.push({ at: a.at || 0, t: a.text || a.label || "reminder" }); } catch (e) {}
@@ -4448,6 +4448,48 @@ window.roundFNote = function () {
   o += "\n\nSHARP LOGIC: before you answer, decide what he really means (the literal words, the context of the last few messages, and what he wants out of it), answer that, and keep every fact consistent with what you said before. If two readings are possible, pick the likelier one and say it in a few words. Never contradict yourself, never invent, and say plainly when you do not know.";
   return o;
 };
+/* ---------- call records: every call is kept with what was said, and she remembers it ---------- */
+const CallLog = {
+  key: "dummy:calllog",
+  list() { try { return JSON.parse(lsGet(this.key, "[]")) || []; } catch (e) { return []; } },
+  save(a) { lsSet(this.key, JSON.stringify(a.slice(-60))); },
+  add(r) { const a = this.list(); a.push(r); this.save(a); },
+  patch(at, f) { const a = this.list(), r = a.find(x => x.at === at); if (r) { Object.assign(r, f); this.save(a); } }
+};
+window.CallLog = CallLog;
+let callAt = 0, callWhy = "";
+{ const da = window.dummyAnswered; window.dummyAnswered = function (reason) { callAt = Date.now(); callWhy = String(reason || ""); return da && da.apply(this, arguments); }; }
+{ const nc = window.noteCall; window.noteCall = function (k, why, t) { try { if (k === "declined" || k === "missed") CallLog.add({ k, why: String(why || ""), at: t || Date.now(), secs: 0, lines: [], sum: "" }); } catch (e) {} return nc && nc.apply(this, arguments); }; }
+{ const ce = window.dummyCallEnded;
+  window.dummyCallEnded = function (secs) {
+    const r = ce && ce.apply(this, arguments);
+    try {
+      const at = callAt || Date.now() - (secs || 0) * 1000, lines = [];
+      for (const m of (state.history || [])) { const t = new Date(m.t).getTime(); if (t >= at - 2000 && m.content) { let c = String(m.content); try { c = noDir(c); } catch (e) {} c = c.replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim(); if (c) lines.push({ r: m.role === "user" ? "you" : "her", c: c.slice(0, 300) }); } }
+      const rec = { k: "answered", why: callWhy.slice(0, 120), at, secs: +secs || 0, lines: lines.slice(-60), sum: "" }; CallLog.add(rec); callAt = 0;
+      if (lines.length > 1) {                                           // she writes her own one-line memory of the call
+        const talk = lines.slice(-30).map(l => (l.r === "you" ? "He: " : "You: ") + l.c).join("\n");
+        Promise.race([Mind.json({ prompt: "You are Buddy. You were just on a phone call with him. Here is what was said:\n" + talk + "\n\nWrite ONE short line (at most 20 words), in the first person, saying what the call was about and how it felt. Reply with only JSON: {\"sum\":\"...\"}", signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 9000))]).then(o => { if (o && typeof o.sum === "string") CallLog.patch(at, { sum: o.sum.slice(0, 200) }); }).catch(() => {});
+      }
+    } catch (e) {}
+    return r;
+  };
+}
+{ const ct = window.callsText; window.callsText = function () { let o = ct ? ct() : ""; try { const a = CallLog.list().filter(x => x.k === "answered" && x.sum).slice(-3); if (a.length) o += "\n\nCALLS YOU HAD WITH HIM (your own memory of them):\n" + a.map(x => "- " + new Date(x.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + ", " + Math.round(x.secs / 60 * 10) / 10 + " min: " + x.sum).join("\n"); } catch (e) {} return o; }; }
+{ const hc = window.dummyHubCards;
+  window.dummyHubCards = function () {
+    const base = hc ? hc() : [];
+    base.push(["Calls", CallLog.list().length, () => {
+      const rows = []; for (const r of CallLog.list().slice().reverse()) {
+        const when = new Date(r.at).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), dur = r.secs >= 60 ? Math.floor(r.secs / 60) + "m " + (r.secs % 60) + "s" : r.secs + "s";
+        rows.push([(r.k === "answered" ? "☎ Answered · " + dur : r.k === "declined" ? "✕ You declined" : "◌ Missed") + (r.sum ? " — " + r.sum : r.why ? " — " + r.why : ""), when]);
+        for (const l of (r.lines || []).slice(-14)) rows.push([(l.r === "you" ? "   You: " : "   Buddy: ") + l.c, ""]);
+      }
+      return rows.length ? rows.slice(0, 120) : [["No calls yet. When she calls or you call her, it is kept here."]];
+    }]);
+    return base;
+  };
+}
 HUD.build();
 })();
 </script>
