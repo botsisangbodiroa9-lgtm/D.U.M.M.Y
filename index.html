@@ -2100,15 +2100,18 @@ window.dummyLevel = function (v) { try { Orb.level(+v || 0); } catch (e) {} };
 /* her ears: the Android side listens and calls these */
 // her own voice coming back through the microphone must never become his words
 function echoOfHer(text) {
-  try {
+  try {                                                     // a real echo repeats her words in her order, right after she spoke; a question that reuses a few of her words ("why are you angry?") is HIM
     const w = s => String(s || "").toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
-    const mine = w(text); if (mine.length < 3) return false;
-    const now = Date.now(), pool = new Set();
-    for (const m of state.history.slice(-4)) if (m.role === "assistant" && now - (m.t || 0) < 45000) w(noDir(m.content)).forEach(x => pool.add(x));
-    w(Caps.said).forEach(x => pool.add(x));
-    if (!pool.size) return false;
-    const hit = mine.filter(x => pool.has(x)).length;
-    return hit / mine.length >= 0.75;
+    const mine = w(text); if (mine.length < 4) return false;
+    const now = Date.now(); if (!speaking && now - (window.__spokeEnd || 0) > 8000) return false;
+    const srcs = []; for (const m of state.history.slice(-3)) if (m.role === "assistant" && now - (m.t || 0) < 45000) srcs.push(w(noDir(m.content))); if (Caps.said) srcs.push(w(Caps.said));
+    for (const sw of srcs) {
+      if (sw.length < 4) continue; const pool = new Set(sw); if (mine.filter(x => pool.has(x)).length / mine.length < 0.85) continue;
+      let best = 0; const prev = new Array(sw.length + 1).fill(0);
+      for (let i = 1; i <= mine.length; i++) { let diag = 0; for (let j = 1; j <= sw.length; j++) { const t = prev[j]; prev[j] = mine[i - 1] === sw[j - 1] ? diag + 1 : 0; if (prev[j] > best) best = prev[j]; diag = t; } }
+      if (best >= 4 && best / mine.length >= 0.7) return true;
+    }
+    return false;
   } catch (e) { return false; }
 }
 var nameCall = false;
@@ -3970,6 +3973,7 @@ window.send = function (t) {
   return _send2.apply(this, arguments);
 };
 document.getElementById("studioClose").onclick = () => Studio.hide();
+window.Mini = Mini;
 document.getElementById("miniOrb").onclick = () => Ctl.closeAll();
 const stud = Pager(document.getElementById("studioBody"), bar => document.getElementById("studio").appendChild(bar));
 new MutationObserver(() => Mini.sync()).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
@@ -4175,77 +4179,179 @@ const PH2 = () => { try { return window.DummyApp || null; } catch (e) { return n
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
-/* ---------- the HUD ---------- */
+/* ---------- the HUD: panels that scale to fit, move, resize and never touch the orb; tap one for its full view ---------- */
+const DES = { sys: [290, 178], env: [280, 158], com: [270, 132], loc: [270, 176], mis: [270, 150], vox: [270, 124] };
+const TITLES = { sys: ["01", "SYSTEM STATUS"], env: ["02", "ENVIRONMENT"], com: ["03", "COMMUNICATIONS"], loc: ["04", "LOCATION"], mis: ["05", "MISSION · TODAY"], vox: ["06", "VOICE · MIND"] };
+const ORDER = ["sys", "env", "com", "loc", "mis", "vox"];
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hhmm2 = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const ymdOf = d => { d = new Date(d); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+
 const HUD = {
-  root: null, refs: {}, want: lsGet("dummy:hud", "1") !== "0", lastMap: 0, lastNote: 0, lvl: 0, notif: null, tick: 0,
+  root: null, refs: {}, v: {}, els: {}, want: lsGet("dummy:hud", "1") !== "0", lastMap: 0, lastNote: 0, lvl: 0, notif: null, fc: null, view: null, viewTimer: 0, dragging: 0,
+  orient() { const l = $("#layout"); return l && l.clientWidth >= l.clientHeight * 1.15 ? "l" : "p"; },
+  saved() { try { return JSON.parse(lsGet("dummy:hudpos:" + this.orient(), "{}")) || {}; } catch (e) { return {}; } },
   visible() { try { return this.want && !anyPanelOpen() && !document.hidden; } catch (e) { return this.want; } },
   set(v) { this.want = !!v; lsSet("dummy:hud", v ? "1" : "0"); this.sync(); if (v) this.update(true); },
   isOn() { return this.want; },
-  sync() { if (!this.root) return; const on = this.visible(); this.root.classList.toggle("on", on); this.root.setAttribute("aria-hidden", on ? "false" : "true"); document.body.classList.toggle("hudOn", on); },
-  panel(k, no, title, go) {
-    const p = el("section", "hp hp-" + k); p.dataset.k = k; p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-label", title);
-    const h = el("header"); h.append(el("i", "", no), el("b", "", title), el("u")); const b = el("div", "bd"); p.append(h, b, el("em", "sc"), el("s", "c1"), el("s", "c2"));
-    p.onclick = go; p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
-    this.refs[k] = b; return p;
+  reset() { lsSet("dummy:hudpos:p", "{}"); lsSet("dummy:hudpos:l", "{}"); this.place(true); },
+  sync() {
+    if (!this.root) return; const on = this.visible(), was = this.root.classList.contains("on");
+    this.root.classList.toggle("on", on); this.root.setAttribute("aria-hidden", on ? "false" : "true"); document.body.classList.toggle("hudOn", on);
+    if (on && !was) { this.place(false); this.update(true); } if (!on && was) { const w = $(".core-wrap"); if (w) { w.style.transform = ""; w.style.transition = ""; } }
   },
+  /* where each panel goes when nobody moved it: different sizes, packed around the middle */
+  defaults(W, H) {
+    const hh = (k, w) => DES[k][1] * w / DES[k][0], g = Math.round(Math.max(6, W * 0.012)), navH = Math.min(96, Math.max(70, H * 0.1)), o = {};
+    if (W >= H * 1.15) {
+      const cw = Math.max(210, W * 0.225), L = ["sys", "env", "com"], R = ["loc", "mis", "vox"], Hc = H - navH - 6;
+      for (const col of [L, R]) {
+        let tot = col.reduce((a, k) => a + hh(k, cw), 0), cwi = cw; if (tot + g * 2 > Hc) cwi = cw * (Hc - g * 2) / tot;
+        const hs = col.map(k => hh(k, cwi)), sum = hs.reduce((a, b) => a + b, 0), gap = Math.max(g, (Hc - sum) / (col.length - 1)); let y = 0;
+        col.forEach((k, i) => { o[k] = { x: col === L ? 0 : W - cwi, y, w: cwi }; y += hs[i] + gap; });
+      }
+    } else if (W >= 560) {
+      const wS = W * 0.55 - g / 2, wE = W * 0.45 - g / 2;
+      o.sys = { x: 0, y: 0, w: wS }; o.env = { x: W - wE, y: 0, w: wE }; o.vox = { x: W - wE, y: hh("env", wE) + g, w: wE };
+      const ws = { com: W * 0.31, loc: W * 0.36, mis: W * 0.30 - 2 * g }; let x = 0;
+      for (const k of ["com", "loc", "mis"]) { o[k] = { x, y: H - navH - g - hh(k, ws[k]), w: ws[k] }; x += ws[k] + g; }
+    } else {
+      const wc = (W - g) / 2;
+      o.sys = { x: 0, y: 0, w: W * 0.55 - g / 2 }; o.env = { x: W * 0.55 + g / 2, y: 0, w: W * 0.45 - g / 2 };
+      const r2 = H - navH - g - Math.max(hh("mis", wc), hh("vox", wc)); o.mis = { x: 0, y: r2, w: wc }; o.vox = { x: wc + g, y: r2, w: wc };
+      const r1 = r2 - g - Math.max(hh("com", wc), hh("loc", wc)); o.com = { x: 0, y: r1, w: wc }; o.loc = { x: wc + g, y: r1, w: wc };
+    }
+    return o;
+  },
+  place(instant) {
+    const lay = $("#layout"); if (!lay || !this.root) return; const W = lay.clientWidth, H = lay.clientHeight; if (!W || !H) return;
+    const def = this.defaults(W, H), sv = this.saved();
+    for (const k of ORDER) {
+      const p = this.els[k]; let r = def[k]; const s = sv[k];
+      if (s && isFinite(s.x) && isFinite(s.y) && isFinite(s.w)) r = { x: s.x * W, y: s.y * H, w: s.w * W };
+      this.setRect(k, r.x, r.y, r.w, W, H, instant);
+    }
+    this.fit(instant);
+  },
+  setRect(k, x, y, w, W, H, instant) {
+    const p = this.els[k], dw = DES[k][0], dh = DES[k][1]; w = Math.max(150, Math.min(W * 0.7, w)); const s = w / dw, h = dh * s;
+    x = Math.max(0, Math.min(W - w, x)); y = Math.max(0, Math.min(H - h, y));
+    p.style.left = x + "px"; p.style.top = y + "px"; p.style.width = w + "px"; p.style.height = h + "px"; p.firstChild.style.transform = "scale(" + s + ")";
+    p.dataset.cx = x + w / 2; p.dataset.cy = y + h / 2;
+  },
+  rects() { const o = []; for (const k of ORDER) { const p = this.els[k]; if (p) o.push([p.offsetLeft, p.offsetTop, p.offsetWidth, p.offsetHeight]); } const n = this.root.querySelector(".hnav"); if (n) o.push([n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight]); return o; },
+  /* the orb looks for the biggest free circle between the panels and moves there, shrinking as needed */
+  fit(instant) {
+    const lay = $("#layout"), wrap = $(".core-wrap"); if (!lay || !wrap || !this.root.classList.contains("on") && !instant) return;
+    const W = lay.clientWidth, H = lay.clientHeight, R = this.rects(), M = 14;
+    const dist = (cx, cy, r) => { const dx = Math.max(r[0] - cx, 0, cx - (r[0] + r[2])), dy = Math.max(r[1] - cy, 0, cy - (r[1] + r[3])); return Math.hypot(dx, dy); };
+    let best = { r: 0, cx: W / 2, cy: H / 2 };
+    const clk = this.els.clock, cH = clk ? clk.offsetHeight + 6 : 0;
+    for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) {
+      const cx = W * i / 24, cy = H * j / 24; let r = Math.min(cx, W - cx, cy - cH, H - cy);
+      for (const q of R) { r = Math.min(r, dist(cx, cy, q) - M); if (r <= best.r) break; }
+      if (clk && r > best.r) { const cw = clk.offsetWidth; while (r > best.r && R.some(q => cx - cw / 2 < q[0] + q[2] && cx + cw / 2 > q[0] && cy - r * 0.96 - cH < q[1] + q[3] && cy - r * 0.96 > q[1])) r -= 5; }
+      if (r > best.r + 0.5 || (Math.abs(r - best.r) <= 0.5 && Math.hypot(cx - W / 2, cy - H / 2) < Math.hypot(best.cx - W / 2, best.cy - H / 2))) best = { r, cx, cy };
+    }
+    let e = wrap, nx = 0, ny = 0; while (e && e !== lay) { nx += e.offsetLeft; ny += e.offsetTop; e = e.offsetParent; }
+    const nw = wrap.offsetWidth, ncx = nx + nw / 2, ncy = ny + wrap.offsetHeight / 2, k = Math.max(0.25, Math.min(1, (2 * best.r) / (nw * 0.96)));
+    wrap.style.transition = instant ? "none" : "transform " + (this.dragging ? ".25s" : ".8s") + " cubic-bezier(.2,.9,.25,1)";
+    wrap.style.transform = "translate(" + (best.cx - ncx) + "px," + (best.cy - ncy) + "px) scale(" + k + ")";
+    if (clk) { const w = clk.offsetWidth; clk.style.left = Math.max(2, Math.min(W - w - 2, best.cx - w / 2)) + "px"; clk.style.top = Math.max(2, best.cy - best.r * 0.96 - clk.offsetHeight - 4) + "px"; }
+  },
+  panel(k) {
+    const [no, title] = TITLES[k], p = el("section", "hp hp-" + k); p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-label", title + " – tap for the full view, drag to move");
+    const i = el("div", "hi"); i.style.width = DES[k][0] + "px"; i.style.height = DES[k][1] + "px";
+    const h = el("header"); h.append(el("i", "", no), el("b", "", title), el("u")); const b = el("div", "bd"); i.append(h, b);
+    p.append(i, el("em", "sc"), el("s", "c1"), el("s", "c2"), el("span", "rz")); p.querySelector(".rz").title = "Drag to resize";
+    this.refs[k] = b; this.els[k] = p;
+    let st = null;
+    p.addEventListener("pointerdown", e => {
+      if (e.button) return; const lay = $("#layout"); st = { id: e.pointerId, x: e.clientX, y: e.clientY, l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, rz: !!e.target.closest(".rz"), moved: false, W: lay.clientWidth, H: lay.clientHeight };
+      try { p.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    p.addEventListener("pointermove", e => {
+      if (!st || e.pointerId !== st.id) return; const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!st.moved && Math.hypot(dx, dy) < 8) return; if (!st.moved) { st.moved = true; this.dragging = 1; p.classList.add("drag"); }
+      if (st.rz) this.setRect(k, st.l, st.t, st.w + dx, st.W, st.H, true); else this.setRect(k, st.l + dx, st.t + dy, st.w, st.W, st.H, true);
+      this.fitSoon();
+    });
+    const end = e => {
+      if (!st || e.pointerId !== st.id) return; const s = st; st = null; p.classList.remove("drag"); this.dragging = 0;
+      if (s.moved) { const sv = this.saved(); sv[k] = { x: p.offsetLeft / s.W, y: p.offsetTop / s.H, w: p.offsetWidth / s.W }; lsSet("dummy:hudpos:" + this.orient(), JSON.stringify(sv)); this.fit(); }
+      else if (e.type === "pointerup" && !s.rz) this.open(k);
+    };
+    p.addEventListener("pointerup", end); p.addEventListener("pointercancel", end);
+    p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.open(k); } };
+    return p;
+  },
+  fitSoon() { if (this._f) return; this._f = requestAnimationFrame(() => { this._f = 0; this.fit(); }); },
   row(parent, label) { const r = el("div", "rw"); const l = el("span", "", label), v = el("b", "", "—"); r.append(l, v); parent.append(r); return v; },
+  setv(node, txt) { txt = String(txt); if (node.textContent !== txt) { node.textContent = txt; node.classList.remove("fl"); void node.offsetWidth; node.classList.add("fl"); } },
   build() {
     if (this.root) return; const lay = $("#layout"); if (!lay) return;
-    const r = el("div"); r.id = "hud"; r.setAttribute("aria-hidden", "true");
-    const hub = () => Ctl.open("hub"), brain = () => Ctl.open("brain");
-    const sys = this.panel("sys", "01", "SYSTEM STATUS", hub), env = this.panel("env", "02", "ENVIRONMENT", () => { try { wxRefresh(); } catch (e) {} }),
-      com = this.panel("com", "03", "COMMUNICATIONS", () => Ctl.open("chat")), loc = this.panel("loc", "04", "LOCATION", hub),
-      mis = this.panel("mis", "05", "MISSION · TODAY", hub), vox = this.panel("vox", "06", "VOICE · MIND", brain);
+    const r = el("div"); r.id = "hud"; r.setAttribute("aria-hidden", "true"); this.root = r;
+    for (const k of ORDER) r.append(this.panel(k));
     // SYSTEM
     { const b = this.refs.sys; const g = el("div", "gauge"); const gi = el("i"); g.append(gi); this.refs.gaugeFill = gi; b.append(el("div", "gl", "ENERGY"), g);
       this.v = { en: this.row(b, "Energy"), left: this.row(b, "Replies left"), wait: this.row(b, "Last wait"), bat: this.row(b, "Battery"), net: this.row(b, "Network") }; }
     // ENVIRONMENT
-    { const b = this.refs.env; const w = el("div", "wxbig"); this.refs.wx = w; b.append(w); this.v.day = this.row(b, "Day"); this.v.clock = this.row(b, "Time"); }
+    { const b = this.refs.env; const w = el("div", "wxbig"); this.refs.wx = w; b.append(w); this.v.rain = this.row(b, "Rain"); this.v.day = this.row(b, "Day"); }
     // COMMS
-    { const b = this.refs.com; const n = el("div", "msgbig", "All quiet."); const s = el("div", "msgsub", ""); this.refs.msg = n; this.refs.msgsub = s; b.append(n, s); this.v.callst = this.row(b, "Calls"); }
+    { const b = this.refs.com; const n = el("div", "msgbig", "All quiet."); const s = el("div", "msgsub", ""); this.refs.msg = n; this.refs.msgsub = s; b.append(n, s); this.v.callst = this.row(b, "Unread · calls"); }
     // LOCATION
-    { const b = this.refs.loc; const cv = el("canvas"); cv.className = "mm"; this.refs.mm = cv; b.append(cv); const t = el("div", "mmt", "LOCATING…"); this.refs.mmt = t; b.append(t); }
+    { const b = this.refs.loc; const cv = el("canvas", "mm"); this.refs.mm = cv; b.append(cv); const t = el("div", "mmt", "LOCATING…"); this.refs.mmt = t; b.append(t); }
     // MISSION
     { const b = this.refs.mis; const l = el("div", "mlist"); this.refs.mlist = l; b.append(l); this.v.auto = this.row(b, "Automations"); this.v.places = this.row(b, "Places pinned"); }
     // VOICE
-    { const b = this.refs.vox; const cv = el("canvas"); cv.className = "wv"; this.refs.wv = cv; b.append(cv); this.v.mode = this.row(b, "State"); this.v.th = this.row(b, "Thoughts today"); }
+    { const b = this.refs.vox; const cv = el("canvas", "wv"); this.refs.wv = cv; b.append(cv); this.v.mode = this.row(b, "State"); this.v.th = this.row(b, "Thoughts today"); }
+    // the clock moves from the header to the top of the orb
+    const tm = $(".time"); if (tm) { tm.classList.add("hclock"); r.append(tm); this.els.clock = tm; }
     const nav = el("nav", "hnav");
-    for (const [g, n, f] of [["◎", "Navigation", hub], ["✵", "Analysis", brain], ["▦", "Calendar", () => { Ctl.open("hub"); setTimeout(() => { try { const b = [...document.querySelectorAll("#hubGrid .hc")].find(x => /reminders/i.test(x.textContent)); b && b.click(); } catch (e) {} }, 350); }],
-      ["✉", "Messages", () => Ctl.open("chat")], ["⚙", "System", () => Ctl.open("settings")]]) {
+    for (const [g, n, f] of [["◎", "Navigation", () => Ctl.open("hub")], ["✵", "Analysis", () => this.open("ana")], ["▦", "Calendar", () => this.open("mis")], ["✉", "Messages", () => this.open("com")], ["⚙", "System", () => Ctl.open("settings")]]) {
       const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("span", "hg", g), el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
     }
-    const tl = el("div", "hcol hl"), tr = el("div", "hcol hr");
-    tl.append(sys, env, com); tr.append(loc, mis, vox); r.append(tl, tr, nav);
-    lay.appendChild(r); this.root = r;
+    r.append(nav); lay.appendChild(r);
+    // the full-view layer
+    const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
     this.wvAnim();
     new MutationObserver(() => this.sync()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
     setInterval(() => this.sync(), 500); setInterval(() => this.update(false), 2000);
-    window.addEventListener("resize", () => { this.lastMap = 0; });
-    this.sync(); this.update(true);
+    let rt = 0; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { this.lastMap = 0; this.place(true); }, 120); });
+    this.entrance(); this.sync(); this.update(true); this.loadFc(); setInterval(() => this.loadFc(), 20 * 60000);
   },
-  weather() { const w = $("#wx"); const t = this.refs.wx; if (!t) return; if (w && !w.hidden && w.innerHTML) { if (t.dataset.h !== w.innerHTML) { t.innerHTML = w.innerHTML; t.dataset.h = w.innerHTML; } } else if (!t.dataset.h) t.textContent = "no weather yet"; },
+  entrance() {                                                   // every panel flies in from its own edge, one after the other
+    const lay = $("#layout"), W = lay.clientWidth, H = lay.clientHeight; let i = 0;
+    for (const k of ORDER) { const p = this.els[k]; const dx = (+p.dataset.cx || W / 2) - W / 2, dy = (+p.dataset.cy || H / 2) - H / 2; p.style.setProperty("--fx", Math.sign(dx) * 70 + "px"); p.style.setProperty("--fy", Math.sign(dy) * 50 + "px"); p.style.animationDelay = (0.15 + i++ * 0.13) + "s"; }
+    const n = this.root.querySelector(".hnav"); if (n) n.style.animationDelay = "1s";
+  },
+  weather() { const w = $("#wx"); const t = this.refs.wx; if (!t) return; if (w && w.innerHTML) { if (t.dataset.h !== w.innerHTML) { t.innerHTML = w.innerHTML; t.dataset.h = w.innerHTML; } } else if (!t.dataset.h) t.textContent = "no weather yet"; },
+  notifs() { try { const P = PH2(); const l = P && P.notifs ? JSON.parse(P.notifs() || "[]") : []; return Array.isArray(l) ? l : []; } catch (e) { return []; } },
   update(force) {
     if (!this.root || (!force && !this.visible())) return;
     const v = this.v; let d = []; try { d = hubData(); } catch (e) {}
     const get = n => { const r = d.find(x => x[0] === n); return r ? r[1] : "—"; };
     let en = 0; try { en = Math.max(0, Math.min(100, parseFloat(Energy.real()) || 0)); } catch (e) {}
-    v.en.textContent = en + "%"; this.refs.gaugeFill.style.width = en + "%"; this.refs.gaugeFill.className = en < 20 ? "lo" : "";
-    v.left.textContent = get("Replies left"); v.wait.textContent = get("Last wait"); v.bat.textContent = get("Battery"); v.net.textContent = navigator.onLine ? "online" : "offline";
-    this.weather(); const n = new Date(); v.day.textContent = n.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }); v.clock.textContent = n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    // comms: the last thing in his notification bar
-    if (Date.now() - this.lastNote > 6000) { this.lastNote = Date.now(); try { const P = PH2(); const l = P && P.notifs ? JSON.parse(P.notifs() || "[]") : []; const x = l[0]; this.notif = x || null; } catch (e) { this.notif = null; } }
-    const x = this.notif; this.refs.msg.textContent = x ? String(x.title || x.app || "New").slice(0, 34) : "All quiet."; this.refs.msgsub.textContent = x ? String(x.text || x.app || "").slice(0, 70) : "No new notifications.";
-    v.callst.textContent = window.__inCall ? "ON A CALL" : (CallLog.list().length + " kept");
-    // mission
-    const L = this.refs.mlist; L.replaceChildren(); let items = [];
-    try { for (const a of userAlarms()) items.push({ at: a.at || 0, t: a.text || a.label || "reminder" }); } catch (e) {}
-    try { const P = PH2(); if (P && P.calendar) for (const e of JSON.parse(P.calendar() || "[]")) items.push({ at: e.at, t: e.title || e.name || "event", cal: 1 }); } catch (e) {}
-    items = items.filter(i => i.at > Date.now() - 36e5).sort((a, b) => a.at - b.at).slice(0, 3);
+    this.setv(v.en, en + "%"); this.refs.gaugeFill.style.width = en + "%"; this.refs.gaugeFill.className = en < 20 ? "lo" : "";
+    this.setv(v.left, get("Replies left")); this.setv(v.wait, get("Last wait")); this.setv(v.bat, get("Battery")); this.setv(v.net, navigator.onLine ? "online" : "offline");
+    this.weather(); this.setv(v.day, new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })); this.setv(v.rain, this.rainLine(true));
+    if (Date.now() - this.lastNote > 5000) { this.lastNote = Date.now(); this.notif = this.notifs(); }
+    const l = this.notif || [], x = l[0], missed = CallLog.list().filter(c => c.k !== "answered" && Date.now() - c.at < 864e5).length;
+    this.refs.msg.textContent = x ? String(x.title || x.app || "New").slice(0, 30) : "All quiet."; this.refs.msgsub.textContent = x ? String((x.app ? x.app + ": " : "") + (x.text || "")).slice(0, 80) : "No new notifications.";
+    this.setv(v.callst, window.__inCall ? "ON A CALL" : l.length + " · " + missed + " missed");
+    const L = this.refs.mlist; L.replaceChildren(); const items = this.agenda(Date.now() - 36e5, Date.now() + 5 * 864e5).slice(0, 3);
     if (!items.length) L.append(el("div", "none", "Nothing planned. Ask me to remember something."));
-    for (const i of items) { const r = el("div", "mi"); r.append(el("time", "", new Date(i.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })), el("span", "", String(i.t).slice(0, 40))); L.append(r); }
-    try { v.auto.textContent = Auto.list().length; v.places.textContent = Places.list().length; } catch (e) {}
-    v.mode.textContent = (($("#modeLabel") || {}).textContent || "resting").toUpperCase(); v.th.textContent = get("Thoughts today");
-    this.map(force);
+    for (const i of items) { const r = el("div", "mi"); r.append(el("time", "", new Date(i.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })), el("span", "", String(i.t).slice(0, 38))); L.append(r); }
+    try { this.setv(v.auto, Auto.list().length); this.setv(v.places, Places.list().length); } catch (e) {}
+    this.setv(v.mode, (($("#modeLabel") || {}).textContent || "resting").toUpperCase()); this.setv(v.th, get("Thoughts today"));
+    this.map(force); this.snap();
+  },
+  agenda(a, b) {                                                 // the real calendar, plus her reminders, in one list
+    const items = [];
+    try { const P = PH2(); if (P && P.calRange) for (const e of JSON.parse(P.calRange(a, b) || "[]")) items.push({ at: e.at, end: e.end, t: e.title, id: e.id, cal: 1, allDay: e.allDay }); else if (P && P.calendar) for (const e of JSON.parse(P.calendar() || "[]")) items.push({ at: e.at, t: e.title, cal: 1, allDay: e.allDay }); } catch (e) {}
+    try { for (const r of userAlarms()) if (r.at >= a && r.at <= b && !items.some(i => i.cal && Math.abs(i.at - r.at) < 60000 && String(i.t) === String(r.text || r.label))) items.push({ at: r.at, t: r.text || r.label || "reminder", rid: r.id, rem: 1 }); } catch (e) {}
+    return items.sort((p, q) => p.at - q.at);
   },
   here() { try { const g = JSON.parse(lsGet("dummy:gps", "null")); if (g && g.lat != null) return { lat: g.lat, lon: g.lon, exact: 1 }; } catch (e) {} try { const w = JSON.parse(lsGet("dummy:wxplace", "null")); if (w && w.lat != null) return { lat: w.lat, lon: w.lon }; } catch (e) {} return { lat: -25.54, lon: 26.08 }; },
   map(force) {
@@ -4272,74 +4378,299 @@ const HUD = {
       for (let i = 0; i < N; i++) { const u = i / (N - 1), env = Math.sin(u * Math.PI), hh = (0.12 + 0.88 * Math.abs(Math.sin(u * 9 + t * 2.2) * Math.cos(u * 4 - t))) * amp * env * H * 0.9 + 2 * dpr; x.fillStyle = "rgba(" + (96 + u * 120 | 0) + ",213,242," + (0.45 + 0.5 * env) + ")"; x.fillRect(u * W, H / 2 - hh / 2, Math.max(2, W / N * 0.55), hh); }
     };
     loop();
+  },
+  /* ---- the weather: the sky for the next day, the rain, and what to do about it ---- */
+  async loadFc() {
+    try {
+      const p = await wxPlace();
+      const j = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,precipitation&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,weather_code&timezone=auto&forecast_days=3")).json();
+      if (j && j.hourly) { this.fc = { p, j, at: Date.now() }; lsSet("dummy:fc", JSON.stringify({ p, j, at: Date.now() })); }
+    } catch (e) { if (!this.fc) try { const o = JSON.parse(lsGet("dummy:fc", "null")); if (o) this.fc = o; } catch (x) {} }
+  },
+  rainInfo() {
+    const f = this.fc; if (!f) return null; const h = f.j.hourly, now = Date.now(); let i0 = h.time.findIndex(t => new Date(t).getTime() >= now - 36e5 + 1); if (i0 < 0) return null;
+    const win = []; for (let i = i0; i < Math.min(h.time.length, i0 + 24); i++) win.push({ t: new Date(h.time[i]).getTime(), p: h.precipitation_probability[i] || 0, mm: h.precipitation[i] || 0, c: h.weather_code[i], temp: h.temperature_2m[i] });
+    const wet = x => x.p >= 50 || x.mm >= 0.3, s = win.findIndex(wet); let info = { win, start: null };
+    if (s >= 0) { let e = s; while (e + 1 < win.length && (win[e + 1].p >= 30 || win[e + 1].mm >= 0.1)) e++; const peak = Math.max(...win.slice(s, e + 1).map(x => x.mm)), pp = Math.max(...win.slice(s, e + 1).map(x => x.p)); info = { win, start: win[s].t, end: win[e].t + 36e5, mm: peak, p: pp, hrs: e - s + 1, now: s === 0 }; }
+    return info;
+  },
+  rainLine(short) {
+    const r = this.rainInfo(); if (!r) return "checking…"; if (!r.start) return short ? "none soon" : "No rain expected in the next 24 hours.";
+    const hard = r.mm < 0.5 ? "light" : r.mm < 4 ? "moderate" : r.mm < 8 ? "heavy" : "very heavy";
+    return short ? (r.now ? "now · " : "~" + hhmm2(r.start) + " · ") + r.p + "%" : (r.now ? "It is raining or about to. " : "Rain likely from " + hhmm2(r.start) + ". ") + hard + " rain (up to " + r.mm.toFixed(1) + " mm/h), chance " + r.p + "%, lasting about " + r.hrs + " hour" + (r.hrs > 1 ? "s" : "") + ", clearing near " + hhmm2(r.end) + ".";
+  },
+  /* ---- snapshots so her progress can be charted day after day ---- */
+  snap() {
+    const k = "dummy:snap", day = ymdOf(Date.now()); let o = {}; try { o = JSON.parse(lsGet(k, "{}")) || {}; } catch (e) {}
+    const cur = { notes: (state.facts || []).length, diary: (state.diary || []).length, lessons: (state.lessons || []).length, msgs: (state.history || []).length, calls: CallLog.list().length };
+    if (!o[day] || Date.now() - (o[day].at || 0) > 600000) { o[day] = { ...cur, at: Date.now() }; const ks = Object.keys(o).sort().slice(-30), n = {}; ks.forEach(x => n[x] = o[x]); lsSet(k, JSON.stringify(n)); }
+  },
+  /* ---- the full views ---- */
+  viewOpen() { return !!(this.hv && this.hv.classList.contains("open")); },
+  closeView(quick) {
+    if (!this.viewOpen()) return; clearInterval(this.viewTimer); const hv = this.hv; this.view = null;
+    if (quick) { hv.classList.remove("open"); document.body.classList.remove("hvOpen"); hv.setAttribute("aria-hidden", "true"); hv.replaceChildren(); return; }
+    const a = hv.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.96)" }], { duration: 260, easing: "ease-in" });
+    a.onfinish = () => { if (this.view) return; hv.classList.remove("open"); document.body.classList.remove("hvOpen"); hv.setAttribute("aria-hidden", "true"); hv.replaceChildren(); };
+  },
+  open(k) {
+    if (k === "loc") { Ctl.open("hub"); return; } if (k === "vox") { Ctl.open("brain"); return; }
+    try { Ctl.closeAll(); } catch (e) {}
+    const hv = this.hv, from = this.els[k] ? this.els[k].getBoundingClientRect() : null; clearInterval(this.viewTimer); hv.replaceChildren(); this.view = k;
+    const names = { sys: "SYSTEM STATUS", env: "ENVIRONMENT", com: "COMMUNICATIONS", mis: "MISSION · CALENDAR", ana: "ANALYSIS" };
+    const top = el("div", "hvh"); const tag = el("i", "", k === "ana" ? "07" : (TITLES[k] || ["", ""])[0]); const h = el("h2", "", names[k] || k.toUpperCase()); const x = el("button", "hvx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.onclick = () => this.closeView();
+    top.append(tag, h, el("u"), x); const body = el("div", "hvb"); hv.append(top, body);
+    hv.classList.add("open"); document.body.classList.add("hvOpen"); hv.setAttribute("aria-hidden", "false"); try { Mini.sync(); } catch (e) {}
+    const W = innerWidth, H = innerHeight, r = from || { left: W / 2 - 60, top: H / 2 - 40, width: 120, height: 80 };
+    hv.animate([{ clipPath: "inset(" + r.top + "px " + (W - r.left - r.width) + "px " + (H - r.top - r.height) + "px " + r.left + "px round 16px)", opacity: 0.2 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 620, easing: "cubic-bezier(.2,.9,.25,1)" });
+    const draw = { sys: () => this.vSys(body), env: () => this.vEnv(body), com: () => this.vCom(body), mis: () => this.vCal(body), ana: () => this.vAna(body) }[k];
+    try { draw && draw(); } catch (e) { body.append(el("p", "none", "Something went wrong drawing this view.")); }
+    let i = 0; for (const c of body.querySelectorAll(".vc,.vt")) { c.style.animationDelay = (0.25 + i++ * 0.07) + "s"; }
+  },
+  card(parent, title, cls) { const c = el("section", "vc " + (cls || "")); if (title) c.append(el("h4", "", title)); parent.append(c); return c; },
+  /* tiny charts, drawn as SVG so they animate */
+  bars(vals, labels, o) {
+    o = o || {}; const W = 320, H = o.h || 120, n = vals.length, mx = Math.max(o.max || 0, ...vals, 1), bw = (W - 16) / n; let s = '<svg viewBox="0 0 ' + W + " " + (H + 24) + '" class="ch" preserveAspectRatio="xMidYMid meet">';
+    for (let g = 1; g <= 3; g++) s += '<line x1="8" x2="' + (W - 8) + '" y1="' + (H - (H - 16) * g / 3) + '" y2="' + (H - (H - 16) * g / 3) + '" class="gl2"/>';
+    vals.forEach((v, i) => { const h = Math.round((H - 16) * v / mx), x = 8 + i * bw + bw * 0.14, y = H - h; s += '<rect class="bar" x="' + x.toFixed(1) + '" y="' + y + '" width="' + (bw * 0.72).toFixed(1) + '" height="' + h + '" rx="3" fill="' + (o.color || "#60d5f2") + '" style="animation-delay:' + (i * 35) + 'ms"/>'; if (v > 0 && n <= 12) s += '<text x="' + (x + bw * 0.36).toFixed(1) + '" y="' + (y - 4) + '" text-anchor="middle" class="vl">' + esc(o.fmt ? o.fmt(v) : v) + "</text>"; if (labels[i] != null && (n <= 12 || i % 3 === 0)) s += '<text x="' + (x + bw * 0.36).toFixed(1) + '" y="' + (H + 15) + '" text-anchor="middle" class="ax">' + esc(labels[i]) + "</text>"; });
+    return s + "</svg>";
+  },
+  line(vals, labels, o) {
+    o = o || {}; const W = 320, H = o.h || 120, n = vals.length, mx = Math.max(...vals, o.max || 1), mn = o.min != null ? o.min : Math.min(0, ...vals), sp = mx - mn || 1; const px = i => 12 + (W - 24) * (n === 1 ? 0.5 : i / (n - 1)), py = v => H - 8 - (H - 22) * (v - mn) / sp;
+    const pts = vals.map((v, i) => px(i).toFixed(1) + "," + py(v).toFixed(1)).join(" "), col = o.color || "#ffbe46", id = "g" + Math.random().toString(36).slice(2, 7);
+    let s = '<svg viewBox="0 0 ' + W + " " + (H + 24) + '" class="ch" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".35"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>';
+    for (let g = 1; g <= 3; g++) s += '<line x1="8" x2="' + (W - 8) + '" y1="' + (H - (H - 16) * g / 3) + '" y2="' + (H - (H - 16) * g / 3) + '" class="gl2"/>';
+    if (n > 1) s += '<polygon points="' + px(0) + "," + (H - 8) + " " + pts + " " + px(n - 1) + "," + (H - 8) + '" fill="url(#' + id + ')" class="area"/><polyline pathLength="1" points="' + pts + '" class="ln" stroke="' + col + '"/>';
+    vals.forEach((v, i) => { s += '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(v).toFixed(1) + '" r="3.2" fill="' + col + '" class="dot" style="animation-delay:' + (0.6 + i * 0.05) + 's"/>'; if (labels[i] != null && (n <= 8 || i % 3 === 0)) s += '<text x="' + px(i).toFixed(1) + '" y="' + (H + 15) + '" text-anchor="middle" class="ax">' + esc(labels[i]) + "</text>"; });
+    return s + "</svg>";
+  },
+  hbars(rows, o) { const mx = Math.max(1, ...rows.map(r => r[1])); return '<div class="hb">' + rows.map((r, i) => '<div class="hbr"><span>' + esc(r[0]) + '</span><i style="--w:' + Math.round(100 * r[1] / mx) + "%;animation-delay:" + (i * 60) + 'ms"></i><b>' + esc(o && o.fmt ? o.fmt(r[1]) : r[1]) + "</b></div>").join("") + "</div>"; },
+  stat(parent, big, small) { const t = el("div", "vt"); t.append(el("b", "", big), el("small", "", small)); parent.append(t); return t; },
+  /* ---- SYSTEM: every number she keeps, big ---- */
+  vSys(body) {
+    const grid = el("div", "vgrid"); body.append(grid); let d = []; try { d = hubData(); } catch (e) {}
+    const det = el("section", "vc"); det.hidden = true; body.append(det);
+    for (const c of d) { const t = this.stat(grid, c[1], c[0]); t.tabIndex = 0; t.onclick = () => { det.hidden = false; det.replaceChildren(el("h4", "", String(c[0]).toUpperCase())); try { for (const r of (c[2]() || []).slice(0, 40)) det.append(el("p", "", Array.isArray(r) ? r.filter(Boolean).join("  ·  ") : String(r))); } catch (e) {} det.scrollIntoView({ behavior: "smooth", block: "nearest" }); }; }
+    const e = this.card(body, "ENERGY"); e.insertAdjacentHTML("beforeend", '<div class="gauge big"><i style="width:' + (parseFloat(Energy.real()) || 0) + '%"></i></div>'); try { e.append(el("p", "", Energy.detail())); } catch (x) {}
+  },
+  /* ---- ENVIRONMENT ---- */
+  vEnv(body) {
+    const top = this.card(body, ""); const now = el("div", "wnow"); top.append(now);
+    const tips = this.card(body, "WHAT I SUGGEST"), c1 = this.card(body, "NEXT 24 HOURS · RAIN CHANCE"), c2 = this.card(body, "NEXT 24 HOURS · TEMPERATURE"), days = this.card(body, "THE NEXT DAYS");
+    const paint = () => {
+      const f = this.fc; if (!f) { now.innerHTML = "<p class='none'>Reading the sky…</p>"; return; } const j = f.j, c = j.current || {}, kind = wxKind(c.weather_code, c.is_day === 1), r = this.rainInfo();
+      now.innerHTML = wxSvg(kind) + "<div><b>" + Math.round(c.temperature_2m) + "°</b><span>" + esc(WX_WORD[kind] || "") + " · feels " + Math.round(c.apparent_temperature) + "° · humidity " + Math.round(c.relative_humidity_2m) + "% · wind " + Math.round(c.wind_speed_10m) + " km/h</span><small>" + esc(f.p.name || "") + "</small></div>";
+      const t = []; const mx = Math.max(...r.win.map(w => w.temp)), uv = j.daily.uv_index_max[0] || 0;
+      t.push(this.rainLine(false)); if (r.start && !r.now) t.push("Take an umbrella if you go out around " + hhmm2(r.start) + "."); else if (r.now) t.push("Take an umbrella or stay in for now.");
+      if (c.temperature_2m >= 32 || mx >= 34) t.push("It is hot. Drink water, wear light clothes, and keep out of the sun around midday."); else if (c.temperature_2m <= 10) t.push("It is cold. Wear a jacket."); else if (c.temperature_2m <= 16) t.push("A light jacket is a good idea.");
+      if (uv >= 8) t.push("The sun is very strong today (UV " + Math.round(uv) + "). Use sunscreen."); else if (uv >= 5 && c.is_day === 1) t.push("The UV is moderate (" + Math.round(uv) + "). Sunscreen helps if you stay out long.");
+      if (c.wind_speed_10m >= 35) t.push("It is windy, so hold on to loose things.");
+      if (t.length === 1 && !r.start) t.push("A calm day. Nothing to worry about.");
+      tips.replaceChildren(el("h4", "", "WHAT I SUGGEST")); t.forEach(x => tips.append(el("p", "tip", x)));
+      c1.innerHTML = "<h4>NEXT 24 HOURS · RAIN CHANCE</h4>" + this.bars(r.win.map(w => w.p), r.win.map(w => String(new Date(w.t).getHours()).padStart(2, "0")), { color: "#4aa8ff", max: 100, h: 110, fmt: v => v + "" });
+      c2.innerHTML = "<h4>NEXT 24 HOURS · TEMPERATURE</h4>" + this.line(r.win.map(w => Math.round(w.temp)), r.win.map(w => String(new Date(w.t).getHours()).padStart(2, "0")), { color: "#ffbe46", h: 110 });
+      days.replaceChildren(el("h4", "", "THE NEXT DAYS")); const dl = j.daily;
+      dl.time.forEach((t, i) => { const d = el("div", "dayrow"); d.innerHTML = "<span>" + esc(new Date(t + "T12:00").toLocaleDateString([], { weekday: "long" })) + "</span>" + wxSvg(wxKind(dl.weather_code[i], true)) + "<b>" + Math.round(dl.temperature_2m_max[i]) + "° / " + Math.round(dl.temperature_2m_min[i]) + "°</b><small>rain " + (dl.precipitation_probability_max[i] || 0) + "% · sun " + esc(hhmm2(dl.sunrise[i])) + "–" + esc(hhmm2(dl.sunset[i])) + "</small>"; days.append(d); });
+    };
+    paint(); this.loadFc().then(() => { if (this.view === "env") paint(); });
+  },
+  /* ---- COMMUNICATIONS: every message from every app, and the missed calls ---- */
+  vCom(body) {
+    const chips = el("div", "chips"), list = el("div", "mlst"); body.append(chips, list); let filter = "all"; const P = PH2();
+    const color = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return "hsl(" + h + ",65%,55%)"; };
+    const paint = () => {
+      let acc = {}; try { acc = JSON.parse((P && P.access && P.access()) || "{}"); } catch (e) {}
+      const l = this.notifs(), calls = CallLog.list().filter(c => c.k !== "answered").reverse();
+      const apps = {}; for (const n of l) { const a = n.app || "Other"; apps[a] = (apps[a] || 0) + 1; }
+      chips.replaceChildren(); const mk = (name, n) => { const b = el("button", "chip2" + (filter === name ? " on" : ""), name + (n != null ? " · " + n : "")); b.type = "button"; b.onclick = () => { filter = name; paint(); }; chips.append(b); };
+      mk("all", l.length + calls.length); for (const a of Object.keys(apps)) mk(a, apps[a]); if (calls.length) mk("missed calls", calls.length);
+      list.replaceChildren(); let shown = 0;
+      if (acc.listener === false) { const c = el("section", "vc"); c.append(el("p", "", "I cannot read your notifications yet. Allow it once and every message from WhatsApp, mail and every other app shows up here.")); const b = el("button", "vbtn", "Allow notification access"); b.type = "button"; b.onclick = () => { try { P.openAccess("listener"); } catch (e) {} }; c.append(b); list.append(c); }
+      if (filter === "all" || filter === "missed calls") for (const c of calls) { shown++; const r = el("div", "mrow call"); r.innerHTML = '<i style="background:#e5484d">☎</i><div><b>' + (c.k === "missed" ? "Missed call from Buddy" : "Call you declined") + "</b><span>" + esc(c.why || "") + "</span></div><time>" + ago(c.at) + "</time>"; list.append(r); }
+      if (filter !== "missed calls") for (const n of l) { if (filter !== "all" && (n.app || "Other") !== filter) continue; shown++; const r = el("button", "mrow"); r.type = "button"; const ap = n.app || "Other"; r.innerHTML = '<i style="background:' + color(ap) + '">' + esc(ap.slice(0, 1).toUpperCase()) + "</i><div><b>" + esc(n.title || ap) + "</b><span>" + esc(n.text || "") + "</span><em>" + esc(ap) + "</em></div><time>" + ago(n.at || Date.now()) + "</time>"; r.onclick = () => { try { P.openApp(ap); } catch (e) {} }; list.append(r); }
+      if (!shown && acc.listener !== false) list.append(el("p", "none big", "No new messages. When anything arrives from any app, it shows here."));
+    };
+    paint(); this.viewTimer = setInterval(() => { if (this.view === "com") paint(); }, 5000);
+  },
+  /* ---- MISSION: the calendar. Her own, built from the real one plus her reminders ---- */
+  vCal(body) {
+    const P = PH2(); const now = new Date(); const S = { y: now.getFullYear(), m: now.getMonth(), sel: ymdOf(now), edit: null };
+    const head = el("div", "calhead"), grid = el("div", "calgrid"), day = el("section", "vc dayv"), form = el("section", "vc"); body.append(head, grid, day, form);
+    const msg = el("p", "none", ""); 
+    const load = () => { const a = new Date(S.y, S.m, 1 - ((new Date(S.y, S.m, 1).getDay() + 6) % 7)).getTime(); return { a, items: this.agenda(a, a + 42 * 864e5) }; };
+    const paint = () => {
+      const { a, items } = load(), by = {}; for (const i of items) (by[ymdOf(i.at)] = by[ymdOf(i.at)] || []).push(i);
+      head.replaceChildren(); const pv = el("button", "cn", "‹"), nx = el("button", "cn", "›"), tt = el("h3", "", new Date(S.y, S.m, 1).toLocaleDateString([], { month: "long", year: "numeric" })), td = el("button", "cn today", "Today"); [pv, nx, td].forEach(b => b.type = "button");
+      pv.onclick = () => { S.m--; if (S.m < 0) { S.m = 11; S.y--; } paint(); }; nx.onclick = () => { S.m++; if (S.m > 11) { S.m = 0; S.y++; } paint(); }; td.onclick = () => { S.y = now.getFullYear(); S.m = now.getMonth(); S.sel = ymdOf(now); paint(); }; head.append(pv, tt, td, nx);
+      grid.replaceChildren(); for (const w of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) grid.append(el("span", "dw", w));
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(a + i * 864e5 + 12 * 36e5), key = ymdOf(d), c = el("button", "dc" + (d.getMonth() !== S.m ? " off" : "") + (key === ymdOf(now) ? " now" : "") + (key === S.sel ? " sel" : "")); c.type = "button"; c.style.animationDelay = (i * 12) + "ms";
+        c.append(el("b", "", String(d.getDate()))); const dots = el("div", "dots"); for (const it of (by[key] || []).slice(0, 4)) dots.append(el("i", it.rem ? "r" : "")); c.append(dots); if ((by[key] || []).length > 4) c.append(el("small", "", "+" + ((by[key] || []).length - 4)));
+        c.onclick = () => { S.sel = key; S.edit = null; paint(); }; grid.append(c);
+      }
+      const list = (by[S.sel] || []), dd = new Date(S.sel + "T12:00");
+      day.replaceChildren(el("h4", "", dd.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase()));
+      if (!list.length) day.append(el("p", "none", "Nothing on this day."));
+      for (const it of list) {
+        const r = el("div", "ev" + (it.rem ? " rem" : "")); r.append(el("time", "", it.allDay ? "all day" : hhmm2(it.at) + (it.end ? " – " + hhmm2(it.end) : "")), el("span", "", it.t), el("em", "", it.rem ? "her reminder" : "calendar"));
+        const acts = el("div", "acts"); const del = el("button", "mb", "Delete"), ed = el("button", "mb", "Edit"); del.type = ed.type = "button";
+        del.onclick = () => { if (del.dataset.s !== "1") { del.dataset.s = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.s = ""; del.textContent = "Delete"; }, 3000); return; }
+          if (it.rem) { try { P.cancelAlarm(String(it.rid)); } catch (e) {} msg.textContent = "Reminder removed."; } else if (P && P.calDel) { const q = P.calDel(it.id); msg.textContent = q === "ok" ? "Deleted from your calendar." : q === "needs_access" ? "I need calendar permission first." : "I could not delete that."; if (q === "needs_access") { try { P.openAccess("calendar"); } catch (e) {} } } else msg.textContent = "Install the newest app to delete events.";
+          setTimeout(paint, 250); };
+        ed.onclick = () => { S.edit = it; fill(); form.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+        if (!it.rem) acts.append(ed); acts.append(del); r.append(acts); day.append(r);
+      }
+      day.append(msg);
+    };
+    const ti = el("input"), tm = el("input"), du = el("input"), go = el("button", "vbtn", "Add to my calendar"); ti.placeholder = "What is it?"; ti.className = "vin"; tm.type = "time"; tm.className = "vin"; du.type = "number"; du.min = 5; du.max = 1440; du.value = 30; du.className = "vin small"; go.type = "button";
+    const fill = () => { const e = S.edit; form.querySelector("h4").textContent = e ? "EDIT EVENT" : "NEW EVENT ON THE SELECTED DAY"; ti.value = e ? e.t : ""; tm.value = e ? new Date(e.at).toTimeString().slice(0, 5) : "09:00"; du.value = e && e.end ? Math.round((e.end - e.at) / 60000) : 30; go.textContent = e ? "Save changes" : "Add to my calendar"; };
+    form.append(el("h4", "", ""), ti, el("div", "frow", ""), go); form.querySelector(".frow").append(tm, el("span", "", "for"), du, el("span", "", "min"));
+    go.onclick = () => {
+      const t = ti.value.trim(); if (!t) { msg.textContent = "Give it a name first."; return; } const [hh, mm] = (tm.value || "09:00").split(":").map(Number), [y, m, d] = S.sel.split("-").map(Number), at = new Date(y, m - 1, d, hh, mm).getTime();
+      if (S.edit) { const q = P && P.calEdit ? P.calEdit(S.edit.id, t, at, +du.value || 30) : "old"; msg.textContent = q === "ok" ? "Saved." : q === "needs_access" ? "I need calendar permission first." : q === "old" ? "Install the newest app to edit events." : "I could not save that."; S.edit = null; }
+      else { const notes = runActions([{ k: "calendar", v: S.sel + " " + tm.value + " | " + t + " | " + (+du.value || 30) }]); msg.textContent = (notes[0] || "Added.").replace(/^\(|\)$/g, ""); }
+      ti.value = ""; fill(); setTimeout(paint, 300);
+    };
+    fill(); paint(); this.viewTimer = setInterval(() => { if (this.view === "mis" && !S.edit && document.activeElement !== ti) paint(); }, 30000);
+  },
+  /* ---- ANALYSIS: her work with you, in charts ---- */
+  vAna(body) {
+    const P = PH2(), H = state.history || [], DAY = 864e5, today0 = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+    const days = [...Array(7)].map((_, i) => today0 - (6 - i) * DAY), dl = days.map(t => new Date(t).toLocaleDateString([], { weekday: "short" }));
+    const tOf = m => new Date(m.t).getTime(), mine = H.filter(m => m.role === "user" && isFinite(tOf(m))), hers = H.filter(m => m.role === "assistant" && isFinite(tOf(m)));
+    const perDay = arr => days.map(t => arr.filter(m => tOf(m) >= t && tOf(m) < t + DAY).length), u7 = perDay(mine), a7 = perDay(hers);
+    const byHour = [...Array(24)].map((_, h) => mine.filter(m => new Date(m.t).getHours() === h).length);
+    const tot = el("div", "vgrid"); body.append(tot); const calls = CallLog.list(), ans = calls.filter(c => c.k === "answered");
+    this.stat(tot, String(H.length), "messages between us"); this.stat(tot, String((state.facts || []).length), "things I know about you"); this.stat(tot, String((state.diary || []).length), "diary pages"); this.stat(tot, String((state.lessons || []).length), "lessons learned"); this.stat(tot, ans.length + "/" + calls.length, "calls answered"); this.stat(tot, String((hubData().find(x => x[0] === "Thoughts today") || [0, 0])[1]), "thoughts today");
+    const c1 = this.card(body, "YOU AND ME · MESSAGES PER DAY"); c1.innerHTML += this.bars(u7, dl, { color: "#60d5f2" }) + '<p class="cap">Cyan: what you wrote. Today you wrote ' + u7[6] + (u7[5] ? ", yesterday " + u7[5] : "") + ".</p>";
+    const c2 = this.card(body, "WHEN YOU TALK TO ME · BY HOUR"); c2.innerHTML += this.bars(byHour, byHour.map((_, h) => String(h).padStart(2, "0")), { color: "#9b5de5", h: 110 });
+    const pk = byHour.indexOf(Math.max(...byHour)); if (Math.max(...byHour) > 0) c2.append(el("p", "cap", "You talk to me most around " + String(pk).padStart(2, "0") + ":00."));
+    const log = (Energy.log || []).filter(x => Date.now() - x.t < DAY), hb = [...Array(24)].map((_, i) => { const a = Date.now() - (24 - i) * 36e5, b = a + 36e5; return log.filter(x => x.t >= a && x.t < b).reduce((s, x) => s + (x.tok || 0), 0); });
+    const c3 = this.card(body, "MY BRAIN WORK · TOKENS PER HOUR, LAST 24 H"); c3.innerHTML += this.line(hb.map(v => Math.round(v / 100) / 10), hb.map((_, i) => String(new Date(Date.now() - (23 - i) * 36e5).getHours()).padStart(2, "0")), { color: "#ffbe46", h: 110 }) + '<p class="cap">Thousands of tokens. ' + log.length + " requests in 24 hours.</p>";
+    // progress over days
+    let sn = {}; try { sn = JSON.parse(lsGet("dummy:snap", "{}")) || {}; } catch (e) {} const ks = Object.keys(sn).sort();
+    const c4 = this.card(body, "OUR PROGRESS · WHAT I KEEP ABOUT YOU, DAY BY DAY"); if (ks.length > 1) c4.innerHTML += this.line(ks.map(k => sn[k].notes), ks.map(k => k.slice(5)), { color: "#4ce58a", h: 110 }) + '<p class="cap">Green: notes I keep about you. I measure this every day, so the line grows from the day this started.</p>'; else c4.append(el("p", "cap", "I started measuring today. Come back tomorrow and this line begins to grow. Right now I keep " + (state.facts || []).length + " notes."));
+    // the phone: screen and sleep
+    let u = null; try { const r = P && P.usageDays ? P.usageDays(7) : null; u = r ? JSON.parse(r) : null; } catch (e) {}
+    const c5 = this.card(body, "YOUR SCREEN · MINUTES PER DAY"), c6 = this.card(body, "YOUR SLEEP · ESTIMATED HOURS PER NIGHT"), c7 = this.card(body, "WHAT YOU USE MOST · LAST 7 DAYS");
+    if (u && u.days) {
+      const dd = u.days, sc = dd.map(d => Math.round(d.screenMin)), dn = dd.map(d => new Date(d.day).toLocaleDateString([], { weekday: "short" }));
+      c5.innerHTML += this.bars(sc, dn, { color: "#4aa8ff", h: 110, fmt: v => Math.round(v / 6) / 10 + "h" }) + '<p class="cap">Today: ' + Math.floor(sc[sc.length - 1] / 60) + " h " + (sc[sc.length - 1] % 60) + " min on the screen. Average " + Math.round(sc.reduce((a, b) => a + b, 0) / sc.length / 6) / 10 + " h a day.</p>";
+      const sl = dd.map(d => d.sleepMin ? Math.round(d.sleepMin / 6) / 10 : 0); c6.innerHTML += this.bars(sl, dn, { color: "#9b5de5", h: 110, fmt: v => v + "h", max: 10 });
+      const got = dd.filter(d => d.sleepMin), last = [...dd].reverse().find(d => d.sleepMin);
+      c6.append(el("p", "cap", got.length ? "Average " + Math.round(got.reduce((a, d) => a + d.sleepMin, 0) / got.length / 6) / 10 + " h. " + (last ? "Last night: about " + hhmm2(last.sleepStart) + " to " + hhmm2(last.sleepEnd) + "." : "") + " This is a guess: the longest time your screen stayed off overnight." : "Not enough data yet. I need a night with the screen off for 2 hours or more."));
+      c7.innerHTML += this.hbars((u.apps || []).map(a => [a.app, a.min]), { fmt: v => (v >= 60 ? Math.floor(v / 60) + "h " : "") + (v % 60) + "m" });
+    } else {
+      for (const c of [c5, c6, c7]) { c.append(el("p", "cap", "I need permission to see your screen time. Allow usage access once" + (P && P.usageDays ? "" : " (and install the newest app)") + ".")); }
+      const b = el("button", "vbtn", "Allow usage access"); b.type = "button"; b.onclick = () => { try { P.openAccess("usage"); } catch (e) {} }; c5.append(b);
+    }
+    // what I notice
+    const ins = this.card(body, "WHAT I NOTICE"); const sum = a => a.reduce((x, y) => x + y, 0), avg = Math.round(sum(u7) / 7 * 10) / 10;
+    const t = []; t.push("You write me about " + avg + " messages a day. Today: " + u7[6] + "."); if (u7[5] > 0) t.push(u7[6] > u7[5] ? "That is more than yesterday (" + u7[5] + ")." : u7[6] < u7[5] ? "That is less than yesterday (" + u7[5] + ")." : "Same as yesterday.");
+    if (u && u.apps && u.apps[0]) t.push("Your most used app this week is " + u.apps[0].app + " (" + Math.round(u.apps[0].min / 6) / 10 + " h)."); if (calls.length) t.push("I called you " + calls.length + " time" + (calls.length > 1 ? "s" : "") + " and you answered " + ans.length + ".");
+    t.forEach(x => ins.append(el("p", "tip", x)));
   }
 };
 window.HUD = HUD;
 
 /* ---------- old wall is gone: "open the panels" now means the HUD ---------- */
-window.Wall = { isOpen() { return false; }, show() { Ctl.openAll(); }, hide() {}, hideNow() {} };
+window.Wall = { isOpen() { return HUD.viewOpen(); }, show() { Ctl.openAll(); }, hide() { HUD.closeView(); }, hideNow() { HUD.closeView(true); } };
 Ctl.openAll = function () { try { if (anyPanelOpen()) Ctl.closeAll(); } catch (e) {} HUD.set(true); return true; };
 const _fu = Ctl.fromUser.bind(Ctl);
 Ctl.fromUser = function (text) {
   const s = String(text || "").toLowerCase().trim();
   if (/\b(hide|close|remove|put away|turn off|get rid of|take away)\b[^.!?]{0,24}\b(the |these |all |my )?(panels?|hud|dashboard panels)\b/.test(s)) { HUD.set(false); return "close"; }
+  if (/\b(reset|fix|tidy|rearrange|reorganize|put back)\b[^.!?]{0,24}\b(the |these |all |my )?panels?\b/.test(s)) { HUD.set(true); HUD.reset(); return "open"; }
   if (/\b(let'?s see how you work|how do you work|open yourself|show yourself|your settings|open settings|show settings|open your settings|see your settings|enter yourself|your system)\b/.test(s)) { this.open("settings"); return "open"; }
   if (/^(please |buddy |dummy |hey )*(open|show|pull up|bring up|go to|let me see|take me to)( me)?( the| my| her| your)? (map|world map|navigation)( panel)?$/.test(s)) { this.open("hub"); return "open"; }
+  if (/\b(open|show|pull up|bring up|go to|let me see|take me to|start)( me)?( the| my| her| your)? (studio|workshop|3d studio)\b/.test(s)) { this.openStudio(); return "open"; }
+  const v = s.match(/^(please |buddy |dummy |hey )*(open|show|pull up|bring up|go to|let me see|take me to)( me)?( the| my| her| your)? (analysis|analytics|calendar|messages|my messages|notifications|stats|statistics|weather|environment|system status)( panel| view)?$/);
+  if (v) { const m = { analysis: "ana", analytics: "ana", calendar: "mis", messages: "com", "my messages": "com", notifications: "com", stats: "sys", statistics: "sys", weather: "env", environment: "env", "system status": "sys" }[v[5]]; HUD.open(m); return "open"; }
   return _fu(text);
 };
+Ctl.openStudio = function () {
+  try { HUD.closeView(true); } catch (e) {} let last = null; try { last = JSON.parse(lsGet("dummy:studio:last", "null")); } catch (e) {}
+  if (!last) last = { t: "Buddy's workshop", d: DEMO_BOT }; S3.show(last.t, last.d, true); return true;
+};
 // the panel opener also reaches the cards behind the hex buttons
-const _open = Ctl.open.bind(Ctl); Ctl.open = function (n) { const q = String(n || "").toLowerCase().trim(); if (q === "navigation") return _open("hub"); return _open(q); };
+const _open = Ctl.open.bind(Ctl); Ctl.open = function (n) { const q = String(n || "").toLowerCase().trim(); try { HUD.closeView(true); } catch (e) {} if (q === "studio") return Ctl.openStudio(); if (q === "navigation") return _open("hub"); return _open(q); };
 
 /* ---------- the style ---------- */
 const css = document.createElement("style");
 css.textContent = `
-.tile[data-panel=persona],.tile[data-panel=personality],.tile[data-panel=core]{display:none!important}
-#hud{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s;display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.15fr) minmax(150px,1fr);grid-template-rows:1fr auto;gap:10px;padding:6px 4px 8px}
+.tile,.tiles,#menuBtn,#wx{display:none!important}
+.hclock{position:absolute!important;z-index:5;text-align:center;pointer-events:none;display:block!important;transition:left .8s cubic-bezier(.2,.9,.25,1),top .8s cubic-bezier(.2,.9,.25,1)}
+.hclock #clock{font:700 clamp(22px,4.4vw,34px) Orbitron,var(--mono,monospace);letter-spacing:.12em;color:#eafcff;text-shadow:0 0 18px #3fc6e6,0 0 4px #9ff0ff}
+.hclock .tiny{letter-spacing:.3em;color:#8fe7ff;margin-top:2px}
+#hud{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s}
 #hud.on{opacity:1;visibility:visible}
-#hud .hcol{display:flex;flex-direction:column;gap:12px;justify-content:space-evenly;min-height:0;min-width:0}
-#hud .hl{grid-column:1;grid-row:1}#hud .hr{grid-column:3;grid-row:1}
-#hud .hnav{grid-column:1/4;grid-row:2;display:flex;justify-content:center;gap:clamp(8px,3vw,26px);pointer-events:none}
-.hp{position:relative;pointer-events:auto;cursor:pointer;color:#cdf6ff;font:500 12px/1.35 var(--mono,monospace);padding:9px 12px 10px;min-height:0;background:linear-gradient(155deg,rgba(14,52,66,.62),rgba(4,18,26,.55) 60%,rgba(10,40,52,.5));backdrop-filter:blur(7px) saturate(1.3);border:1px solid rgba(96,213,242,.34);clip-path:polygon(0 12px,12px 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 12px));box-shadow:inset 0 0 26px rgba(70,200,240,.10);animation:hpIn .8s cubic-bezier(.2,.9,.3,1) both;transition:border-color .3s,transform .3s,box-shadow .3s}
-.hp:nth-child(2){animation-delay:.12s}.hp:nth-child(3){animation-delay:.24s}
-.hp:hover,.hp:focus-visible{border-color:#9ff0ff;transform:translateY(-2px);outline:none;box-shadow:inset 0 0 34px rgba(90,220,255,.22),0 0 22px rgba(70,200,240,.25)}
+.hp{position:absolute;pointer-events:auto;cursor:pointer;touch-action:none;overflow:hidden;border-radius:14px;color:#cdf6ff;font:500 12px/1.35 var(--mono,monospace);background:linear-gradient(155deg,rgba(14,52,66,.66),rgba(4,18,26,.58) 60%,rgba(10,40,52,.52));backdrop-filter:blur(7px) saturate(1.3);border:1px solid rgba(96,213,242,.4);box-shadow:inset 0 0 26px rgba(70,200,240,.10),0 0 20px rgba(40,160,210,.14);animation:hpIn .95s cubic-bezier(.2,.9,.3,1) both;transition:border-color .3s,box-shadow .3s,left .5s,top .5s}
+.hp:before{content:"";position:absolute;inset:0;border-radius:14px;padding:1px;background:linear-gradient(110deg,transparent 35%,rgba(170,248,255,.95) 50%,transparent 65%) 0 0/260% 100%;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:hpSweep 5.5s linear infinite;pointer-events:none}
+.hp:hover,.hp:focus-visible{border-color:#9ff0ff;outline:none;box-shadow:inset 0 0 34px rgba(90,220,255,.22),0 0 26px rgba(70,200,240,.3)}
+.hp.drag{z-index:9;border-color:#ffbe46;box-shadow:0 0 38px rgba(255,190,70,.4);cursor:grabbing;transition:none}
+.hi{position:absolute;left:0;top:0;transform-origin:0 0;padding:10px 12px;box-sizing:border-box}
+.hp .rz{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,rgba(96,213,242,.75) 55% 62%,transparent 62% 72%,rgba(96,213,242,.75) 72% 79%,transparent 79%)}
 .hp header{display:flex;align-items:center;gap:8px;margin-bottom:6px;font:700 9.5px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#8fe7ff}
 .hp header i{font-style:normal;color:#ffbe46;border:1px solid #ffbe4666;padding:0 4px;border-radius:2px;letter-spacing:.05em}
 .hp header u{flex:1;height:1px;background:linear-gradient(90deg,#60d5f2aa,transparent)}
 .hp .rw{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed rgba(96,213,242,.14);font-size:11px}
 .hp .rw span{color:#7fb9c8}.hp .rw b{color:#eafcff;font-weight:700;text-align:right}
+.fl{animation:flash .9s ease}
 .hp .sc{position:absolute;left:0;right:0;top:0;height:30%;background:linear-gradient(180deg,transparent,rgba(120,235,255,.10),transparent);animation:hpScan 5.5s linear infinite;pointer-events:none}
-.hp .c1,.hp .c2{position:absolute;width:10px;height:10px;border:2px solid #60d5f2;pointer-events:none}.hp .c1{left:3px;bottom:3px;border-right:0;border-top:0}.hp .c2{right:3px;bottom:3px;border-left:0;border-top:0}
+.hp .c1,.hp .c2{position:absolute;width:9px;height:9px;border:2px solid #60d5f2;pointer-events:none}.hp .c1{left:4px;bottom:4px;border-right:0;border-top:0;border-radius:0 0 0 4px}.hp .c2{right:4px;top:4px;border-left:0;border-bottom:0;border-radius:0 4px 0 0}
 .gl{font:700 9px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#7fb9c8;margin-bottom:3px}
 .gauge{height:9px;border:1px solid #60d5f299;border-radius:2px;padding:1px;margin-bottom:6px;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(96,213,242,.12) 9px 10px)}
-.gauge i{display:block;height:100%;background:linear-gradient(90deg,#1b8fb0,#7ff0ff);box-shadow:0 0 10px #55d8f5;transition:width 1s ease}.gauge i.lo{background:linear-gradient(90deg,#b0501b,#ffbe46);box-shadow:0 0 10px #ffa23a}
+.gauge i{display:block;height:100%;background:linear-gradient(90deg,#1b8fb0,#7ff0ff);box-shadow:0 0 10px #55d8f5;transition:width 1s ease}.gauge i.lo{background:linear-gradient(90deg,#b0501b,#ffbe46);box-shadow:0 0 10px #ffa23a}.gauge.big{height:18px;margin:6px 0 10px}
 .wxbig{display:flex;align-items:center;gap:8px;min-height:50px;font:700 22px Orbitron,var(--mono,monospace);color:#fff}.wxbig svg{width:46px;height:46px;flex:none;filter:drop-shadow(0 0 6px #4ccbe8)}.wxbig small{display:block;font:500 10px var(--mono,monospace);color:#8fe7ff;letter-spacing:.12em;text-transform:uppercase}
 .msgbig{font:700 14px Orbitron,var(--mono,monospace);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}.msgsub{color:#9ccbd8;font-size:11px;min-height:30px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.mm{width:100%;height:clamp(78px,15vh,150px);display:block;border:1px solid rgba(96,213,242,.2);background:rgba(2,14,20,.6)}.mmt{font:600 9px Orbitron,var(--mono,monospace);letter-spacing:.14em;color:#ffbe46;margin-top:4px}
-.mlist{min-height:48px}.mi{display:flex;gap:8px;padding:2px 0;font-size:11px}.mi time{color:#ffbe46;flex:none;font-weight:700}.mi span{color:#eafcff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.none{color:#7fb9c8;font-size:11px;padding:4px 0}
+.mm{width:100%;height:108px;display:block;border:1px solid rgba(96,213,242,.2);border-radius:6px;background:rgba(2,14,20,.6)}.mmt{font:600 9px Orbitron,var(--mono,monospace);letter-spacing:.14em;color:#ffbe46;margin-top:4px}
+.mlist{min-height:62px}.mi{display:flex;gap:8px;padding:2px 0;font-size:11px}.mi time{color:#ffbe46;flex:none;font-weight:700}.mi span{color:#eafcff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.none{color:#7fb9c8;font-size:11px;padding:4px 0}
 .wv{width:100%;height:46px;display:block;margin-bottom:4px}
+.hnav{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:clamp(8px,3vw,26px);pointer-events:none;animation:hpUp .9s cubic-bezier(.2,.9,.3,1) both}
 .hx{pointer-events:auto;cursor:pointer;width:clamp(50px,min(9vw,10.5vh),78px);aspect-ratio:1/1.12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#bff3ff;border:0;background:linear-gradient(160deg,rgba(40,150,185,.55),rgba(6,32,44,.8));clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:transform .25s,filter .25s;position:relative}
-.hx:hover,.hx:focus-visible{transform:translateY(-4px) scale(1.06);filter:drop-shadow(0 0 10px #66e0ff) brightness(1.2);outline:none}
-.hx .hg{font-size:20px;line-height:1;text-shadow:0 0 10px #55d8f5}.hx small{font:600 8px Orbitron,var(--mono,monospace);letter-spacing:.06em;color:#ffffffcc}
-@keyframes hpIn{from{opacity:0;transform:translateX(var(--fx,-24px)) scale(.96)}to{opacity:1;transform:none}}
+.hx:hover,.hx:focus-visible{transform:translateY(-4px) scale(1.08);filter:drop-shadow(0 0 10px #66e0ff) brightness(1.2);outline:none}
+.hx .hg{font-size:20px;line-height:1;text-shadow:0 0 10px #55d8f5}.hx small{font:600 7px Orbitron,var(--mono,monospace);letter-spacing:0;color:#ffffffcc;white-space:nowrap}
+@keyframes hpIn{from{opacity:0;transform:translate(var(--fx,0),var(--fy,0)) scale(.84) skewX(-7deg);filter:blur(10px)}55%{filter:blur(0)}to{opacity:1;transform:none}}
+@keyframes hpUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes hpSweep{from{background-position:130% 0}to{background-position:-130% 0}}
 @keyframes hpScan{from{top:-30%}to{top:110%}}
-#hud .hr .hp{--fx:24px}
-@media(max-width:760px),(max-aspect-ratio:1/1){
- #hud{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto;gap:8px;padding:2px 0 6px}
- #hud .hcol{display:contents}
- #hud .hp-sys{grid-column:1;grid-row:1}#hud .hp-env{grid-column:2;grid-row:1}
- #hud .hp-com{grid-column:1;grid-row:3}#hud .hp-loc{grid-column:2;grid-row:3}
- #hud .hp-mis{grid-column:1;grid-row:4}#hud .hp-vox{grid-column:2;grid-row:4}
- #hud .hnav{grid-column:1/3;grid-row:5}
- #hud{grid-template-rows:auto 1fr auto auto auto}
- .hp{padding:7px 9px 8px;font-size:11px}.mm{height:68px}.wv{height:34px}.mlist{min-height:34px}.msgsub{min-height:26px}.wxbig{min-height:40px;font-size:18px}.wxbig svg{width:36px;height:36px}
-}
-@media(max-width:760px) and (max-height:760px){.hp-com,.hp-vox{display:none}}
+@keyframes flash{0%{color:#ffbe46;text-shadow:0 0 12px #ffbe46}100%{text-shadow:none}}
+/* the full views */
+#hv{position:fixed;inset:0;z-index:62;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,rgba(18,64,80,.96),rgba(2,8,12,.98) 70%);backdrop-filter:blur(10px);padding:max(12px,env(safe-area-inset-top,0px)) 14px 14px}
+#hv.open{display:flex}
+.hvh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.hvh i{font:700 11px Orbitron,var(--mono,monospace);color:#ffbe46;border:1px solid #ffbe4688;padding:2px 6px;border-radius:3px;font-style:normal}
+.hvh h2{margin:0;font:700 15px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#b0efff;text-shadow:0 0 14px #2fc6e8}.hvh u{flex:1;height:1px;background:linear-gradient(90deg,#60d5f2aa,transparent)}
+.hvx{width:42px;height:42px;border-radius:12px;border:1px solid #60d5f2aa;background:rgba(10,44,58,.8);color:#d9fbff;font-size:24px;cursor:pointer}
+.hvb{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-content:start;padding-bottom:20px;-webkit-overflow-scrolling:touch}
+.vgrid,.calhead,.chips,.mlst{grid-column:1/-1}
+.vc,.vt{background:linear-gradient(155deg,rgba(14,52,66,.6),rgba(4,18,26,.55));border:1px solid rgba(96,213,242,.3);border-radius:14px;padding:12px 14px;color:#cdf6ff;font:500 13px/1.5 var(--mono,monospace);animation:vUp .6s cubic-bezier(.2,.9,.3,1) both;min-width:0}
+.vc h4{margin:0 0 8px;font:700 10px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#8fe7ff}.vc p{margin:4px 0}.vc .tip{padding:6px 10px;border-left:3px solid #ffbe46;background:rgba(255,190,70,.07);border-radius:0 8px 8px 0}.vc .cap{color:#9ccbd8;font-size:12px}.none.big{padding:30px 10px;text-align:center}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.vt{cursor:pointer;text-align:center;padding:14px 8px}.vt b{display:block;font:700 26px Orbitron,var(--mono,monospace);color:#fff;text-shadow:0 0 12px #3fc6e6}.vt small{color:#8fe7ff;letter-spacing:.06em;font-size:11px}
+.ch{width:100%;height:auto;display:block}.ch .gl2{stroke:rgba(96,213,242,.12);stroke-width:1}.ch .ax{fill:#7fb9c8;font:9px var(--mono,monospace)}.ch .vl{fill:#cdf6ff;font:9px var(--mono,monospace)}
+.ch .bar{transform-box:fill-box;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.9,.3,1) both}.ch .ln{fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:drawl 1.5s .2s ease forwards;filter:drop-shadow(0 0 4px currentColor)}.ch .area{opacity:0;animation:fadein 1.2s .7s forwards}.ch .dot{opacity:0;animation:fadein .4s forwards}
+.hb{display:flex;flex-direction:column;gap:8px}.hbr{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:12px}.hbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbr i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#1b8fb0,#7ff0ff);width:var(--w);transform-origin:left;animation:growx .9s cubic-bezier(.2,.9,.3,1) both}.hbr b{text-align:right}
+.vbtn{margin-top:8px;padding:10px 16px;border-radius:10px;border:1px solid #60d5f2aa;background:rgba(40,150,185,.35);color:#eafcff;font:600 12px Orbitron,var(--mono,monospace);letter-spacing:.1em;cursor:pointer}
+.vin{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid #60d5f255;background:rgba(2,14,20,.7);color:#eafcff;font:500 14px var(--mono,monospace)}.vin.small{width:80px;display:inline-block}.frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.frow .vin{width:auto;margin:0}
+.wnow{display:flex;gap:14px;align-items:center}.wnow svg{width:84px;height:84px;filter:drop-shadow(0 0 10px #4ccbe8)}.wnow b{display:block;font:700 44px Orbitron,var(--mono,monospace);color:#fff}.wnow span{display:block;color:#9ccbd8;font-size:12px}.wnow small{color:#ffbe46;letter-spacing:.14em}
+.dayrow{display:grid;grid-template-columns:1fr 34px auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed rgba(96,213,242,.15)}.dayrow svg{width:34px;height:34px}.dayrow small{grid-column:1/-1;color:#7fb9c8}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip2{padding:7px 13px;border-radius:20px;border:1px solid #60d5f255;background:rgba(10,44,58,.6);color:#cdf6ff;font:600 11px var(--mono,monospace);cursor:pointer}.chip2.on{background:#60d5f2;color:#021a22}
+.mlst{display:flex;flex-direction:column;gap:8px}.mrow{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:10px 12px;border-radius:14px;border:1px solid rgba(96,213,242,.25);background:rgba(8,32,42,.6);color:#cdf6ff;font:500 13px/1.4 var(--mono,monospace);animation:vUp .5s both;cursor:pointer}
+.mrow i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 16px Orbitron,sans-serif;font-style:normal;color:#fff;flex:none}.mrow div{flex:1;min-width:0}.mrow b{display:block;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#9ccbd8}.mrow em{font-style:normal;color:#ffbe46;font-size:10px;letter-spacing:.1em}.mrow time{color:#7fb9c8;font-size:11px;flex:none}
+.calhead{display:flex;align-items:center;gap:10px}.calhead h3{flex:1;margin:0;font:700 18px Orbitron,var(--mono,monospace);letter-spacing:.12em;color:#fff;text-shadow:0 0 14px #3fc6e6}.cn{padding:8px 14px;border-radius:10px;border:1px solid #60d5f288;background:rgba(10,44,58,.7);color:#d9fbff;font:700 16px var(--mono,monospace);cursor:pointer}.cn.today{font-size:11px;letter-spacing:.1em}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;align-content:start}.dw{text-align:center;font:700 9px Orbitron,var(--mono,monospace);color:#7fb9c8;letter-spacing:.14em;padding:2px 0}
+.dc{position:relative;aspect-ratio:1;border-radius:12px;border:1px solid rgba(96,213,242,.2);background:rgba(8,32,42,.55);color:#e8fbff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 14px var(--mono,monospace);animation:popIn .45s cubic-bezier(.2,.9,.3,1) both;transition:transform .2s,background .2s}
+.dc.off{opacity:.35}.dc:hover{transform:scale(1.08)}.dc.now{border-color:#ffbe46;box-shadow:0 0 14px rgba(255,190,70,.5),inset 0 0 12px rgba(255,190,70,.2)}.dc.sel{background:linear-gradient(160deg,#2aa9cc,#0d4a60);border-color:#9ff0ff;box-shadow:0 0 18px rgba(90,220,255,.55)}
+.dc .dots{display:flex;gap:3px;min-height:6px}.dc .dots i{width:6px;height:6px;border-radius:50%;background:#60d5f2;box-shadow:0 0 6px #60d5f2}.dc .dots i.r{background:#ffbe46;box-shadow:0 0 6px #ffbe46}.dc small{position:absolute;right:5px;top:3px;font-size:9px;color:#ffbe46}
+.ev{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:8px 0;border-bottom:1px dashed rgba(96,213,242,.18)}.ev time{color:#ffbe46;font-weight:700}.ev span{color:#fff}.ev em{grid-column:1;font-style:normal;color:#7fb9c8;font-size:10px;letter-spacing:.1em}.ev.rem{border-left:3px solid #ffbe46;padding-left:8px}.acts{grid-column:2;display:flex;gap:8px;justify-content:flex-end}.mb{padding:5px 12px;border-radius:8px;border:1px solid #60d5f277;background:rgba(10,44,58,.7);color:#d9fbff;font:600 11px var(--mono,monospace);cursor:pointer}
+@keyframes vUp{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes drawl{to{stroke-dashoffset:0}}@keyframes fadein{to{opacity:1}}@keyframes popIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 /* the old round blue ball becomes a hexagon core badge */
 #miniOrb{border-radius:0!important;border:0!important;width:48px!important;height:54px!important;background:linear-gradient(160deg,#58d6f5,#0d4a60 75%)!important;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);box-shadow:none!important;animation:none!important;display:flex;align-items:center;justify-content:center}
 #miniOrb.on{animation:none!important;filter:drop-shadow(0 0 8px #55d8f5)}
 #miniOrb i{display:none!important}
 #miniOrb:after{content:"B";font:800 20px Orbitron,sans-serif;color:#021a22;text-shadow:0 0 6px #d9fbff}
-body.hudOn #miniOrb,body.hudOn #modeLabel,body.hudOn #proc{display:none!important}
+body.hvOpen #miniOrb,body.hudOn #miniOrb,body.hudOn #modeLabel,body.hudOn #proc{display:none!important}
 /* studio 3D */
 #studio.m3d #studioBody,#studio.m3d .pgbar{display:none!important}
 #studio3d{display:none;flex:1;min-height:0;flex-direction:column;gap:8px}#studio.m3d #studio3d{display:flex}
@@ -4352,6 +4683,7 @@ document.head.appendChild(css);
 
 /* ---------- the 3D studio: she writes parts, the page draws and spins them ---------- */
 const NAMED = { red: "#e5484d", green: "#3fb950", blue: "#3b82f6", yellow: "#ffd23f", orange: "#ff8a3d", purple: "#9b5de5", pink: "#ff7eb6", white: "#f2f6f8", black: "#20262b", gray: "#8b98a3", grey: "#8b98a3", brown: "#8a5a3c", gold: "#e6b422", cyan: "#3ed6f0", teal: "#2aa6a0", silver: "#c3ccd3", sand: "#d9c28b", sky: "#7cc4f5" };
+const DEMO_BOT = "cylinder 0 0.95 0 0.55 1.5 0.55 silver; sphere 0 2.1 0 0.62 0.62 0.62 white; sphere -0.22 2.18 0.52 0.12 0.12 0.12 cyan; sphere 0.22 2.18 0.52 0.12 0.12 0.12 cyan; box -0.95 1.15 0 0.25 1.1 0.25 silver; box 0.95 1.15 0 0.25 1.1 0.25 silver; box -0.3 0.22 0 0.3 0.5 0.3 gray; box 0.3 0.22 0 0.3 0.5 0.3 gray; cone 0 2.9 0 0.1 0.5 0.1 gold; torus 0 1.5 0 0.62 0.14 0.62 cyan";
 const S3 = {
   parts: [], yaw: 0.7, pitch: 0.38, zoom: 1, spin: true, drag: null, raf: 0, cv: null, title: "",
   hex(c) { c = String(c || "").toLowerCase().trim(); if (NAMED[c]) c = NAMED[c]; if (/^#[0-9a-f]{3}$/.test(c)) c = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; return /^#[0-9a-f]{6}$/.test(c) ? c : "#9bd8e8"; },
@@ -4417,9 +4749,9 @@ const S3 = {
     cv.addEventListener("wheel", e => { e.preventDefault(); this.zoom = Math.max(0.3, Math.min(4, this.zoom * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: false });
     this.loop();
   },
-  show(title, dsl) {
+  show(title, dsl, quiet) {
     const n = this.build(dsl); if (!n) return 0; this.mount(); this.title = title; this.yaw = 0.7; this.pitch = 0.38; this.zoom = 1; this.spin = true;
-    const s = $("#studio"); Studio.show(title || "Built by Buddy", " "); s.classList.add("m3d"); this.info.textContent = n + " PARTS · DRAG TO TURN · PINCH TO ZOOM"; return n;
+    const s = $("#studio"); Studio.show(title || "Built by Buddy", " "); s.classList.add("m3d"); this.info.textContent = n + " PARTS · DRAG TO TURN · PINCH TO ZOOM"; if (!quiet) lsSet("dummy:studio:last", JSON.stringify({ t: title || "Built by Buddy", d: dsl })); return n;
   }
 };
 const _sShow = Studio.show.bind(Studio); Studio.show = function (t, x) { if (x !== " ") { const s = $("#studio"); s && s.classList.remove("m3d"); } return _sShow(t, x); };
@@ -4431,9 +4763,19 @@ window.takeActions = function (reply) {
   let s = String(reply || ""), extra = [];
   s = s.replace(/\[\[\s*build\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["build", v]); return ""; });
   s = s.replace(/\[\[\s*endcall\s*\]\]/gi, () => { extra.push(["endcall", ""]); return ""; });
+  s = s.replace(/\[\[\s*(caldel|caledit)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { extra.push([k.toLowerCase(), v]); return ""; });
   for (const [k, v] of extra) {
     try {
       if (k === "build") { const q = v.split("|"); const title = q.length > 1 ? q.shift().trim() : "Built by Buddy"; const n = S3.show(title, q.join("|")); try { Act.add("built " + title + " (" + n + " parts)"); Live.push("say", "building " + title + " in my studio"); } catch (e) {} }
+      else if (k === "caldel" || k === "caledit") {
+        const q = v.split("|").map(x => x.trim()), day = q[0], title = (q[1] || "").toLowerCase(), P = PH2(), a = new Date(day + "T00:00").getTime();
+        if (isFinite(a) && P && P.calRange) {
+          const it = HUD.agenda(a, a + 864e5).find(i => i.cal && i.id != null && (!title || String(i.t).toLowerCase().includes(title) || title.includes(String(i.t).toLowerCase())));
+          if (!it) { Act.add("calendar: found nothing called " + (q[1] || "") + " on " + day); }
+          else if (k === "caldel") { const r = P.calDel(it.id); Act.add(r === "ok" ? "deleted from calendar: " + it.t : "calendar delete failed (" + r + ")"); }
+          else { const tm = /^\d{1,2}:\d{2}$/.test(q[2] || "") ? q[2] : "", at = tm ? new Date(day + "T" + tm.padStart(5, "0")).getTime() : 0, r = P.calEdit(it.id, q[3] || "", at, it.end ? Math.round((it.end - it.at) / 60000) : 30); Act.add(r === "ok" ? "edited calendar: " + it.t : "calendar edit failed (" + r + ")"); }
+        }
+      }
       else if (k === "endcall") { if (window.__inCall && PH2() && PH2().endCall) { setTimeout(() => { try { PH2().endCall(); } catch (e) {} }, 1800); Act.add("ended the call"); } }
     } catch (e) {}
   }
@@ -4442,7 +4784,7 @@ window.takeActions = function (reply) {
 
 /* ---------- she knows her own app, and she knows when she is on a call ---------- */
 window.roundFNote = function () {
-  let o = "\n\nYOUR OWN APP (know it by heart; he may ask about any part of it): The main screen is YOU: your orb sits in the middle and six live glass panels stand around you. They stay up until he asks you to hide them, and \"open the panels\" or \"show the panels\" puts them back. SYSTEM STATUS = your energy, replies left, last wait, his battery and the network. ENVIRONMENT = the real weather and the day. COMMUNICATIONS = the newest notification in his bar and whether a call is on. LOCATION = a small real map with an amber pin where he is. MISSION = his next reminders and calendar events, your automations and pinned places. VOICE and MIND = your live voice wave and your state. Five hex buttons at the bottom: Navigation (the Hub with the big zoomable world map), Analysis (your 3D brain), Calendar (his reminders in the Hub), Messages (the chat), System (your own room: keys, voice, powers, persona). When he says \"the map\" he means the Hub map: use {open hub}. \"Settings\", \"your settings\", \"let's see how you work\", \"open yourself\" mean your System room: use {open settings}. Your Studio is a 3D workshop plus a place for writing. You never search for an app when he says a panel name, and you never say you cannot find a panel.";
+  let o = "\n\nYOUR OWN APP (know it by heart; he may ask about any part of it): The main screen is YOU: your orb sits in the middle, the time sits above it, and six live glass panels stand around you. The orb shrinks and slides away so it never touches them. He can drag a panel to move it and drag its corner to resize it; saying \"reset the panels\" puts them back. They stay up until he asks you to hide them; \"open the panels\" or \"show the panels\" brings them back. Tapping a panel opens its full view: SYSTEM STATUS (all your stats), ENVIRONMENT (the real weather, when rain comes and how hard, and what to wear or do), COMMUNICATIONS (every notification from WhatsApp, mail and every app, plus missed calls), LOCATION (the Hub with the big zoomable world map), MISSION (his calendar: the real one plus your reminders, he can add, edit and delete events), VOICE and MIND (your 3D brain). Five hex buttons at the bottom: Navigation (the world map), Analysis (charts of your work together: messages, brain use, progress, his screen time and sleep), Calendar, Messages, System (your own room: keys, voice, powers, persona). \"Open the map\" means the Hub map: {open hub}. \"Settings\", \"your settings\", \"let's see how you work\", \"open yourself\" mean your System room: {open settings}. \"Open studio\" opens your 3D Studio. To remove or change a calendar event you add one tag: [[caldel: YYYY-MM-DD | part of the title]] or [[caledit: YYYY-MM-DD | part of the title | new HH:MM | new title]]. You never search for an app when he says a panel name, and you never say you cannot find a panel.";
   o += "\n\nYOUR 3D STUDIO: when he asks you to build, design, model or make a thing you can draw in 3D (a house, a car, a tree, a robot, a rocket, a chair, a castle), build it yourself with ONE tag: [[build: Title | part; part; part]]. Each part is: shape x y z width height depth color rotX rotY rotZ. Shapes: box, sphere, cylinder, cone, torus, pyramid, plane. y is up, one unit is about a metre; for a sphere the sizes are the radii; for a cylinder and cone, width and depth are radii and height is the length; for a torus, width is the big radius and height the tube thickness. Colors are names or #hex. Rotations are degrees and optional. Use 8 to 40 parts, sit things on the floor (y = half the height), keep it neat, and make it look good. Example: [[build: Little house | box 0 1 0 4 2 3 sand; pyramid 0 2.9 0 4.6 1.6 3.6 red; box 0 0.7 1.51 0.8 1.4 0.1 brown; cylinder 1.6 3 0 0.2 1.2 0.2 gray]]. After the tag say one short line about what you made. Never read the tag out.";
   if (window.__inCall) o += "\n\nYOU ARE ON A LIVE PHONE CALL WITH HIM RIGHT NOW. He answered, so you are talking, not texting. Speak naturally and warmly like a person on the phone. Never say you will call again, never say you are calling, never mention notifications, messages, tags or the app. Do not say goodbye until he does or he asks to end it. When the call is over (he says bye, hang up, or he is done), say a short goodbye and add [[endcall]] at the end.";
   o += "\n\nSHARP LOGIC: before you answer, decide what he really means (the literal words, the context of the last few messages, and what he wants out of it), answer that, and keep every fact consistent with what you said before. If two readings are possible, pick the likelier one and say it in a few words. Never contradict yourself, never invent, and say plainly when you do not know.";
@@ -4490,6 +4832,7 @@ let callAt = 0, callWhy = "";
     return base;
   };
 }
+{ const dt = window.dummyTalk; window.dummyTalk = function (on) { if (!on) window.__spokeEnd = Date.now(); return dt && dt.apply(this, arguments); }; }
 HUD.build();
 })();
 </script>

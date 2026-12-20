@@ -432,6 +432,82 @@ object Powers {
         return out
     }
 
+    // events in any range: [{"id":..,"title":..,"at":ms,"end":ms,"allDay":bool}]
+    fun calendarRange(ctx: Context, from: Long, to: Long): JSONArray {
+        val out = JSONArray()
+        if (!hasCalendar(ctx) || to <= from) return out
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        android.content.ContentUris.appendId(uri, from); android.content.ContentUris.appendId(uri, to)
+        try {
+            ctx.contentResolver.query(uri.build(), arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY),
+                null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { q ->
+                while (q.moveToNext() && out.length() < 400)
+                    out.put(JSONObject().put("id", q.getLong(0)).put("title", q.getString(1) ?: "Event").put("at", q.getLong(2)).put("end", q.getLong(3)).put("allDay", q.getInt(4) == 1))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    private fun calWriteOk(ctx: Context) = ctx.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED && hasCalendar(ctx)
+
+    fun deleteEvent(ctx: Context, id: Long): String {
+        if (!calWriteOk(ctx)) return "needs_access"
+        return try { if (ctx.contentResolver.delete(android.content.ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), null, null) > 0) "ok" else "failed" } catch (e: Exception) { "failed" }
+    }
+
+    fun updateEvent(ctx: Context, id: Long, title: String, startMs: Long, durMin: Int): String {
+        if (!calWriteOk(ctx)) return "needs_access"
+        return try {
+            val v = android.content.ContentValues()
+            if (title.isNotBlank()) v.put(CalendarContract.Events.TITLE, title.take(120))
+            if (startMs > 0) { v.put(CalendarContract.Events.DTSTART, startMs); v.put(CalendarContract.Events.DTEND, startMs + durMin.coerceIn(5, 1440) * 60_000L); v.put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().id) }
+            if (ctx.contentResolver.update(android.content.ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), v, null, null) > 0) "ok" else "failed"
+        } catch (e: Exception) { "failed" }
+    }
+
+    // the last days of the phone: screen minutes per day and a sleep guess (the longest time the screen stayed off overnight), plus the busiest apps
+    fun usageDays(ctx: Context, days: Int): JSONObject {
+        val now = System.currentTimeMillis()
+        val c = Calendar.getInstance(); c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+        val today0 = c.timeInMillis; val DAY = 86_400_000L
+        val from = today0 - (days.toLong() - 1) * DAY - 12 * 3_600_000L
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val ev = usm.queryEvents(from, now); val e = UsageEvents.Event()
+        val on = ArrayList<LongArray>()           // screen-on intervals [start, end]
+        var since = -1L
+        while (ev.hasNextEvent()) {
+            ev.getNextEvent(e)
+            if (e.eventType == 15) { if (since < 0) since = e.timeStamp }
+            else if (e.eventType == 16) { if (since < 0) since = from; on.add(longArrayOf(since, e.timeStamp)); since = -1L }
+        }
+        if (since >= 0) on.add(longArrayOf(since, now))
+        val out = JSONArray()
+        for (d in days - 1 downTo 0) {
+            val s = today0 - d * DAY; val en = minOf(s + DAY, now)
+            var ms = 0L
+            for (iv in on) { val a = maxOf(iv[0], s); val b = minOf(iv[1], en); if (b > a) ms += b - a }
+            // sleep: the longest screen-off gap between 18:00 the evening before and 12:00 that day
+            val w0 = s - 6 * 3_600_000L; val w1 = minOf(s + 12 * 3_600_000L, now)
+            var best = 0L; var bs = 0L; var be = 0L; var cur = w0
+            for (iv in on) {
+                if (iv[1] <= w0) continue; if (iv[0] >= w1) break
+                val gs = maxOf(cur, w0); val ge = minOf(iv[0], w1)
+                if (ge - gs > best) { best = ge - gs; bs = gs; be = ge }
+                cur = maxOf(cur, iv[1])
+            }
+            if (w1 - maxOf(cur, w0) > best && cur < w1) { best = w1 - maxOf(cur, w0); bs = maxOf(cur, w0); be = w1 }
+            val o = JSONObject().put("day", s).put("screenMin", ms / 60_000)
+            if (best >= 2 * 3_600_000L && w1 >= s + 6 * 3_600_000L) o.put("sleepStart", bs).put("sleepEnd", be).put("sleepMin", best / 60_000)
+            out.put(o)
+        }
+        val apps = JSONArray()
+        try {
+            val (tot, _) = foreground(ctx, today0 - (days.toLong() - 1) * DAY, now)
+            for (x in tot.filter { !skipPkg(ctx, it.key) && it.value >= 120_000 }.entries.sortedByDescending { it.value }.take(6)) apps.put(JSONObject().put("app", label(ctx, x.key)).put("min", x.value / 60_000))
+        } catch (ex: Exception) { }
+        return JSONObject().put("days", out).put("apps", apps)
+    }
+
     // ---- what she is allowed to do (the switches) ----------------------------------------
 
     fun flag(ctx: Context, name: String, def: Boolean) = prefs(ctx).getBoolean("flag_$name", def)

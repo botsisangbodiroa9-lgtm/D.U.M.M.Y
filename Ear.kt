@@ -595,12 +595,21 @@ class Ear(
     private val SLEEP_CORE = setOf("nap", "hush", "silent", "silence", "offline", "dismissed", "rest", "sleep", "leave", "away", "goodnight", "bye", "goodbye", "quiet", "stop", "enough", "hide", "disappear", "dismiss", "pause")
     private val SLEEP_VOCAB = SLEEP_CORE + setOf("ok", "okay", "alright", "right", "yeah", "yes", "please", "dummy", "buddy", "thanks", "thank", "you", "can", "may", "could", "should", "must", "need", "to", "go", "and", "a", "the", "bit", "little", "some", "get", "take", "five", "5", "now", "for", "today", "tonight", "just", "yourself", "listening", "talking", "me", "alone", "it", "good", "night", "shut", "up", "that's", "all", "done", "never", "mind", "see", "later", "your", "self", "off", "be", "now", "go")
     // "go rest", "you should rest now", "get some rest", "dummy go away please": any short sentence made only of these words
+    // a real echo repeats her words in her order, soon after she spoke. A reply that only uses a few of her words ("why are you angry?") is YOU, not her.
     private fun isHerEcho(w: List<String>): Boolean {
-        if (w.size < 3) return false
-        val now = System.currentTimeMillis(); val pool = HashSet<String>()
-        for ((t, s) in speaker.recentSpoken) if (now - t < 40000) pool.addAll(norm(s))
-        if (pool.isEmpty()) return false
-        return w.count { it in pool }.toDouble() / w.size >= 0.75
+        if (w.size < 4) return false
+        val now = System.currentTimeMillis()
+        for ((t, s) in speaker.recentSpoken) {
+            if (now - t > 25000) continue
+            val sw = norm(s); if (sw.size < 4) continue
+            val pool = sw.toHashSet()
+            if (w.count { it in pool }.toDouble() / w.size < 0.85) continue
+            var best = 0                                   // longest run of words in a row that is the same
+            val prev = IntArray(sw.size + 1)
+            for (i in 1..w.size) { var diag = 0; for (j in 1..sw.size) { val tmp = prev[j]; prev[j] = if (w[i - 1] == sw[j - 1]) diag + 1 else 0; if (prev[j] > best) best = prev[j]; diag = tmp } }
+            if (best >= 4 && best.toDouble() / w.size >= 0.7) return true
+        }
+        return false
     }
 
     // you cut her off (by voice or by tap): her mouth shuts now, the answer being written is dropped

@@ -34,11 +34,13 @@ class RingActivity : Activity() {
     private var callStart = 0L
     private var attempt = 1
     private var capView: TextView? = null
+    private var youView: TextView? = null
     private var statView: TextView? = null
     companion object { @Volatile var live: RingActivity? = null; @Volatile var ringing = false }
 
     // her words and what she is doing, shown on the call like a real caller
     fun caption(t: String) { runOnUiThread { capView?.text = t.replace(Regex("[({\\[][^)}\\]]*[)}\\]]"), "").replace(Regex("\\s+"), " ").trim().take(220) } }
+    fun heard(t: String) { runOnUiThread { youView?.text = if (t.isBlank()) "" else "You: " + t.trim().take(160) } }
     fun status(s: String) { runOnUiThread { statView?.text = s } }
 
     // her full picture edge to edge, with soft dark glass at the top and bottom so words and buttons read easily
@@ -69,7 +71,12 @@ class RingActivity : Activity() {
         statView = head.getChildAt(2) as TextView
         capView = TextView(this).apply { setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; setShadowLayer(10f, 0f, 2f, Color.BLACK); setPadding(dp(28), dp(10), dp(28), dp(10)); maxLines = 4 }
         val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#99051218")); setStroke(dp(1), Color.parseColor("#4468D6F2")) } }
-        panel.addView(capView, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        youView = TextView(this).apply { setTextColor(Color.parseColor("#B0EFFF")); textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(24), dp(10), dp(24), 0); maxLines = 2; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.ITALIC) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(youView, LinearLayout.LayoutParams(-1, -2)); col.addView(capView, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        // she keeps her ears open for the whole call: every few seconds, if she fell back to resting, she wakes again
+        main.postDelayed(object : Runnable { override fun run() { if (live === this@RingActivity && !ended) { MainActivity.instance?.keepListening(); main.postDelayed(this, 3000) } } }, 3000)
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = dp(18); rightMargin = dp(18); bottomMargin = dp(190) })
         val end = TextView(this).apply {
             text = "\u260E"; rotation = 135f; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)

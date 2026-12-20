@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     fun pageAlive(): Boolean = pageReady
     // her floating orb and words show only over OTHER apps; never over her own call screen
     private fun floatOk() = !visible && RingActivity.live == null
+    fun keepListening() { runOnUiThread { try { ear.wakeUp() } catch (e: Exception) { } } }
     fun speakingNow(): Boolean = try { speaker.busy } catch (e: Exception) { false }
     fun interrupt() { runOnUiThread { try { ear.interrupt() } catch (e: Exception) { try { speaker.stop() } catch (x: Exception) { } } } }
     fun leave() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
@@ -132,6 +133,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun battery(): String = Powers.battery(applicationContext).toString()
         @JavascriptInterface fun usage(): String = if (Powers.hasUsage(applicationContext)) Powers.usageToday(applicationContext).toString() else ""
         @JavascriptInterface fun calendar(): String = Powers.calendar(applicationContext).toString()
+        @JavascriptInterface fun calRange(from: Long, to: Long): String = Powers.calendarRange(applicationContext, from, to).toString()
+        @JavascriptInterface fun calDel(id: Long): String = Powers.deleteEvent(applicationContext, id)
+        @JavascriptInterface fun calEdit(id: Long, title: String, startMs: Long, durMin: Int): String = Powers.updateEvent(applicationContext, id, title, startMs, durMin)
+        @JavascriptInterface fun usageDays(days: Int): String = if (Powers.hasUsage(applicationContext)) Powers.usageDays(applicationContext, days.coerceIn(1, 14)).toString() else ""
         @JavascriptInterface fun notifs(): String = NotifListener.latest()
         @JavascriptInterface fun access(): String = Powers.access(applicationContext).toString()
         @JavascriptInterface fun openAccess(which: String) { runOnUiThread { Powers.openAccess(this@MainActivity, which) } }
@@ -257,7 +262,7 @@ class MainActivity : Activity() {
                     "ignored" -> OverlayService.instance?.cancelListening()
                     "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
-                RingActivity.live?.let { r -> when (state) { "hear", "partial", "awake" -> r.status("listening"); "heard", "process" -> r.status("thinking") } }
+                RingActivity.live?.let { r -> when (state) { "hear", "partial", "awake" -> { r.status("listening"); if (detail.isNotBlank()) r.heard(detail) }; "live" -> { r.status("listening"); r.heard(detail) }; "heard", "process" -> r.status("thinking") } }
                 web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
             { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + "," + ear.sendTs + ")", null) } }
         )
