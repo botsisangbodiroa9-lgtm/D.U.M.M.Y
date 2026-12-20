@@ -1320,7 +1320,7 @@ const ordered = rx => (state.orders || []).some(o => rx.test(o));
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
   return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + lessonsText() + ordersText() + callsText()
-    + "\n\n" + COMMON_SENSE + CLEAR_HEAD + dayNote() + ACT_RULES + UNDERSTAND + HEART + BRAIN_MANUAL
+    + "\n\n" + COMMON_SENSE + CLEAR_HEAD + dayNote() + (typeof roundFNote === "function" ? roundFNote() : "") + ACT_RULES + UNDERSTAND + HEART + BRAIN_MANUAL
     + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
@@ -3864,6 +3864,7 @@ function data() {
     ["Bugs caught", er, () => er ? JSON.parse(localStorage.getItem("dummy:errors") || "[]").map(e => [e.f + ":" + e.l + " " + e.m]) : ["None. Clean."]]
   ];
 }
+window.hubData = data;
 function open(card) { document.getElementById("hubTitle").textContent = card[0].toUpperCase(); body.replaceChildren(); let rows = []; try { rows = card[2]() || []; } catch (e) { rows = [["Not available right now."]]; } if (!rows.length) rows = [["Nothing yet. It fills as you talk."]]; for (const r of rows) { const c = document.createElement("div"); c.className = "card"; const a = Array.isArray(r) ? r : [r]; c.append(document.createTextNode(String(a[0]))); if (a[1]) { const s = document.createElement("small"); s.textContent = a[1]; c.append(s); } body.append(c); } det.classList.add("open"); hubPager.reset(); setTimeout(hubPager.lay, 380); }
 function render() { grid.replaceChildren(); for (const c of data()) { const b = document.createElement("button"); b.type = "button"; b.className = "hc"; const v = document.createElement("b"); v.textContent = c[1]; const l = document.createElement("span"); l.textContent = c[0]; b.append(v, l); b.onclick = () => open(c); grid.append(b); } }
 let hiv = 0;
@@ -3884,7 +3885,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && hubOpen()) { if (de
    ===================================================================== */
 (function () {
 /* ---- the house: she (or he) opens, closes and moves panels; her orb shrinks to the corner while they are up ---- */
-const PLACES = { chat: "view", view: "view", persona: "persona", settings: "personality", setting: "personality", feelings: "core", feeling: "core", emotions: "core", memory: "vault", memories: "vault", hub: "hub", dashboard: "hub", analysis: "hub", map: "hub", world: "hub", brain: "brain", studio: "studio" };
+const PLACES = { chat: "view", view: "view", persona: "persona", settings: "personality", setting: "personality", feelings: "core", feeling: "core", emotions: "core", memory: "vault", memories: "vault", hub: "hub", dashboard: "hub", analysis: "hub", map: "hub", world: "hub", calendar: "hub", navigation: "hub", messages: "view", system: "personality", yourself: "personality", brain: "brain", studio: "studio" };
 const Studio = {
   el: null, timer: 0,
   show(title, text) {
@@ -4122,46 +4123,6 @@ Places.card();
 /* =====================================================================
    Round E: the panel wall, map zoom by place name, exact location, calendar, app lock, calls
    ===================================================================== */
-const Wall = {
-  el: null, timer: 0,
-  isOpen() { return !!(this.el && this.el.classList.contains("open")); },
-  make() {
-    if (this.el) return; const w = document.createElement("div"); w.id = "wall"; w.setAttribute("aria-hidden", "true"); document.body.appendChild(w); this.el = w;
-  },
-  tiles() {
-    const f = (state.facts || []).length, dr = (typeof drawers === "function" ? drawers() : []), used = dr.filter ? dr.filter(d => d.items ? d.items.length : d.n).length : 0;
-    const last = (Live.log[Live.log.length - 1] || {}).text || "She is quiet and listening.";
-    const pl = Places.list().length, au = Auto.list().length, on = (() => { try { return window.DummyApp && DummyApp.voiceOn && DummyApp.voiceOn() ? "voice on" : "voice off"; } catch (e) { return "voice off"; } })();
-    return [
-      ["Persona", "persona", String(state.soul || "").replace(/\s+/g, " ").slice(0, 110) + "…", "Who she is"],
-      ["Settings", "settings", on + " · " + (navigator.onLine ? "online" : "offline"), "Keys, voice, powers"],
-      ["Memory", "memory", f + " notes kept", "What she remembers"],
-      ["Hub", "hub", pl + " places · " + au + " automations", "Your real numbers and map"],
-      ["Brain", "brain", last.slice(0, 80), "Her live thinking"],
-      ["Studio", "studio", Studio.isOpen() ? "A piece is open" : "Empty. Ask her to write you something.", "Her own workshop"]
-    ];
-  },
-  fill() {
-    this.make(); this.el.replaceChildren();
-    const head = document.createElement("div"); head.className = "wh"; const h = document.createElement("span"); h.textContent = "ALL PANELS · LIVE"; const x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Close"); x.onclick = () => Wall.hide(); head.append(h, x); this.el.appendChild(head);
-    const g = document.createElement("div"); g.className = "wg";
-    for (const [n, key, line, sub] of this.tiles()) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "wt";
-      const a = document.createElement("b"); a.textContent = n.toUpperCase(); const s = document.createElement("i"); s.textContent = sub; const l = document.createElement("span"); l.textContent = line;
-      b.append(a, s, l);
-      b.onclick = () => { if (key === "studio") { Wall.hide(); if (!Studio.show) return; try { Studio.show("From Buddy", "Ask me to write you something and it will appear here."); } catch (e) {} } else { Wall.hide(); Ctl.open(key); } };
-      g.appendChild(b);
-    }
-    this.el.appendChild(g);
-  },
-  show() { try { Ctl.closeAll(); } catch (e) {} this.fill(); this.el.classList.add("open"); this.el.setAttribute("aria-hidden", "false"); clearInterval(this.timer); this.timer = setInterval(() => { if (this.isOpen()) this.fill(); }, 4000); try { Mini.sync(); Live.push("plan", "showing all panels"); } catch (e) {} },
-  hide() { if (!this.el) return; clearInterval(this.timer); this.el.classList.remove("open"); this.el.setAttribute("aria-hidden", "true"); try { Mini.sync(); } catch (e) {} },
-  hideNow() { this.hide(); }
-};
-window.Wall = Wall;
-{ const wc = document.createElement("style");
-  wc.textContent = "#wall{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 14px 14px;background:rgba(2,10,14,.92);backdrop-filter:blur(8px)}#wall.open{display:flex}#wall .wh{display:flex;justify-content:space-between;align-items:center;font:700 12px Orbitron,sans-serif;letter-spacing:.2em;color:#9fe8f8;padding:6px 6px 12px}#wall .wh button{width:34px;height:34px;border-radius:50%;border:1px solid #3fd0ea66;background:#0006;color:#bff3ff}#wall .wg{flex:1;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(120px,190px);align-content:start;gap:12px;min-height:0}@media (orientation:landscape){#wall .wg{grid-template-columns:repeat(3,1fr)}}#wall .wt{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px;border-radius:20px;border:1px solid #3fd0ea55;background:linear-gradient(160deg,rgba(14,52,66,.7),rgba(4,20,28,.8));box-shadow:0 0 22px #3fd0ea22 inset;color:#d9f4fb;overflow:hidden;cursor:pointer}#wall .wt b{font:700 13px Orbitron,sans-serif;letter-spacing:.16em;color:#bff3ff}#wall .wt i{font:italic 11px var(--mono,monospace);color:#7fb8c8;font-style:normal;opacity:.8}#wall .wt span{font-size:13px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}";
-  document.head.appendChild(wc); }
 
 // the map by name: "zoom Paris", "where is Durban", "show Tokyo on the map"
 MapLayer.find = function (q) {
@@ -4203,4 +4164,292 @@ window.dummyCallEnded = function (secs) {
 };
 { const de = window.dummyEar; window.dummyEar = function (st) { const r = de && de.apply(this, arguments); if (st === "wake" && window.__inCall) { try { DummyApp.endCall(); } catch (e) {} window.__inCall = false; } return r; }; }
 </script>
+<script>
+/* =====================================================================
+   Round F: the live HUD around her orb, the 3D studio, her own app knowledge, call awareness
+   ===================================================================== */
+(function () {
+const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const PH2 = () => { try { return window.DummyApp || null; } catch (e) { return null; } };
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+/* ---------- the HUD ---------- */
+const HUD = {
+  root: null, refs: {}, want: lsGet("dummy:hud", "1") !== "0", lastMap: 0, lastNote: 0, lvl: 0, notif: null, tick: 0,
+  visible() { try { return this.want && !anyPanelOpen() && !document.hidden; } catch (e) { return this.want; } },
+  set(v) { this.want = !!v; lsSet("dummy:hud", v ? "1" : "0"); this.sync(); if (v) this.update(true); },
+  isOn() { return this.want; },
+  sync() { if (!this.root) return; const on = this.visible(); this.root.classList.toggle("on", on); this.root.setAttribute("aria-hidden", on ? "false" : "true"); document.body.classList.toggle("hudOn", on); },
+  panel(k, no, title, go) {
+    const p = el("section", "hp hp-" + k); p.dataset.k = k; p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-label", title);
+    const h = el("header"); h.append(el("i", "", no), el("b", "", title), el("u")); const b = el("div", "bd"); p.append(h, b, el("em", "sc"), el("s", "c1"), el("s", "c2"));
+    p.onclick = go; p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+    this.refs[k] = b; return p;
+  },
+  row(parent, label) { const r = el("div", "rw"); const l = el("span", "", label), v = el("b", "", "—"); r.append(l, v); parent.append(r); return v; },
+  build() {
+    if (this.root) return; const lay = $("#layout"); if (!lay) return;
+    const r = el("div"); r.id = "hud"; r.setAttribute("aria-hidden", "true");
+    const hub = () => Ctl.open("hub"), brain = () => Ctl.open("brain");
+    const sys = this.panel("sys", "01", "SYSTEM STATUS", hub), env = this.panel("env", "02", "ENVIRONMENT", () => { try { wxRefresh(); } catch (e) {} }),
+      com = this.panel("com", "03", "COMMUNICATIONS", () => Ctl.open("chat")), loc = this.panel("loc", "04", "LOCATION", hub),
+      mis = this.panel("mis", "05", "MISSION · TODAY", hub), vox = this.panel("vox", "06", "VOICE · MIND", brain);
+    // SYSTEM
+    { const b = this.refs.sys; const g = el("div", "gauge"); const gi = el("i"); g.append(gi); this.refs.gaugeFill = gi; b.append(el("div", "gl", "ENERGY"), g);
+      this.v = { en: this.row(b, "Energy"), left: this.row(b, "Replies left"), wait: this.row(b, "Last wait"), bat: this.row(b, "Battery"), net: this.row(b, "Network") }; }
+    // ENVIRONMENT
+    { const b = this.refs.env; const w = el("div", "wxbig"); this.refs.wx = w; b.append(w); this.v.day = this.row(b, "Day"); this.v.clock = this.row(b, "Time"); }
+    // COMMS
+    { const b = this.refs.com; const n = el("div", "msgbig", "All quiet."); const s = el("div", "msgsub", ""); this.refs.msg = n; this.refs.msgsub = s; b.append(n, s); this.v.callst = this.row(b, "Calls"); }
+    // LOCATION
+    { const b = this.refs.loc; const cv = el("canvas"); cv.className = "mm"; this.refs.mm = cv; b.append(cv); const t = el("div", "mmt", "LOCATING…"); this.refs.mmt = t; b.append(t); }
+    // MISSION
+    { const b = this.refs.mis; const l = el("div", "mlist"); this.refs.mlist = l; b.append(l); this.v.auto = this.row(b, "Automations"); this.v.places = this.row(b, "Places pinned"); }
+    // VOICE
+    { const b = this.refs.vox; const cv = el("canvas"); cv.className = "wv"; this.refs.wv = cv; b.append(cv); this.v.mode = this.row(b, "State"); this.v.th = this.row(b, "Thoughts today"); }
+    const nav = el("nav", "hnav");
+    for (const [g, n, f] of [["◎", "Navigation", hub], ["✵", "Analysis", brain], ["▦", "Calendar", () => { Ctl.open("hub"); setTimeout(() => { try { const b = [...document.querySelectorAll("#hubGrid .hc")].find(x => /reminders/i.test(x.textContent)); b && b.click(); } catch (e) {} }, 350); }],
+      ["✉", "Messages", () => Ctl.open("chat")], ["⚙", "System", () => Ctl.open("settings")]]) {
+      const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("span", "hg", g), el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
+    }
+    const tl = el("div", "hcol hl"), tr = el("div", "hcol hr");
+    tl.append(sys, env, com); tr.append(loc, mis, vox); r.append(tl, tr, nav);
+    lay.appendChild(r); this.root = r;
+    this.wvAnim();
+    new MutationObserver(() => this.sync()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
+    setInterval(() => this.sync(), 500); setInterval(() => this.update(false), 2000);
+    window.addEventListener("resize", () => { this.lastMap = 0; });
+    this.sync(); this.update(true);
+  },
+  weather() { const w = $("#wx"); const t = this.refs.wx; if (!t) return; if (w && !w.hidden && w.innerHTML) { if (t.dataset.h !== w.innerHTML) { t.innerHTML = w.innerHTML; t.dataset.h = w.innerHTML; } } else if (!t.dataset.h) t.textContent = "no weather yet"; },
+  update(force) {
+    if (!this.root || (!force && !this.visible())) return;
+    const v = this.v; let d = []; try { d = hubData(); } catch (e) {}
+    const get = n => { const r = d.find(x => x[0] === n); return r ? r[1] : "—"; };
+    let en = 0; try { en = Math.max(0, Math.min(100, parseFloat(Energy.real()) || 0)); } catch (e) {}
+    v.en.textContent = en + "%"; this.refs.gaugeFill.style.width = en + "%"; this.refs.gaugeFill.className = en < 20 ? "lo" : "";
+    v.left.textContent = get("Replies left"); v.wait.textContent = get("Last wait"); v.bat.textContent = get("Battery"); v.net.textContent = navigator.onLine ? "online" : "offline";
+    this.weather(); const n = new Date(); v.day.textContent = n.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }); v.clock.textContent = n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    // comms: the last thing in his notification bar
+    if (Date.now() - this.lastNote > 6000) { this.lastNote = Date.now(); try { const P = PH2(); const l = P && P.notifs ? JSON.parse(P.notifs() || "[]") : []; const x = l[0]; this.notif = x || null; } catch (e) { this.notif = null; } }
+    const x = this.notif; this.refs.msg.textContent = x ? String(x.title || x.app || "New").slice(0, 34) : "All quiet."; this.refs.msgsub.textContent = x ? String(x.text || x.app || "").slice(0, 70) : "No new notifications.";
+    v.callst.textContent = window.__inCall ? "ON A CALL" : "ready";
+    // mission
+    const L = this.refs.mlist; L.replaceChildren(); let items = [];
+    try { for (const a of userAlarms()) items.push({ at: a.at || 0, t: a.text || a.label || "reminder" }); } catch (e) {}
+    try { const P = PH2(); if (P && P.calendar) for (const e of JSON.parse(P.calendar() || "[]")) items.push({ at: e.at, t: e.title || e.name || "event", cal: 1 }); } catch (e) {}
+    items = items.filter(i => i.at > Date.now() - 36e5).sort((a, b) => a.at - b.at).slice(0, 3);
+    if (!items.length) L.append(el("div", "none", "Nothing planned. Ask me to remember something."));
+    for (const i of items) { const r = el("div", "mi"); r.append(el("time", "", new Date(i.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })), el("span", "", String(i.t).slice(0, 40))); L.append(r); }
+    try { v.auto.textContent = Auto.list().length; v.places.textContent = Places.list().length; } catch (e) {}
+    v.mode.textContent = (($("#modeLabel") || {}).textContent || "resting").toUpperCase(); v.th.textContent = get("Thoughts today");
+    this.map(force);
+  },
+  here() { try { const g = JSON.parse(lsGet("dummy:gps", "null")); if (g && g.lat != null) return { lat: g.lat, lon: g.lon, exact: 1 }; } catch (e) {} try { const w = JSON.parse(lsGet("dummy:wxplace", "null")); if (w && w.lat != null) return { lat: w.lat, lon: w.lon }; } catch (e) {} return { lat: -25.54, lon: 26.08 }; },
+  map(force) {
+    if (!force && Date.now() - this.lastMap < 8000) return; this.lastMap = Date.now();
+    const c = this.refs.mm; if (!c || !c.clientWidth) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const x = c.getContext("2d"), h = this.here(), cc = (h.lon + 180) * 2, cr = (90 - h.lat) * 2, px = W / 34;
+    x.clearRect(0, 0, W, H); const X = q => W / 2 + (q - cc) * px, Y = q => H / 2 + (q - cr) * px;
+    x.strokeStyle = "rgba(96,213,242,.10)"; x.lineWidth = 1; for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(W * i / 6, 0); x.lineTo(W * i / 6, H); x.stroke(); x.beginPath(); x.moveTo(0, H * i / 6); x.lineTo(W, H * i / 6); x.stroke(); }
+    try { MapLayer.draw(x, X, Y, dpr, W, H, 2.2, { c0: cc - W / 2 / px, c1: cc + W / 2 / px, r0: cr - H / 2 / px, r1: cr + H / 2 / px }); } catch (e) {}
+    const ph = (Date.now() % 2000) / 2000; x.strokeStyle = "rgba(255,190,70," + (0.9 - ph * 0.9) + ")"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(W / 2, H / 2, (5 + ph * 22) * dpr, 0, 6.3); x.stroke();
+    x.fillStyle = "#ffbe46"; x.shadowColor = "#ffbe46"; x.shadowBlur = 12 * dpr; x.beginPath(); x.arc(W / 2, H / 2, 4.5 * dpr, 0, 6.3); x.fill(); x.shadowBlur = 0;
+    this.refs.mmt.textContent = "YOU · " + Math.abs(h.lat).toFixed(2) + "°" + (h.lat < 0 ? "S" : "N") + " " + Math.abs(h.lon).toFixed(2) + "°" + (h.lon < 0 ? "W" : "E") + (h.exact ? " · EXACT" : "");
+  },
+  wvAnim() {
+    const c = this.refs.wv, self = this; let t = 0;
+    const lv = window.dummyLevel; window.dummyLevel = function (q) { self.lvl = Math.max(self.lvl, +q || 0); return lv && lv.apply(this, arguments); };
+    const loop = () => {
+      requestAnimationFrame(loop); if (!self.root.classList.contains("on") || !c.clientWidth) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      const x = c.getContext("2d"); x.clearRect(0, 0, W, H); t += 0.06; self.lvl *= 0.92;
+      const m = (($("#modeLabel") || {}).textContent || "").toLowerCase(), base = /speak|talk/.test(m) ? 0.55 : /think/.test(m) ? 0.3 : /hear|listen/.test(m) ? 0.4 : 0.12, amp = Math.min(1, base + self.lvl * 2.2);
+      const N = Math.max(18, Math.floor(W / (6 * dpr)));
+      for (let i = 0; i < N; i++) { const u = i / (N - 1), env = Math.sin(u * Math.PI), hh = (0.12 + 0.88 * Math.abs(Math.sin(u * 9 + t * 2.2) * Math.cos(u * 4 - t))) * amp * env * H * 0.9 + 2 * dpr; x.fillStyle = "rgba(" + (96 + u * 120 | 0) + ",213,242," + (0.45 + 0.5 * env) + ")"; x.fillRect(u * W, H / 2 - hh / 2, Math.max(2, W / N * 0.55), hh); }
+    };
+    loop();
+  }
+};
+window.HUD = HUD;
+
+/* ---------- old wall is gone: "open the panels" now means the HUD ---------- */
+window.Wall = { isOpen() { return false; }, show() { Ctl.openAll(); }, hide() {}, hideNow() {} };
+Ctl.openAll = function () { try { if (anyPanelOpen()) Ctl.closeAll(); } catch (e) {} HUD.set(true); return true; };
+const _fu = Ctl.fromUser.bind(Ctl);
+Ctl.fromUser = function (text) {
+  const s = String(text || "").toLowerCase().trim();
+  if (/\b(hide|close|remove|put away|turn off|get rid of|take away)\b[^.!?]{0,24}\b(the |these |all |my )?(panels?|hud|dashboard panels)\b/.test(s)) { HUD.set(false); return "close"; }
+  if (/\b(let'?s see how you work|how do you work|open yourself|show yourself|your settings|open settings|show settings|open your settings|see your settings|enter yourself|your system)\b/.test(s)) { this.open("settings"); return "open"; }
+  if (/^(please |buddy |dummy |hey )*(open|show|pull up|bring up|go to|let me see|take me to)( me)?( the| my| her| your)? (map|world map|navigation)( panel)?$/.test(s)) { this.open("hub"); return "open"; }
+  return _fu(text);
+};
+// the panel opener also reaches the cards behind the hex buttons
+const _open = Ctl.open.bind(Ctl); Ctl.open = function (n) { const q = String(n || "").toLowerCase().trim(); if (q === "navigation") return _open("hub"); return _open(q); };
+
+/* ---------- the style ---------- */
+const css = document.createElement("style");
+css.textContent = `
+.tile[data-panel=persona],.tile[data-panel=personality],.tile[data-panel=core]{display:none!important}
+#hud{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s;display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.15fr) minmax(150px,1fr);grid-template-rows:1fr auto;gap:10px;padding:6px 4px 8px}
+#hud.on{opacity:1;visibility:visible}
+#hud .hcol{display:flex;flex-direction:column;gap:12px;justify-content:space-evenly;min-height:0;min-width:0}
+#hud .hl{grid-column:1;grid-row:1}#hud .hr{grid-column:3;grid-row:1}
+#hud .hnav{grid-column:1/4;grid-row:2;display:flex;justify-content:center;gap:clamp(8px,3vw,26px);pointer-events:none}
+.hp{position:relative;pointer-events:auto;cursor:pointer;color:#cdf6ff;font:500 12px/1.35 var(--mono,monospace);padding:9px 12px 10px;min-height:0;background:linear-gradient(155deg,rgba(14,52,66,.62),rgba(4,18,26,.55) 60%,rgba(10,40,52,.5));backdrop-filter:blur(7px) saturate(1.3);border:1px solid rgba(96,213,242,.34);clip-path:polygon(0 12px,12px 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 12px));box-shadow:inset 0 0 26px rgba(70,200,240,.10);animation:hpIn .8s cubic-bezier(.2,.9,.3,1) both;transition:border-color .3s,transform .3s,box-shadow .3s}
+.hp:nth-child(2){animation-delay:.12s}.hp:nth-child(3){animation-delay:.24s}
+.hp:hover,.hp:focus-visible{border-color:#9ff0ff;transform:translateY(-2px);outline:none;box-shadow:inset 0 0 34px rgba(90,220,255,.22),0 0 22px rgba(70,200,240,.25)}
+.hp header{display:flex;align-items:center;gap:8px;margin-bottom:6px;font:700 9.5px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#8fe7ff}
+.hp header i{font-style:normal;color:#ffbe46;border:1px solid #ffbe4666;padding:0 4px;border-radius:2px;letter-spacing:.05em}
+.hp header u{flex:1;height:1px;background:linear-gradient(90deg,#60d5f2aa,transparent)}
+.hp .rw{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed rgba(96,213,242,.14);font-size:11px}
+.hp .rw span{color:#7fb9c8}.hp .rw b{color:#eafcff;font-weight:700;text-align:right}
+.hp .sc{position:absolute;left:0;right:0;top:0;height:30%;background:linear-gradient(180deg,transparent,rgba(120,235,255,.10),transparent);animation:hpScan 5.5s linear infinite;pointer-events:none}
+.hp .c1,.hp .c2{position:absolute;width:10px;height:10px;border:2px solid #60d5f2;pointer-events:none}.hp .c1{left:3px;bottom:3px;border-right:0;border-top:0}.hp .c2{right:3px;bottom:3px;border-left:0;border-top:0}
+.gl{font:700 9px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#7fb9c8;margin-bottom:3px}
+.gauge{height:9px;border:1px solid #60d5f299;border-radius:2px;padding:1px;margin-bottom:6px;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(96,213,242,.12) 9px 10px)}
+.gauge i{display:block;height:100%;background:linear-gradient(90deg,#1b8fb0,#7ff0ff);box-shadow:0 0 10px #55d8f5;transition:width 1s ease}.gauge i.lo{background:linear-gradient(90deg,#b0501b,#ffbe46);box-shadow:0 0 10px #ffa23a}
+.wxbig{display:flex;align-items:center;gap:8px;min-height:50px;font:700 22px Orbitron,var(--mono,monospace);color:#fff}.wxbig svg{width:46px;height:46px;flex:none;filter:drop-shadow(0 0 6px #4ccbe8)}.wxbig small{display:block;font:500 10px var(--mono,monospace);color:#8fe7ff;letter-spacing:.12em;text-transform:uppercase}
+.msgbig{font:700 14px Orbitron,var(--mono,monospace);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}.msgsub{color:#9ccbd8;font-size:11px;min-height:30px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mm{width:100%;height:clamp(78px,15vh,150px);display:block;border:1px solid rgba(96,213,242,.2);background:rgba(2,14,20,.6)}.mmt{font:600 9px Orbitron,var(--mono,monospace);letter-spacing:.14em;color:#ffbe46;margin-top:4px}
+.mlist{min-height:48px}.mi{display:flex;gap:8px;padding:2px 0;font-size:11px}.mi time{color:#ffbe46;flex:none;font-weight:700}.mi span{color:#eafcff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.none{color:#7fb9c8;font-size:11px;padding:4px 0}
+.wv{width:100%;height:46px;display:block;margin-bottom:4px}
+.hx{pointer-events:auto;cursor:pointer;width:clamp(50px,min(9vw,10.5vh),78px);aspect-ratio:1/1.12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#bff3ff;border:0;background:linear-gradient(160deg,rgba(40,150,185,.55),rgba(6,32,44,.8));clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:transform .25s,filter .25s;position:relative}
+.hx:hover,.hx:focus-visible{transform:translateY(-4px) scale(1.06);filter:drop-shadow(0 0 10px #66e0ff) brightness(1.2);outline:none}
+.hx .hg{font-size:20px;line-height:1;text-shadow:0 0 10px #55d8f5}.hx small{font:600 8px Orbitron,var(--mono,monospace);letter-spacing:.06em;color:#ffffffcc}
+@keyframes hpIn{from{opacity:0;transform:translateX(var(--fx,-24px)) scale(.96)}to{opacity:1;transform:none}}
+@keyframes hpScan{from{top:-30%}to{top:110%}}
+#hud .hr .hp{--fx:24px}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+ #hud{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto;gap:8px;padding:2px 0 6px}
+ #hud .hcol{display:contents}
+ #hud .hp-sys{grid-column:1;grid-row:1}#hud .hp-env{grid-column:2;grid-row:1}
+ #hud .hp-com{grid-column:1;grid-row:3}#hud .hp-loc{grid-column:2;grid-row:3}
+ #hud .hp-mis{grid-column:1;grid-row:4}#hud .hp-vox{grid-column:2;grid-row:4}
+ #hud .hnav{grid-column:1/3;grid-row:5}
+ #hud{grid-template-rows:auto 1fr auto auto auto}
+ .hp{padding:7px 9px 8px;font-size:11px}.mm{height:68px}.wv{height:34px}.mlist{min-height:34px}.msgsub{min-height:26px}.wxbig{min-height:40px;font-size:18px}.wxbig svg{width:36px;height:36px}
+}
+@media(max-width:760px) and (max-height:760px){.hp-com,.hp-vox{display:none}}
+/* the old round blue ball becomes a hexagon core badge */
+#miniOrb{border-radius:0!important;border:0!important;width:48px!important;height:54px!important;background:linear-gradient(160deg,#58d6f5,#0d4a60 75%)!important;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);box-shadow:none!important;animation:none!important;display:flex;align-items:center;justify-content:center}
+#miniOrb.on{animation:none!important;filter:drop-shadow(0 0 8px #55d8f5)}
+#miniOrb i{display:none!important}
+#miniOrb:after{content:"B";font:800 20px Orbitron,sans-serif;color:#021a22;text-shadow:0 0 6px #d9fbff}
+body.hudOn #miniOrb,body.hudOn #modeLabel,body.hudOn #proc{display:none!important}
+/* studio 3D */
+#studio.m3d #studioBody,#studio.m3d .pgbar{display:none!important}
+#studio3d{display:none;flex:1;min-height:0;flex-direction:column;gap:8px}#studio.m3d #studio3d{display:flex}
+#studio3d canvas{flex:1;min-height:0;width:100%;touch-action:none;cursor:grab;border:1px solid rgba(96,213,242,.25);background:radial-gradient(ellipse at 50% 70%,rgba(20,80,100,.45),rgba(2,8,12,.9) 70%)}
+#studio3d .sb{display:flex;gap:8px;align-items:center;font:600 10px Orbitron,var(--mono,monospace);letter-spacing:.14em;color:#8fe7ff;flex-wrap:wrap}
+#studio3d .sb button{pointer-events:auto;background:rgba(10,44,58,.8);color:#d9fbff;border:1px solid #60d5f2aa;padding:6px 12px;font:600 10px Orbitron,var(--mono,monospace);letter-spacing:.12em;cursor:pointer}
+#studio3d .sb span{flex:1;text-align:right;color:#ffbe46}
+`;
+document.head.appendChild(css);
+
+/* ---------- the 3D studio: she writes parts, the page draws and spins them ---------- */
+const NAMED = { red: "#e5484d", green: "#3fb950", blue: "#3b82f6", yellow: "#ffd23f", orange: "#ff8a3d", purple: "#9b5de5", pink: "#ff7eb6", white: "#f2f6f8", black: "#20262b", gray: "#8b98a3", grey: "#8b98a3", brown: "#8a5a3c", gold: "#e6b422", cyan: "#3ed6f0", teal: "#2aa6a0", silver: "#c3ccd3", sand: "#d9c28b", sky: "#7cc4f5" };
+const S3 = {
+  parts: [], yaw: 0.7, pitch: 0.38, zoom: 1, spin: true, drag: null, raf: 0, cv: null, title: "",
+  hex(c) { c = String(c || "").toLowerCase().trim(); if (NAMED[c]) c = NAMED[c]; if (/^#[0-9a-f]{3}$/.test(c)) c = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; return /^#[0-9a-f]{6}$/.test(c) ? c : "#9bd8e8"; },
+  parse(dsl) {
+    const out = [];
+    for (const raw of String(dsl || "").split(/[;\n]+/)) {
+      const t = raw.trim().split(/[\s,]+/).filter(Boolean); if (t.length < 2) continue;
+      const kind = t[0].toLowerCase().replace(/s$/, ""); if (!/^(box|cube|sphere|ball|cylinder|cone|torus|ring|pyramid|plane)$/.test(kind)) continue;
+      const nums = [], rest = []; for (const w of t.slice(1)) (isNaN(+w) || /^#/.test(w) ? rest : nums).push(w);
+      const n = i => (isFinite(nums[i]) ? +nums[i] : 0); const col = this.hex(rest[0] || "");
+      let sx = n(3) || 1, sy = nums.length > 4 ? n(4) || sx : sx, sz = nums.length > 5 ? n(5) || sx : sx;
+      out.push({ k: kind === "cube" ? "box" : kind === "ball" ? "sphere" : kind === "ring" ? "torus" : kind, x: n(0), y: n(1), z: n(2), sx, sy, sz, col, rx: n(6), ry: n(7), rz: n(8) });
+      if (out.length >= 70) break;
+    }
+    return out;
+  },
+  faces(p) {                                                       // each face is a list of points, centred on the part
+    const F = [], sx = p.sx, sy = p.sy, sz = p.sz, N = 14;
+    const quad = (a, b, c, d) => F.push([a, b, c, d]);
+    if (p.k === "box") { const x = sx / 2, y = sy / 2, z = sz / 2, v = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
+      for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]]) quad(v[f[0]], v[f[1]], v[f[2]], v[f[3]]); }
+    else if (p.k === "plane") { const x = sx / 2, z = sz / 2; quad([-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z]); }
+    else if (p.k === "sphere") { const La = 9, Lo = N, P = (i, j) => { const a = Math.PI * i / La - Math.PI / 2, b = 2 * Math.PI * j / Lo; return [Math.cos(a) * Math.cos(b) * sx, Math.sin(a) * sy, Math.cos(a) * Math.sin(b) * sz]; };
+      for (let i = 0; i < La; i++) for (let j = 0; j < Lo; j++) quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); }
+    else if (p.k === "cylinder" || p.k === "cone") { const top = p.k === "cone" ? 0 : 1, h = sy / 2, P = (j, y, r) => [Math.cos(2 * Math.PI * j / N) * sx * r, y, Math.sin(2 * Math.PI * j / N) * sz * r];
+      for (let j = 0; j < N; j++) quad(P(j, -h, 1), P(j + 1, -h, 1), P(j + 1, h, top), P(j, h, top));
+      F.push(Array.from({ length: N }, (_, j) => P(j, -h, 1))); if (top) F.push(Array.from({ length: N }, (_, j) => P(j, h, 1))); }
+    else if (p.k === "torus") { const R = sx, r = Math.min(sy, R * 0.9) * 0.5 + 0.0001, A = 16, B = 9, P = (i, j) => { const u = 2 * Math.PI * i / A, v = 2 * Math.PI * j / B; return [(R + r * Math.cos(v)) * Math.cos(u), r * Math.sin(v), (R + r * Math.cos(v)) * Math.sin(u)]; };
+      for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); }
+    else if (p.k === "pyramid") { const x = sx / 2, z = sz / 2, h = sy / 2, a = [-x, -h, -z], b = [x, -h, -z], c = [x, -h, z], d = [-x, -h, z], t = [0, h, 0]; quad(a, b, c, d); F.push([a, b, t], [b, c, t], [c, d, t], [d, a, t]); }
+    const cx = Math.cos(p.rx * Math.PI / 180), sxn = Math.sin(p.rx * Math.PI / 180), cy = Math.cos(p.ry * Math.PI / 180), syn = Math.sin(p.ry * Math.PI / 180), cz = Math.cos(p.rz * Math.PI / 180), szn = Math.sin(p.rz * Math.PI / 180);
+    return F.map(f => f.map(([x, y, z]) => { let a = x * cz - y * szn, b = x * szn + y * cz; x = a; y = b; b = y * cx - z * sxn; a = y * sxn + z * cx; y = b; z = a; a = x * cy + z * syn; b = -x * syn + z * cy; return [a + p.x, y + p.y, b + p.z]; }));
+  },
+  build(dsl) { this.parts = this.parse(dsl); this.mesh = []; let r = 0.01; for (const p of this.parts) { for (const f of this.faces(p)) { for (const q of f) r = Math.max(r, Math.hypot(q[0], q[1], q[2])); this.mesh.push({ f, c: p.col }); } } this.rad = r; const out = []; for (const m of this.mesh) { if (m.f.length !== 4) { out.push(m); continue; } const f = m.f, e = Math.max(Math.hypot(f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]), Math.hypot(f[3][0] - f[0][0], f[3][1] - f[0][1], f[3][2] - f[0][2])), n = Math.max(1, Math.min(6, Math.ceil(e / (r * 0.3)))); if (n === 1) { out.push(m); continue; } const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], P = (i, j) => L(L(f[0], f[1], i / n), L(f[3], f[2], i / n), j / n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push({ f: [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], c: m.c }); } this.mesh = out; return this.parts.length; },
+  shade(hex, l) { const n = parseInt(hex.slice(1), 16), k = 0.28 + 0.72 * l; return "rgb(" + Math.min(255, (n >> 16) * k + 14 | 0) + "," + Math.min(255, (n >> 8 & 255) * k + 14 | 0) + "," + Math.min(255, (n & 255) * k + 18 | 0) + ")"; },
+  draw() {
+    const c = this.cv; if (!c || !c.clientWidth) return; const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext("2d"); x.clearRect(0, 0, W, H);
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sc = Math.min(W, H) * 0.36 / this.rad * this.zoom, cam = 4 * this.rad;
+    const T = ([a, b, z]) => { const x1 = a * cy + z * sy, z1 = -a * sy + z * cy, y2 = b * cp + z1 * sp, z2 = -b * sp + z1 * cp, k = cam / (cam + z2); return [W / 2 + x1 * sc * k, H * 0.52 - y2 * sc * k, z2]; };
+    // floor ring and grid
+    x.strokeStyle = "rgba(96,213,242,.18)"; x.lineWidth = dpr; const gy = -this.rad * 0.0; for (let i = -4; i <= 4; i++) { const a = T([i * this.rad / 2, this.floor(), -2 * this.rad]), b = T([i * this.rad / 2, this.floor(), 2 * this.rad]); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); const c1 = T([-2 * this.rad, this.floor(), i * this.rad / 2]), d1 = T([2 * this.rad, this.floor(), i * this.rad / 2]); x.beginPath(); x.moveTo(c1[0], c1[1]); x.lineTo(d1[0], d1[1]); x.stroke(); }
+    const L = [0.45, 0.8, 0.4], ln = Math.hypot(...L), polys = [];
+    for (const m of this.mesh) {
+      const pts = m.f.map(T); let z = 0; for (const q of pts) z += q[2]; z /= pts.length;
+      const a = m.f[0], b = m.f[1], d = m.f[m.f.length - 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const rx = nx * cy + nz * sy, rz0 = -nx * sy + nz * cy, ry = ny * cp + rz0 * sp, rz = -ny * sp + rz0 * cp;       // normal in camera space
+      polys.push({ pts, z, l: Math.abs(rx * L[0] / ln + ry * L[1] / ln - rz * L[2] / ln), c: m.c });
+    }
+    polys.sort((p, q) => q.z - p.z);
+    for (const p of polys) { x.beginPath(); p.pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); const col = this.shade(p.c, Math.min(1, p.l)); x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 1 * dpr; x.fill(); x.stroke(); }
+  },
+  floor() { let m = 1e9; for (const f of this.mesh) for (const q of f.f) m = Math.min(m, q[1]); return isFinite(m) ? m : 0; },
+  loop() { cancelAnimationFrame(this.raf); const go = () => { this.raf = requestAnimationFrame(go); if (!Studio.isOpen() || !$("#studio").classList.contains("m3d")) return; if (this.spin && !this.drag) this.yaw += 0.008; this.draw(); }; go(); },
+  mount() {
+    if (this.cv) return; const s = $("#studio"), w = el("div"); w.id = "studio3d"; const cv = el("canvas"); const bar = el("div", "sb"); const b1 = el("button", "", "SPIN"), b2 = el("button", "", "RESET"), info = el("span", "", ""); b1.type = b2.type = "button"; bar.append(b1, b2, info); w.append(cv, bar); s.append(w); this.cv = cv; this.info = info;
+    b1.onclick = () => { this.spin = !this.spin; b1.textContent = this.spin ? "SPIN" : "SPIN OFF"; }; b2.onclick = () => { this.yaw = 0.7; this.pitch = 0.38; this.zoom = 1; };
+    const pts = new Map(); let last = 0;
+    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); this.drag = 1; });
+    cv.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); if (pts.size === 2) { const ks = [...pts.keys()], a = pts.get(ks[0]), b = pts.get(ks[1]), d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const a2 = pts.get(ks[0]), b2_ = pts.get(ks[1]), d1 = Math.hypot(a2[0] - b2_[0], a2[1] - b2_[1]); if (d0) this.zoom = Math.max(0.3, Math.min(4, this.zoom * d1 / d0)); return; } this.yaw += (e.clientX - o[0]) * 0.01; this.pitch = Math.max(-1.2, Math.min(1.3, this.pitch + (e.clientY - o[1]) * 0.01)); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+    const up = e => { pts.delete(e.pointerId); if (!pts.size) this.drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    cv.addEventListener("wheel", e => { e.preventDefault(); this.zoom = Math.max(0.3, Math.min(4, this.zoom * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: false });
+    this.loop();
+  },
+  show(title, dsl) {
+    const n = this.build(dsl); if (!n) return 0; this.mount(); this.title = title; this.yaw = 0.7; this.pitch = 0.38; this.zoom = 1; this.spin = true;
+    const s = $("#studio"); Studio.show(title || "Built by Buddy", " "); s.classList.add("m3d"); this.info.textContent = n + " PARTS · DRAG TO TURN · PINCH TO ZOOM"; return n;
+  }
+};
+const _sShow = Studio.show.bind(Studio); Studio.show = function (t, x) { if (x !== " ") { const s = $("#studio"); s && s.classList.remove("m3d"); } return _sShow(t, x); };
+Studio.model = (t, d) => S3.show(t, d); window.S3 = S3;
+
+/* ---------- her tags: [[build: title | parts]] and [[endcall]] ---------- */
+const _take = window.takeActions;
+window.takeActions = function (reply) {
+  let s = String(reply || ""), extra = [];
+  s = s.replace(/\[\[\s*build\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["build", v]); return ""; });
+  s = s.replace(/\[\[\s*endcall\s*\]\]/gi, () => { extra.push(["endcall", ""]); return ""; });
+  for (const [k, v] of extra) {
+    try {
+      if (k === "build") { const q = v.split("|"); const title = q.length > 1 ? q.shift().trim() : "Built by Buddy"; const n = S3.show(title, q.join("|")); try { Act.add("built " + title + " (" + n + " parts)"); Live.push("say", "building " + title + " in my studio"); } catch (e) {} }
+      else if (k === "endcall") { if (window.__inCall && PH2() && PH2().endCall) { setTimeout(() => { try { PH2().endCall(); } catch (e) {} }, 1800); Act.add("ended the call"); } }
+    } catch (e) {}
+  }
+  return _take.call(this, s);
+};
+
+/* ---------- she knows her own app, and she knows when she is on a call ---------- */
+window.roundFNote = function () {
+  let o = "\n\nYOUR OWN APP (know it by heart; he may ask about any part of it): The main screen is YOU: your orb sits in the middle and six live glass panels stand around you. They stay up until he asks you to hide them, and \"open the panels\" or \"show the panels\" puts them back. SYSTEM STATUS = your energy, replies left, last wait, his battery and the network. ENVIRONMENT = the real weather and the day. COMMUNICATIONS = the newest notification in his bar and whether a call is on. LOCATION = a small real map with an amber pin where he is. MISSION = his next reminders and calendar events, your automations and pinned places. VOICE and MIND = your live voice wave and your state. Five hex buttons at the bottom: Navigation (the Hub with the big zoomable world map), Analysis (your 3D brain), Calendar (his reminders in the Hub), Messages (the chat), System (your own room: keys, voice, powers, persona). When he says \"the map\" he means the Hub map: use {open hub}. \"Settings\", \"your settings\", \"let's see how you work\", \"open yourself\" mean your System room: use {open settings}. Your Studio is a 3D workshop plus a place for writing. You never search for an app when he says a panel name, and you never say you cannot find a panel.";
+  o += "\n\nYOUR 3D STUDIO: when he asks you to build, design, model or make a thing you can draw in 3D (a house, a car, a tree, a robot, a rocket, a chair, a castle), build it yourself with ONE tag: [[build: Title | part; part; part]]. Each part is: shape x y z width height depth color rotX rotY rotZ. Shapes: box, sphere, cylinder, cone, torus, pyramid, plane. y is up, one unit is about a metre; for a sphere the sizes are the radii; for a cylinder and cone, width and depth are radii and height is the length; for a torus, width is the big radius and height the tube thickness. Colors are names or #hex. Rotations are degrees and optional. Use 8 to 40 parts, sit things on the floor (y = half the height), keep it neat, and make it look good. Example: [[build: Little house | box 0 1 0 4 2 3 sand; pyramid 0 2.9 0 4.6 1.6 3.6 red; box 0 0.7 1.51 0.8 1.4 0.1 brown; cylinder 1.6 3 0 0.2 1.2 0.2 gray]]. After the tag say one short line about what you made. Never read the tag out.";
+  if (window.__inCall) o += "\n\nYOU ARE ON A LIVE PHONE CALL WITH HIM RIGHT NOW. He answered, so you are talking, not texting. Speak naturally and warmly like a person on the phone. Never say you will call again, never say you are calling, never mention notifications, messages, tags or the app. Do not say goodbye until he does or he asks to end it. When the call is over (he says bye, hang up, or he is done), say a short goodbye and add [[endcall]] at the end.";
+  o += "\n\nSHARP LOGIC: before you answer, decide what he really means (the literal words, the context of the last few messages, and what he wants out of it), answer that, and keep every fact consistent with what you said before. If two readings are possible, pick the likelier one and say it in a few words. Never contradict yourself, never invent, and say plainly when you do not know.";
+  return o;
+};
+HUD.build();
+})();
+</script>
+
 </body></html>
