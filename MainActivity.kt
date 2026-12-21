@@ -137,6 +137,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun calRange(from: Long, to: Long): String = Powers.calendarRange(applicationContext, from, to).toString()
         @JavascriptInterface fun calDel(id: Long): String = Powers.deleteEvent(applicationContext, id)
         @JavascriptInterface fun calEdit(id: Long, title: String, startMs: Long, durMin: Int): String = Powers.updateEvent(applicationContext, id, title, startMs, durMin)
+        @JavascriptInterface fun screenNow(): String = if (Powers.hasUsage(applicationContext)) try { Powers.screenNow(applicationContext).toString() } catch (e: Exception) { "" } else ""
         @JavascriptInterface fun usageDays(days: Int): String = if (Powers.hasUsage(applicationContext)) Powers.usageDays(applicationContext, days.coerceIn(1, 14)).toString() else ""
         @JavascriptInterface fun notifs(): String = NotifListener.latest()
         @JavascriptInterface fun access(): String = Powers.access(applicationContext).toString()

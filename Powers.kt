@@ -487,6 +487,25 @@ object Powers {
         } catch (e: Exception) { "failed" }
     }
 
+    // the screen right now: is it on, how long this session, and how many of the last 60 minutes it was on
+    fun screenNow(ctx: Context): JSONObject {
+        val now = System.currentTimeMillis(); val hourStart = now - 3_600_000L
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val ev = usm.queryEvents(now - 3 * 3_600_000L, now); val e = UsageEvents.Event()
+        var since = -1L; var lastOn = 0L; var lastOff = 0L; var ms = 0L; var first = true
+        fun add(a: Long, b: Long) { val x = maxOf(a, hourStart); if (b > x) ms += b - x }
+        while (ev.hasNextEvent()) {
+            ev.getNextEvent(e)
+            if (e.eventType == 15) { since = e.timeStamp; lastOn = e.timeStamp }
+            else if (e.eventType == 16) { if (since < 0 && first) add(hourStart, e.timeStamp) else if (since >= 0) add(since, e.timeStamp); since = -1L; lastOff = e.timeStamp }
+            first = false
+        }
+        val on = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
+        if (on && since >= 0) add(since, now)
+        val session = if (on) (if (lastOn > 0) (now - lastOn) / 60_000 else 0L) else 0L
+        return JSONObject().put("on", on).put("sessionMin", session).put("hourMin", ms / 60_000).put("lastOn", lastOn).put("lastOff", lastOff)
+    }
+
     // the last days of the phone: screen minutes per day and a sleep guess (the longest time the screen stayed off overnight), plus the busiest apps
     fun usageDays(ctx: Context, days: Int): JSONObject {
         val now = System.currentTimeMillis()

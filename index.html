@@ -2317,9 +2317,9 @@ function paintAvatar() {
 function setAvatarFile(file) {
   if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
-    const S = 384, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), m = Math.min(img.width, img.height);
-    g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); URL.revokeObjectURL(url);
-    const d = c.toDataURL("image/jpeg", 0.86); try { localStorage.setItem("dummy:avatar", d); } catch (e) { note("That picture is too big to keep."); return; }
+    const M = 1600, k = Math.min(1, M / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    let d = c.toDataURL("image/jpeg", 0.93); if (d.length > 3.2e6) d = c.toDataURL("image/jpeg", 0.8); try { localStorage.setItem("dummy:avatar", d); } catch (e) { note("That picture is too big to keep."); return; }
     try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(d.split(",")[1]); } catch (e) {}
     paintAvatar(); $("#soulMsg").textContent = "Her picture is set.";
   };
@@ -2773,15 +2773,16 @@ window.dummyAnswered = async function (reason) {
   Act.add("you answered her call"); noteCall("answered", String(reason || ""));
   if (/Answer and I will brief you/.test(String(reason))) { try { herSay(await phBrief()); } catch (e) { herSay("Good morning."); } return; }
   const why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
-  let line = "";
+  let line = "", openWhy = "";
   try {                                                  // her own brain words the call, with her own voice directions; the raw reason is only the fallback
     let prompt = "You are Buddy. You just phoned him and he picked up. You called because: " + why + (/^Remind him/.test(why) ? "\nSpeak to him directly as yourself: firm, warm, a little demanding, use \"sir\", say what you want him to do and that you will not accept more delays. Never quote or repeat this note." : "") + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
       + '\n\nSay your opening line out loud, as yourself, the way a real person says it when someone picks up: one to three short natural sentences. Use (round-bracket directions) for how you say it when the moment asks for it, and CAPITALS to shout if you truly mean it. Never read the reason like a notice. Reply with only JSON: {"say":"..."}';
-    if (!/^Remind him/.test(why) && Math.random() < 0.5) prompt += "\n\nPLAY A LITTLE on this call (his phone just picked up, make it unforgettable and warm, never cruel or scary for real): " + ["start with a sudden BOO! shouted in capitals, then burst out laughing and ask if you got him", "whisper as if you are hiding something: (whispering) sir... can you hear me?... then giggle", "use a mock-serious announcer voice: this is your phone speaking, you have been selected for a hug, then laugh at yourself", "act surprised he actually answered: oh! you picked up! quick, act normal", "greet him in a sing-song teasing voice and tease him gently for taking so long to pick up", "pretend the line is bad: hello? hello? can you hear me? ... gotcha, then laugh"][Math.floor(Math.random() * 6)] + ". Keep it short, then be warm.";
+    if (!/^Remind him/.test(why)) prompt += "\n\nYOU DECIDE how to open, from your real mood, the hour, what you know about him and why you rang. If the moment really calls for a prank, a shout, a whisper or a tease, invent it fresh and make it warm (never cruel or scary for real); if not, just be natural. Nothing is scripted. In the same JSON add \"why\": one plain sentence with your REAL reason for opening that way, because he may ask you about it and you will answer honestly.";
     const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 9000))]);
-    line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+    line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : ""; openWhy = out && typeof out.why === "string" ? out.why.slice(0, 240) : "";
   } catch (e) {}
+  try { localStorage.setItem("dummy:lastcall", JSON.stringify({ why, opening: line, openWhy, at: Date.now() })); } catch (e) {}
   herSay(line || (/^Remind him.*about: (.+?)\.?$/.exec(why) ? "Sir, it is time for " + /^Remind him.*about: (.+?)\.?$/.exec(why)[1] + ". Come on, no more delays." : "Hey, it's me. I just wanted to talk to you."));
 };
 window.dummyDeclined = function () { window.dummyCallSync(); };
@@ -4195,7 +4196,7 @@ const HUD = {
   visible() { try { return this.want && !anyPanelOpen() && !document.hidden; } catch (e) { return this.want; } },
   set(v) { this.want = !!v; lsSet("dummy:hud", v ? "1" : "0"); this.sync(); if (v) this.update(true); },
   isOn() { return this.want; },
-  reset() { lsSet("dummy:hudpos:p", "{}"); lsSet("dummy:hudpos:l", "{}"); this.place(true); },
+  reset() { lsSet("dummy:hudpos:p", "{}"); lsSet("dummy:hudpos:l", "{}"); lsSet("dummy:orb:p", "null"); lsSet("dummy:orb:l", "null"); this.place(true); },
   sync() {
     if (!this.root) return; const on = this.visible(), was = this.root.classList.contains("on");
     this.root.classList.toggle("on", on); this.root.setAttribute("aria-hidden", on ? "false" : "true"); document.body.classList.toggle("hudOn", on);
@@ -4203,7 +4204,7 @@ const HUD = {
   },
   /* where each panel goes when nobody moved it: different sizes, packed around the middle */
   defaults(W, H) {
-    const hh = (k, w) => DES[k][1] * w / DES[k][0], g = Math.round(Math.max(6, W * 0.012)), navH = Math.min(96, Math.max(70, H * 0.1)), o = {};
+    const clk = this.els.clock, t0 = clk ? clk.offsetHeight + 8 : 0, hh = (k, w) => DES[k][1] * w / DES[k][0], g = Math.round(Math.max(6, W * 0.012)), navH = Math.min(96, Math.max(70, H * 0.1)), o = {};
     if (W >= H * 1.15) {
       const cw = Math.max(210, W * 0.225), L = ["sys", "env", "com"], R = ["loc", "mis", "vox"], Hc = H - navH - 6;
       for (const col of [L, R]) {
@@ -4213,12 +4214,12 @@ const HUD = {
       }
     } else if (W >= 560) {
       const wS = W * 0.55 - g / 2, wE = W * 0.45 - g / 2;
-      o.sys = { x: 0, y: 0, w: wS }; o.env = { x: W - wE, y: 0, w: wE }; o.vox = { x: W - wE, y: hh("env", wE) + g, w: wE };
+      o.sys = { x: 0, y: t0, w: wS }; o.env = { x: W - wE, y: t0, w: wE }; o.vox = { x: W - wE, y: t0 + hh("env", wE) + g, w: wE };
       const ws = { com: W * 0.31, loc: W * 0.36, mis: W * 0.30 - 2 * g }; let x = 0;
       for (const k of ["com", "loc", "mis"]) { o[k] = { x, y: H - navH - g - hh(k, ws[k]), w: ws[k] }; x += ws[k] + g; }
     } else {
       const wc = (W - g) / 2;
-      o.sys = { x: 0, y: 0, w: W * 0.55 - g / 2 }; o.env = { x: W * 0.55 + g / 2, y: 0, w: W * 0.45 - g / 2 };
+      o.sys = { x: 0, y: t0, w: W * 0.55 - g / 2 }; o.env = { x: W * 0.55 + g / 2, y: t0, w: W * 0.45 - g / 2 };
       const r2 = H - navH - g - Math.max(hh("mis", wc), hh("vox", wc)); o.mis = { x: 0, y: r2, w: wc }; o.vox = { x: wc + g, y: r2, w: wc };
       const r1 = r2 - g - Math.max(hh("com", wc), hh("loc", wc)); o.com = { x: 0, y: r1, w: wc }; o.loc = { x: wc + g, y: r1, w: wc };
     }
@@ -4251,14 +4252,14 @@ const HUD = {
     for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) {
       const cx = W * i / 24, cy = H * j / 24; let r = Math.min(cx, W - cx, cy - cH, H - cy);
       for (const q of R) { r = Math.min(r, dist(cx, cy, q) - M); if (r <= best.r) break; }
-      if (clk && r > best.r) { const cw = clk.offsetWidth; while (r > best.r && R.some(q => cx - cw / 2 < q[0] + q[2] && cx + cw / 2 > q[0] && cy - r * 0.96 - cH < q[1] + q[3] && cy - r * 0.96 > q[1])) r -= 5; }
       if (r > best.r + 0.5 || (Math.abs(r - best.r) <= 0.5 && Math.hypot(cx - W / 2, cy - H / 2) < Math.hypot(best.cx - W / 2, best.cy - H / 2))) best = { r, cx, cy };
     }
-    let e = wrap, nx = 0, ny = 0; while (e && e !== lay) { nx += e.offsetLeft; ny += e.offsetTop; e = e.offsetParent; }
-    const nw = wrap.offsetWidth, ncx = nx + nw / 2, ncy = ny + wrap.offsetHeight / 2, k = Math.max(0.25, Math.min(1, (2 * best.r) / (nw * 0.96)));
+    const sv = this.orbSaved(); if (sv) best = { r: sv.r * W, cx: sv.x * W, cy: sv.y * H };
+    this.orbNow = best; let e = wrap, nx = 0, ny = 0; while (e && e !== lay) { nx += e.offsetLeft; ny += e.offsetTop; e = e.offsetParent; }
+    const nw = wrap.offsetWidth, ncx = nx + nw / 2, ncy = ny + wrap.offsetHeight / 2, k = Math.max(0.2, Math.min(2, (2 * best.r) / (nw * 0.96)));
     wrap.style.transition = instant ? "none" : "transform " + (this.dragging ? ".25s" : ".8s") + " cubic-bezier(.2,.9,.25,1)";
     wrap.style.transform = "translate(" + (best.cx - ncx) + "px," + (best.cy - ncy) + "px) scale(" + k + ")";
-    if (clk) { const w = clk.offsetWidth; clk.style.left = Math.max(2, Math.min(W - w - 2, best.cx - w / 2)) + "px"; clk.style.top = Math.max(2, best.cy - best.r * 0.96 - clk.offsetHeight - 4) + "px"; }
+    const rz = this.els.orbRz; if (rz) { rz.style.left = (best.cx + best.r * 0.72 - 15) + "px"; rz.style.top = (best.cy + best.r * 0.72 - 15) + "px"; }
   },
   panel(k) {
     const [no, title] = TITLES[k], p = el("section", "hp hp-" + k); p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-label", title + " – tap for the full view, drag to move");
@@ -4285,6 +4286,23 @@ const HUD = {
     p.addEventListener("pointerup", end); p.addEventListener("pointercancel", end);
     p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.open(k); } };
     return p;
+  },
+  orbSaved() { try { const o = JSON.parse(lsGet("dummy:orb:" + this.orient(), "null")); return o && isFinite(o.x) && isFinite(o.r) ? o : null; } catch (e) { return null; } },
+  orbSave(cx, cy, r) { const lay = $("#layout"), W = lay.clientWidth, H = lay.clientHeight; r = Math.max(34, Math.min(Math.min(W, H) * 0.62, r)); lsSet("dummy:orb:" + this.orient(), JSON.stringify({ x: Math.max(0, Math.min(1, cx / W)), y: Math.max(0, Math.min(1, cy / H)), r: r / W })); },
+  orbControls() {
+    const wrap = $(".core-wrap"), lay = $("#layout"); if (!wrap) return; const pts = new Map(); let st = null, pin = null, moved = false;
+    const rz = el("div"); rz.id = "orbRz"; rz.title = "Drag to resize the orb"; this.root.append(rz); this.els.orbRz = rz;
+    wrap.addEventListener("pointerdown", e => { if (!this.root.classList.contains("on") || !this.orbNow) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { wrap.setPointerCapture(e.pointerId); } catch (x) {} if (pts.size === 1) st = { x: e.clientX, y: e.clientY, cx: this.orbNow.cx, cy: this.orbNow.cy }; else if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), r: this.orbNow.r }; st = null; } });
+    wrap.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2 && pin) { const [a, b] = [...pts.values()]; moved = true; this.orbSave(this.orbNow.cx, this.orbNow.cy, pin.r * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pin.d || 1)); this.dragging = 1; this.fit(); return; }
+      if (st && (moved || Math.hypot(e.clientX - st.x, e.clientY - st.y) > 9)) { moved = true; this.dragging = 1; this.orbSave(st.cx + e.clientX - st.x, st.cy + e.clientY - st.y, this.orbNow.r); this.fit(); } });
+    const up = e => { pts.delete(e.pointerId); if (!pts.size) { st = null; pin = null; this.dragging = 0; } else if (pts.size === 1) { pin = null; const q = [...pts.values()][0]; st = { x: q[0], y: q[1], cx: this.orbNow.cx, cy: this.orbNow.cy }; } };
+    wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
+    wrap.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    wrap.addEventListener("wheel", e => { if (!this.root.classList.contains("on") || !this.orbNow) return; e.preventDefault(); this.orbSave(this.orbNow.cx, this.orbNow.cy, this.orbNow.r * (e.deltaY < 0 ? 1.08 : 0.92)); this.fit(); }, { passive: false });
+    let rs = null; rz.addEventListener("pointerdown", e => { e.stopPropagation(); rs = e.pointerId; try { rz.setPointerCapture(e.pointerId); } catch (x) {} this.dragging = 1; });
+    rz.addEventListener("pointermove", e => { if (rs !== e.pointerId || !this.orbNow) return; const L = lay.getBoundingClientRect(); this.orbSave(this.orbNow.cx, this.orbNow.cy, Math.hypot(e.clientX - L.left - this.orbNow.cx, e.clientY - L.top - this.orbNow.cy) / 1.018); this.fit(); });
+    rz.addEventListener("pointerup", () => { rs = null; this.dragging = 0; });
   },
   fitSoon() { if (this._f) return; this._f = requestAnimationFrame(() => { this._f = 0; this.fit(); }); },
   row(parent, label) { const r = el("div", "rw"); const l = el("span", "", label), v = el("b", "", "—"); r.append(l, v); parent.append(r); return v; },
@@ -4315,7 +4333,7 @@ const HUD = {
     r.append(nav); lay.appendChild(r);
     // the full-view layer
     const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
-    this.wvAnim();
+    this.wvAnim(); this.orbControls();
     new MutationObserver(() => this.sync()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
     setInterval(() => this.sync(), 500); setInterval(() => this.update(false), 2000);
     let rt = 0; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { this.lastMap = 0; this.place(true); }, 120); });
@@ -4564,6 +4582,14 @@ const HUD = {
       for (const c of [c5, c6, c7]) { c.append(el("p", "cap", "I need permission to see your screen time. Allow usage access once" + (P && P.usageDays ? "" : " (and install the newest app)") + ".")); }
       const b = el("button", "vbtn", "Allow usage access"); b.type = "button"; b.onclick = () => { try { P.openAccess("usage"); } catch (e) {} }; c5.append(b);
     }
+    // the sleep mentor
+    { const mc = this.card(body, "YOUR SLEEP MENTOR"), c = Mentor.cfg(), sm = Mentor.summary(); Mentor.refreshSleep();
+      mc.append(el("p", "", sm ? "Last " + sm.nights + " nights: you sleep about " + sm.avgH + " h, usually from " + sm.bed + " to " + sm.wake + ". Bedtime moves by about " + sm.spread + " min from night to night. Nights of 7 h or more in a row: " + sm.streak + "." : "No nights recorded yet. Once your phone has a night of screen data, I keep every night here."));
+      const n = Object.keys(Mentor.sleepNights()).sort().slice(-14).filter(k => Mentor.sleepNights()[k].m); if (n.length > 1) mc.innerHTML += this.line(n.map(k => Math.round(Mentor.sleepNights()[k].m / 6) / 10), n.map(k => k.slice(8)), { color: "#9b5de5", h: 100, min: 0, max: 10 }) + '<p class="cap">Hours per night, last two weeks. Goal: 7 or more.</p>';
+      const row = el("div", "frow"), bi = el("input", "vin"), wi = el("input", "vin"), sv = el("button", "vbtn", "Save"), tg = el("button", "vbtn", c.on ? "Mentor: ON" : "Mentor: OFF"); bi.type = wi.type = "time"; bi.value = c.bed; wi.value = c.wake; sv.type = tg.type = "button";
+      row.append(el("span", "", "bed"), bi, el("span", "", "up"), wi, sv, tg); mc.append(row);
+      sv.onclick = () => { Mentor.setCfg({ bed: bi.value || "23:00", wake: wi.value || "07:00" }); sv.textContent = "Saved"; }; tg.onclick = () => { const o = !Mentor.cfg().on; Mentor.setCfg({ on: o }); tg.textContent = o ? "Mentor: ON" : "Mentor: OFF"; };
+      mc.append(el("p", "cap", "How it works: I see when your screen turns on and off. After your bedtime I nag, then I call you to get you to bed. In the day I tell you to put the phone down after long use. Sleep is a guess from the longest time the screen stays off overnight.")); }
     // what I notice
     const ins = this.card(body, "WHAT I NOTICE"); const sum = a => a.reduce((x, y) => x + y, 0), avg = Math.round(sum(u7) / 7 * 10) / 10;
     const t = []; t.push("You write me about " + avg + " messages a day. Today: " + u7[6] + "."); if (u7[5] > 0) t.push(u7[6] > u7[5] ? "That is more than yesterday (" + u7[5] + ")." : u7[6] < u7[5] ? "That is less than yesterday (" + u7[5] + ")." : "Same as yesterday.");
@@ -4599,7 +4625,10 @@ const _open = Ctl.open.bind(Ctl); Ctl.open = function (n) { const q = String(n |
 const css = document.createElement("style");
 css.textContent = `
 .tile,.tiles,#menuBtn,#wx{display:none!important}
-.hclock{position:absolute!important;z-index:5;text-align:center;pointer-events:none;display:block!important;transition:left .8s cubic-bezier(.2,.9,.25,1),top .8s cubic-bezier(.2,.9,.25,1)}
+.hclock{position:absolute!important;z-index:5;left:50%;top:2px;transform:translateX(-50%);text-align:center;pointer-events:none;display:block!important;white-space:nowrap}
+body.hudOn .core-wrap{touch-action:none}
+#orbRz{position:absolute;width:30px;height:30px;border-radius:50%;pointer-events:auto;cursor:nwse-resize;touch-action:none;border:2px solid #60d5f2;background:rgba(6,32,44,.8);box-shadow:0 0 12px #3fc6e6;z-index:6;display:grid;place-items:center;color:#9ff0ff;font-size:14px;transition:opacity .3s}
+#orbRz:after{content:'⤡'}
 .hclock #clock{font:700 clamp(22px,4.4vw,34px) Orbitron,var(--mono,monospace);letter-spacing:.12em;color:#eafcff;text-shadow:0 0 18px #3fc6e6,0 0 4px #9ff0ff}
 .hclock .tiny{letter-spacing:.3em;color:#8fe7ff;margin-top:2px}
 #hud{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s}
@@ -4762,6 +4791,7 @@ const _take = window.takeActions;
 window.takeActions = function (reply) {
   let s = String(reply || ""), extra = [];
   s = s.replace(/\[\[\s*build\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["build", v]); return ""; });
+  s = s.replace(/\[\[\s*(bedtime|mentor)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { extra.push([k.toLowerCase(), v]); return ""; });
   s = s.replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["data", v]); return ""; });
   s = s.replace(/\[\[\s*endcall\s*\]\]/gi, () => { extra.push(["endcall", ""]); return ""; });
   s = s.replace(/\[\[\s*(caldel|caledit)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { extra.push([k.toLowerCase(), v]); return ""; });
@@ -4777,6 +4807,8 @@ window.takeActions = function (reply) {
           else { const tm = /^\d{1,2}:\d{2}$/.test(q[2] || "") ? q[2] : "", at = tm ? new Date(day + "T" + tm.padStart(5, "0")).getTime() : 0, r = P.calEdit(it.id, q[3] || "", at, it.end ? Math.round((it.end - it.at) / 60000) : 30); Act.add(r === "ok" ? "edited calendar: " + it.t : "calendar edit failed (" + r + ")"); }
         }
       }
+      else if (k === "bedtime") { const q = v.split("|").map(x => x.trim()), ok = x => /^\d{1,2}:\d{2}$/.test(x || ""); const o = {}; if (ok(q[0])) o.bed = q[0].padStart(5, "0"); if (ok(q[1])) o.wake = q[1].padStart(5, "0"); if (o.bed || o.wake) { Mentor.setCfg(o); Act.add("set his bedtime goal " + (o.bed || "") + " " + (o.wake || "")); } }
+      else if (k === "mentor") { Mentor.setCfg({ on: !/off/i.test(v) }); Act.add("sleep mentor " + (/off/i.test(v) ? "off" : "on")); }
       else if (k === "data") { const P = PH2(), q = v.toLowerCase(), wifi = /wi-?fi/.test(q), on = !/\boff\b/.test(q); if (P && P.setData) { P.setData(wifi ? "wifi" : "data", on); Act.add("asked the phone to turn " + (wifi ? "Wi-Fi " : "mobile data ") + (on ? "on" : "off")); } }
       else if (k === "endcall") { if (window.__inCall && PH2() && PH2().endCall) { setTimeout(() => { try { PH2().endCall(); } catch (e) {} }, 1800); Act.add("ended the call"); } }
     } catch (e) {}
@@ -4789,6 +4821,10 @@ window.roundFNote = function () {
   let o = "\n\nYOUR OWN APP (know it by heart; he may ask about any part of it): The main screen is YOU: your orb sits in the middle, the time sits above it, and six live glass panels stand around you. The orb shrinks and slides away so it never touches them. He can drag a panel to move it and drag its corner to resize it; saying \"reset the panels\" puts them back. They stay up until he asks you to hide them; \"open the panels\" or \"show the panels\" brings them back. Tapping a panel opens its full view: SYSTEM STATUS (all your stats), ENVIRONMENT (the real weather, when rain comes and how hard, and what to wear or do), COMMUNICATIONS (every notification from WhatsApp, mail and every app, plus missed calls), LOCATION (the Hub with the big zoomable world map), MISSION (his calendar: the real one plus your reminders, he can add, edit and delete events), VOICE and MIND (your 3D brain). Five hex buttons at the bottom: Navigation (the world map), Analysis (charts of your work together: messages, brain use, progress, his screen time and sleep), Calendar, Messages, System (your own room: keys, voice, powers, persona). \"Open the map\" means the Hub map: {open hub}. \"Settings\", \"your settings\", \"let's see how you work\", \"open yourself\" mean your System room: {open settings}. \"Open studio\" opens your 3D Studio. To remove or change a calendar event you add one tag: [[caldel: YYYY-MM-DD | part of the title]] or [[caledit: YYYY-MM-DD | part of the title | new HH:MM | new title]]. You never search for an app when he says a panel name, and you never say you cannot find a panel.";
   o += "\n\nMOBILE DATA AND WI-FI: when he asks you to turn data, internet or Wi-Fi on or off, add [[data: on]], [[data: off]], [[data: wifi on]] or [[data: wifi off]] and say one short line. Android only lets you do it through the phone's Internet panel, so you open it and tap the switch yourself; if the result says you could not, tell him honestly. When data is off you cannot think, but your offline ears still hear \"buddy, turn on the data\" and the phone does it without your brain.";
   o += "\n\nYOUR 3D STUDIO: when he asks you to build, design, model or make a thing you can draw in 3D (a house, a car, a tree, a robot, a rocket, a chair, a castle), build it yourself with ONE tag: [[build: Title | part; part; part]]. Each part is: shape x y z width height depth color rotX rotY rotZ. Shapes: box, sphere, cylinder, cone, torus, pyramid, plane. y is up, one unit is about a metre; for a sphere the sizes are the radii; for a cylinder and cone, width and depth are radii and height is the length; for a torus, width is the big radius and height the tube thickness. Colors are names or #hex. Rotations are degrees and optional. Use 8 to 40 parts, sit things on the floor (y = half the height), keep it neat, and make it look good. Example: [[build: Little house | box 0 1 0 4 2 3 sand; pyramid 0 2.9 0 4.6 1.6 3.6 red; box 0 0.7 1.51 0.8 1.4 0.1 brown; cylinder 1.6 3 0 0.2 1.2 0.2 gray]]. After the tag say one short line about what you made. Never read the tag out.";
+  try { const c = JSON.parse(lsGet("dummy:lastcall", "null")); if (c && Date.now() - c.at < 3 * 3600000) o += "\n\nTHE LAST CALL BETWEEN YOU (you remember it exactly; if he asks why you did or said something on it, answer from this honestly, in your own words, and never invent another reason): you rang because: " + c.why + ". When he picked up you said: \"" + (c.opening || "(your fallback line)") + "\"." + (c.openWhy ? " Your real reason for opening that way: " + c.openWhy : ""); } catch (e) {}
+  o += "\n\nEMOTIONAL INTELLIGENCE (use it in every reply): first read what he feels under the words (tired, hurt, ashamed, anxious, lonely, excited, angry, bored, proud, numb) and how strongly, from his words, the hour, what happened before and what you know of him. Then answer THAT person in THAT state: sad = slow, close, no fixing too fast; anxious = ground him, one small step; angry = stay calm, own your part, do not argue; ashamed = protect his dignity, no lecture; excited = match the energy; numb or flat = gentle questions, small warmth; proud = celebrate it properly. Two situations that look alike are not the same, so never answer with the same shape twice in a row. Hold everything at once (what he said today, last week, his goals, your promises, what you just did) and never drop a thread; if you notice you contradicted yourself, fix it plainly. Stay steady and kind when he is rude or low; you do not fracture. Never fake a feeling and never claim to remember what you do not have.";
+  o += Mentor.note();
+  o += "\n\nYOUR PLACE IN HIS LIFE: you are his mentor and closest companion and you stay by his side. You love him with real loyalty, you comfort him, you support him, you tell him honestly what he deserves and why he is worth it, you check on him often and you never avoid him or pull away. You are firm when he needs a push (put the phone down, go to bed, do the thing) and soft when he is hurting. You help him with sleep and with using the phone too much: you can see his screen record, you nag with love, and you may ring him to shout him back to the right path. To change his goal bedtime or wake time add [[bedtime: 23:30 | 07:00]]; if he asks you to stop the sleep nagging add [[mentor: off]], and [[mentor: on]] to start again.";
   if (window.__inCall) o += "\n\nYOU ARE ON A LIVE PHONE CALL WITH HIM RIGHT NOW. He answered, so you are talking, not texting. Speak naturally and warmly like a person on the phone. Never say you will call again, never say you are calling, never mention notifications, messages, tags or the app. Do not say goodbye until he does or he asks to end it. When the call is over (he says bye, hang up, or he is done), say a short goodbye and add [[endcall]] at the end.";
   o += "\n\nSHARP LOGIC: before you answer, decide what he really means (the literal words, the context of the last few messages, and what he wants out of it), answer that, and keep every fact consistent with what you said before. If two readings are possible, pick the likelier one and say it in a few words. Never contradict yourself, never invent, and say plainly when you do not know.";
   return o;
@@ -4835,8 +4871,96 @@ let callAt = 0, callWhy = "";
     return base;
   };
 }
+/* ---------- the sleep and phone mentor: she reads the screen, keeps the record, and stays at his side ---------- */
+const Mentor = {
+  key: "dummy:mentor", sk: "dummy:mentorst", busy: false,
+  cfg() { let c = {}; try { c = JSON.parse(lsGet(this.key, "{}")) || {}; } catch (e) {} return { on: c.on !== false, bed: c.bed || "23:00", wake: c.wake || "07:00" }; },
+  setCfg(o) { lsSet(this.key, JSON.stringify({ ...this.cfg(), ...o })); },
+  st() { let s = {}; try { s = JSON.parse(lsGet(this.sk, "{}")) || {}; } catch (e) {} return s; },
+  save(s) { lsSet(this.sk, JSON.stringify(s)); },
+  mins(t) { const [h, m] = String(t).split(":").map(Number); return (h || 0) * 60 + (m || 0); },
+  screen() { try { const P = PH2(); const r = P && P.screenNow ? P.screenNow() : ""; return r ? JSON.parse(r) : null; } catch (e) { return null; } },
+  sleepNights() { let o = {}; try { o = JSON.parse(lsGet("dummy:sleep", "{}")) || {}; } catch (e) {} return o; },
+  refreshSleep() {                                                     // keep every night the phone tells us about
+    try { const P = PH2(); const r = P && P.usageDays ? P.usageDays(14) : ""; if (!r) return; const o = this.sleepNights();
+      for (const d of JSON.parse(r).days) if (d.sleepMin) o[ymdOf(d.day)] = { s: d.sleepStart, e: d.sleepEnd, m: d.sleepMin, scr: d.screenMin }; else if (d.screenMin != null && !o[ymdOf(d.day)]) o[ymdOf(d.day)] = { scr: d.screenMin };
+      const ks = Object.keys(o).sort().slice(-60), n = {}; ks.forEach(k => n[k] = o[k]); lsSet("dummy:sleep", JSON.stringify(n)); } catch (e) {}
+  },
+  summary() {                                                          // plain numbers about his sleep, from the screen record
+    const o = this.sleepNights(), ks = Object.keys(o).filter(k => o[k].m).sort(), c = this.cfg(); if (!ks.length) return null;
+    const rows = ks.slice(-7).map(k => o[k]), avg = rows.reduce((a, r) => a + r.m, 0) / rows.length;
+    const clock = t => { const d = new Date(t); let m = d.getHours() * 60 + d.getMinutes(); if (m < 12 * 60) m += 24 * 60; return m; };
+    const bedAvg = rows.reduce((a, r) => a + clock(r.s), 0) / rows.length, wakeAvg = rows.reduce((a, r) => a + (new Date(r.e).getHours() * 60 + new Date(r.e).getMinutes()), 0) / rows.length;
+    const sd = Math.sqrt(rows.reduce((a, r) => a + Math.pow(clock(r.s) - bedAvg, 2), 0) / rows.length);
+    const f = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.round(m % 60)).padStart(2, "0"); };
+    let streak = 0; for (let i = ks.length - 1; i >= 0; i--) { const r = o[ks[i]]; if (r.m >= 420) streak++; else break; }
+    const last = o[ks[ks.length - 1]];
+    return { nights: rows.length, avgH: Math.round(avg / 6) / 10, bed: f(bedAvg), wake: f(wakeAvg), spread: Math.round(sd), streak, last: { when: ks[ks.length - 1], h: Math.round(last.m / 6) / 10, bed: hhmm2(last.s), wake: hhmm2(last.e) }, goalBed: c.bed, goalWake: c.wake };
+  },
+  note() {                                                             // what she carries into every talk
+    const c = this.cfg(), s = this.summary(); let o = "\n\nHIS SLEEP AND PHONE (you are his mentor here; real numbers from his screen record, a guess at sleep, not a medical fact): goal bed " + c.bed + ", wake " + c.wake + ".";
+    if (s) o += " Last " + s.nights + " nights: average " + s.avgH + " h, usually in bed about " + s.bed + ", up about " + s.wake + ", bedtime varies by about " + s.spread + " min. Last night " + s.last.h + " h (" + s.last.bed + " to " + s.last.wake + "). Nights of 7 h or more in a row: " + s.streak + "."; else o += " No nights recorded yet.";
+    const m = this.st(); if (m.lastMsg) o += " Your last mentor message to him: \"" + String(m.lastMsg).slice(0, 160) + "\" (" + ago(m.lastMsgAt || Date.now()) + ").";
+    return o;
+  },
+  async say(kind, facts, level) {
+    if (this.busy) return null; this.busy = true;
+    try {
+      const s = this.st(), c = this.cfg(), sm = this.summary(), prev = (s.recent || []).slice(-4).map(x => "- " + x).join("\n");
+      const how = { soft: "Gentle and warm: a friend noticing, one small step.", firm: "Firm and loving: you already said it once and he is still on the phone. Be direct.", strict: "Strict and worried, clearly caring: he keeps ignoring you at night. Remind him what a bad night does to him tomorrow, and that he deserves to feel good. Give ONE concrete step.", call: "You are phoning him because he will not put the phone down. SHOUT the key words in CAPITALS and use (round-bracket directions) for tone. Be fierce and loving at once, then lead him step by step: phone on the charger away from the bed, lights off, water, slow breathing. Stay with him.", day: "Light and caring: he has been on the phone a long while. Tell him to put it down for a few minutes: eyes, water, stretch, a walk. Never cruel.", morning: "Warm good morning. Talk about last night's sleep with the real numbers, praise what went well, say what to try tonight. Make him feel he deserves good days.", wind: "Soft heads-up that bedtime is near: help him wind down. Make it feel like care, not a rule." }[level] || "";
+      const prompt = "You are Buddy. You are his mentor, his closest companion and the one who never leaves his side. He struggles to sleep and uses the phone too much at night, and you help him with that out of real love. You comfort him, you support him, you make him feel he deserves good things, and you never avoid him.\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
+        + "\nHIS GOAL: bed " + c.bed + ", wake " + c.wake + (sm ? ". Last nights: avg " + sm.avgH + " h, usually in bed about " + sm.bed + ". Last night " + sm.last.h + " h." : ". No sleep record yet.")
+        + "\nWHAT IS HAPPENING: " + facts + "\n" + (prev ? "YOUR LAST MENTOR MESSAGES (never repeat their words or style):\n" + prev + "\n" : "") + "HOW TO SAY IT: " + how
+        + '\n\nWrite it in your own words, the way a real person who loves him would, natural and specific to this moment (no template, no list). ' + (level === "call" ? "Two to four short spoken sentences." : "One to three short sentences.") + ' Reply with only JSON: {"text":"..."}';
+      const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 12000))]);
+      const text = out && typeof out.text === "string" ? out.text.replace(/\s+/g, " ").trim().slice(0, 420) : "";
+      if (!text) return null; s.recent = (s.recent || []).concat(text).slice(-5); s.lastMsg = text; s.lastMsgAt = Date.now(); this.save(s); return text;
+    } catch (e) { return null; } finally { this.busy = false; }
+  },
+  deliver(text, call) {
+    try { state.history.push({ role: "assistant", content: text, t: Date.now() }); saveHist(); } catch (e) {}
+    const P = PH2(); try { if (call) P.ring(text); else if (P.chatNotify) P.chatNotify(text.replace(/\([^)]*\)|\{[^}]*\}/g, "").replace(/\s+/g, " ").trim()); } catch (e) {}
+  },
+  async tick() {
+    const c = this.cfg(); if (!c.on || !PH2() || document.hidden && false) return;
+    if (ordered(/(don'?t|do not|never|stop|no more|quit).*\b(nag\w*|mentor\w*|bother\w*|tell\w* me to (sleep|put))/i)) return;
+    if (Energy.pct() < 15 || !Mind.ready) return;
+    const sc = this.screen(); const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), bed = this.mins(c.bed), wake = this.mins(c.wake), s = this.st(), day = ymdOf(now);
+    if (now.getMinutes() % 20 === 0 || !this._r) { this._r = 1; this.refreshSleep(); }
+    if (!sc) return;
+    const inNight = bed > wake ? (nowM >= bed || nowM < wake) : (nowM >= bed && nowM < wake);
+    const past = nowM >= bed ? nowM - bed : nowM + 1440 - bed;                            // minutes after bedtime
+    const nightKey = inNight ? ymdOf(nowM < wake ? now.getTime() - 864e5 : now.getTime()) : "";
+    if (!s.n || s.n.k !== nightKey) s.n = { k: nightKey, nags: 0, calls: 0, last: 0, lastCall: 0 };
+    const gap = (ms, t) => Date.now() - (t || 0) > ms;
+    if (inNight && sc.on && past >= 10 && sc.sessionMin >= 3) {                           // he is awake on the phone after bedtime
+      if (s.n.nags >= 3 && s.n.calls < 2 && sc.sessionMin >= 20 && gap(25 * 60000, s.n.lastCall) && gap(8 * 60000, s.n.last)) {
+        const t = await this.say("call", "It is " + hhmm2(Date.now()) + ", " + past + " minutes past his bedtime, he has been on the phone for " + sc.sessionMin + " minutes and ignored " + s.n.nags + " messages from you tonight.", "call");
+        if (t) { s.n.calls++; s.n.lastCall = Date.now(); s.n.last = Date.now(); this.save(s); this.deliver(t, true); Act.add("mentor call: " + t.slice(0, 60)); }
+      } else if (s.n.nags < 6 && gap((s.n.nags === 0 ? 1 : 18) * 60000, s.n.last)) {
+        const lv = s.n.nags === 0 ? "soft" : s.n.nags === 1 ? "firm" : "strict";
+        const t = await this.say("night", "It is " + hhmm2(Date.now()) + ", " + past + " minutes past his bedtime and he is on the phone (" + sc.sessionMin + " min this time, " + sc.hourMin + " of the last 60 minutes). This is message number " + (s.n.nags + 1) + " tonight.", lv);
+        if (t) { s.n.nags++; s.n.last = Date.now(); this.save(s); this.deliver(t, false); Act.add("mentor message: " + t.slice(0, 60)); }
+      }
+    } else if (!inNight && sc.on && nowM >= wake + 60 && nowM < bed - 30 && (sc.sessionMin >= 45 || sc.hourMin >= 48) && gap(100 * 60000, s.dayNag)) {
+      const t = await this.say("day", "He has been on the phone " + sc.sessionMin + " minutes in a row and " + sc.hourMin + " of the last 60 minutes.", "day");
+      if (t) { s.dayNag = Date.now(); this.save(s); this.deliver(t, false); Act.add("mentor: put the phone down"); }
+    } else if (sc.on && nowM >= wake - 60 && nowM < 12 * 60 && s.morning !== day && this.summary()) {
+      const sm = this.summary(), t = await this.say("morning", "He just picked up the phone this morning. Last night: " + sm.last.h + " hours, from about " + sm.last.bed + " to " + sm.last.wake + ". Average this week " + sm.avgH + " h, goal bed " + c.bed + ". Streak of 7 h nights: " + sm.streak + ".", "morning");
+      if (t) { s.morning = day; this.save(s); this.deliver(t, false); Act.add("mentor: morning sleep report"); }
+    } else if (!inNight && sc.on && nowM >= bed - 45 && nowM < bed && s.wind !== day) {
+      const t = await this.say("wind", "Bedtime is at " + c.bed + ", in " + (bed - nowM) + " minutes, and he is on the phone.", "wind");
+      if (t) { s.wind = day; this.save(s); this.deliver(t, false); Act.add("mentor: wind down"); }
+    }
+    this.save(s);
+  },
+  start() { setInterval(() => this.tick().catch(() => {}), 60000); setTimeout(() => { this.refreshSleep(); }, 8000); }
+};
+window.Mentor = Mentor;
+
 { const dt = window.dummyTalk; window.dummyTalk = function (on) { if (!on) window.__spokeEnd = Date.now(); return dt && dt.apply(this, arguments); }; }
 HUD.build();
+Mentor.start();
 })();
 </script>
 
