@@ -18,7 +18,19 @@ import java.util.Locale
 // whole-app lock: the page stays alive for her ears, but the screen asks for the PIN on open and after 30 seconds away
 object AppLock { @Volatile var unlockedAt = 0L; @Volatile var stoppedAt = 0L }
 
+// a secret stamp on our own intents: another app cannot start her with a fake "reply" or "answered" call
+object Sec {
+    fun tok(c: Context): String {
+        val p = c.getSharedPreferences("dummy", Context.MODE_PRIVATE)
+        var t = p.getString("intentTok", "") ?: ""
+        if (t.isEmpty()) { t = java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID().toString(); p.edit().putString("intentTok", t).apply() }
+        return t
+    }
+    fun ok(c: Context, i: Intent?): Boolean = i != null && i.getStringExtra("tok") == tok(c)
+}
+
 object PinGate {
+    @Volatile var sessionPin: String? = null   // only in memory, only while the app lives: used to lock her backup file
     @Volatile var until = 0L                 // a correct PIN opens the gate for 60 seconds
     @Volatile private var fails = 0
     @Volatile private var lockedUntil = 0L
@@ -34,7 +46,7 @@ object PinGate {
         val now = System.currentTimeMillis()
         if (now < lockedUntil) return "locked"
         val ok = hash(p(c).getString("pinSalt", "") ?: "", pin) == p(c).getString("pinHash", "")
-        if (ok) { fails = 0; until = now + 60_000; return "ok" }
+        if (ok) { fails = 0; until = now + 60_000; sessionPin = pin; return "ok" }
         fails++
         if (fails >= 3) { fails = 0; lockedUntil = now + 5 * 60_000; return "locked" }
         return "wrong"
@@ -45,7 +57,7 @@ object PinGate {
         if (!Regex("^\\d{4,8}$").matches(new)) return "bad"
         if (has(c)) { val r = check(c, old); if (r != "ok") return r; until = 0 }
         val salt = java.util.UUID.randomUUID().toString()
-        p(c).edit().putString("pinSalt", salt).putString("pinHash", hash(salt, new)).apply()
+        p(c).edit().putString("pinSalt", salt).putString("pinHash", hash(salt, new)).apply(); sessionPin = new
         return "ok"
     }
 

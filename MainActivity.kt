@@ -307,7 +307,7 @@ class MainActivity : Activity() {
 
         web.postDelayed(watchdog, 60_000)
         PageUpdate.check(this) { runOnUiThread { try { web.evaluateJavascript("window.dummyPageUpdated&&dummyPageUpdated()", null) } catch (e: Exception) { } } }
-        pendingReply = intent?.getStringExtra("reply")
+        pendingReply = if (Sec.ok(this, intent)) intent?.getStringExtra("reply") else null
         handleExtras(intent)
 
         if (savedInstanceState == null) {
@@ -371,7 +371,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pendingReply = intent.getStringExtra("reply")
+        pendingReply = if (Sec.ok(this, intent)) intent.getStringExtra("reply") else null
         deliverReply()
         handleExtras(intent)
     }
@@ -379,6 +379,7 @@ class MainActivity : Activity() {
     // she called and you answered / a morning brief notification was tapped
     private var pendingJs: String? = null
     private fun handleExtras(i: Intent?) {
+        if (!Sec.ok(this, i)) { i?.removeExtra("answered"); i?.removeExtra("brief"); i?.removeExtra("reply"); return }
         val a = i?.getStringExtra("answered")
         if (a != null) { i.removeExtra("answered"); pendingJs = "window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(a) + ")" }
         if (i?.hasExtra("brief") == true) { i.removeExtra("brief"); pendingJs = "window.dummyBrief&&dummyBrief()" }
@@ -404,7 +405,7 @@ class MainActivity : Activity() {
             if (resultCode == RESULT_OK && uri != null) {
                 try {
                     val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
-                    web.evaluateJavascript("window.dummyRestore(" + org.json.JSONObject.quote(text) + ")", null)
+                    if (Backup.isLocked(text)) askBackupPin(text) else web.evaluateJavascript("window.dummyRestore(" + org.json.JSONObject.quote(text) + ")", null)
                 } catch (e: Exception) { }
             }
         } else if (requestCode == pickCode) {
@@ -413,6 +414,17 @@ class MainActivity : Activity() {
         } else {
             super.onActivityResult(requestCode, resultCode, data)
         }
+    }
+
+    // her backup is locked with your PIN: ask for it, open the file, hand it to the page
+    private fun askBackupPin(text: String) {
+        val box = android.widget.EditText(this); box.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        AlertDialog.Builder(this).setTitle("Backup is locked").setMessage("Type the PIN you had when it was saved.").setView(box)
+            .setPositiveButton("Open") { _, _ ->
+                val j = Backup.decrypt(text, box.text.toString())
+                if (j == null) { android.widget.Toast.makeText(this, "Wrong PIN, nothing was opened.", android.widget.Toast.LENGTH_LONG).show(); askBackupPin(text) }
+                else web.evaluateJavascript("window.dummyRestore(" + org.json.JSONObject.quote(j) + ")", null)
+            }.setNegativeButton("Cancel", null).show()
     }
 
     override fun onDestroy() {

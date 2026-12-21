@@ -54,7 +54,7 @@ object Powers {
     fun notify(ctx: Context, id: Int, title: String, text: String, channel: String = CH_ALERT, extra: String? = null) {
         channels(ctx)
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (extra != null) open.putExtra(extra, text)
+        if (extra != null) open.putExtra(extra, text).putExtra("tok", Sec.tok(ctx))
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, channel)
         else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_HIGH)

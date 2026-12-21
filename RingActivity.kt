@@ -178,7 +178,7 @@ class RingActivity : Activity() {
         }
         if (result == "answered") {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("answered", reason))
+                .putExtra("answered", reason).putExtra("tok", Sec.tok(this)))
         } else {
             logCall(result)
             Powers.redial(applicationContext, reason, attempt)

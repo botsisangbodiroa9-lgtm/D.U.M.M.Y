@@ -329,7 +329,7 @@ class OverlayService : Service() {
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("reply", said)
+                .putExtra("reply", said).putExtra("tok", Sec.tok(this))
         )
     }
 
