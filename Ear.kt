@@ -385,6 +385,7 @@ class Ear(
     private val RETRY = "\u0000retry"
 
     @Volatile private var whyFail = ""
+    @Volatile private var lastLp = 0.0          // how sure Whisper was about the last sentence (0 = sure, -1 = guessing)
 
     // tries every Groq key; if all of them fail she still hears you through the offline ears on the phone
     private fun whisper(keys: List<String>, pcm: ByteArray): String? {
@@ -457,7 +458,7 @@ class Ear(
             val segs = j.optJSONArray("segments")
             if (segs == null || segs.length() == 0) return j.optString("text", "").trim()
             // keep only the pieces Whisper is sure were really said: unsure pieces over a quiet background are the invented words
-            val kept = StringBuilder()
+            val kept = StringBuilder(); var lpSum = 0.0; var lpN = 0
             for (k in 0 until segs.length()) {
                 val s = segs.getJSONObject(k)
                 val ns = s.optDouble("no_speech_prob", 0.0)
@@ -466,8 +467,9 @@ class Ear(
                 if (ns > 0.5 && lp < -0.6) continue
                 if (lp < -1.1) continue
                 if (cr > 2.4) continue
-                kept.append(s.optString("text", "")).append(' ')
+                kept.append(s.optString("text", "")).append(' '); lpSum += lp; lpN++
             }
+            lastLp = if (lpN > 0) lpSum / lpN else 0.0
             return kept.toString().replace(Regex("\\s+"), " ").trim()
         }
     }
@@ -510,6 +512,7 @@ class Ear(
         var w = norm(text)
         if (w.isEmpty() || w.joinToString(" ") in PHANTOM || Regex("^[\\[(*].*[\\])*]$").matches((text ?: "").trim())) { say("ignored", ""); kickCarry(); return }
         if (isHerEcho(w)) { say("ignored", ""); kickCarry(); return }        // that was her own voice coming back through the mic
+        if (lastLp < -0.5 && !wasRest) say("unsure", "")      // Whisper was guessing: she is told, so she checks before acting
         val shown = w.joinToString(" ")
         if (wasRest) {
             val after = withoutWake(w)
