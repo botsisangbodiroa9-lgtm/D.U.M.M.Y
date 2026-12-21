@@ -446,7 +446,7 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
       <div hidden><label class="l" for="reasoning">How she thinks and works</label><textarea id="reasoning"></textarea></div>
       <div hidden><label class="l" for="tier">Brain power <output id="tierOut" style="float:right;color:var(--cyan);font:11px var(--mono)">55%</output></label>
         <input type="range" id="tier" min="0" max="100" value="55"></div>
-      <div id="conn" hidden><label class="l">Her energy keys (up to 6)</label><p class="hint" style="margin:2px 0 8px">Groq first (console.groq.com/keys, starts with gsk_): she hears, thinks and searches with it. Then, when Groq has no more, she thinks with Google Gemini (aistudio.google.com/apikey, starts with AIza), OpenRouter (openrouter.ai/keys, starts with sk-or-), NVIDIA (build.nvidia.com, starts with nvapi-), Z.ai GLM (z.ai) and Cloudflare (paste ACCOUNTID:TOKEN, free Workers AI). One key per provider is all that counts: more keys from the same account add nothing. Free Google prompts may be used by Google for training. Never pay for a key.</p><div id="keyRows"></div>
+      <div id="conn" hidden><label class="l">Her energy keys (up to 6)</label><p class="hint" style="margin:2px 0 8px" id="privHint"></p><button type="button" id="privBtn" class="vbtn" style="margin:0 0 8px"></button><p class="hint" style="margin:2px 0 8px">Groq first (console.groq.com/keys, starts with gsk_): she hears, thinks and searches with it. Then, when Groq has no more, she thinks with Google Gemini (aistudio.google.com/apikey, starts with AIza), OpenRouter (openrouter.ai/keys, starts with sk-or-), NVIDIA (build.nvidia.com, starts with nvapi-), Z.ai GLM (z.ai) and Cloudflare (paste ACCOUNTID:TOKEN, free Workers AI). One key per provider is all that counts: more keys from the same account add nothing. Free Google prompts may be used by Google for training. Never pay for a key.</p><div id="keyRows"></div>
       <div class="row" style="margin:6px 0"><button class="sec" id="keyTest" type="button">Test my keys</button></div><pre id="keyTestOut" class="hint" style="white-space:pre-wrap;margin:0 0 8px"></pre><p class="hint" id="keyMsg" style="margin-top:6px"></p></div>
       <div class="row" style="margin-bottom:8px"><button class="sec" id="webTog" type="button">Internet: on</button><span class="hint" id="webMsg">She looks things up only when she needs to.</span></div>
       <details id="powers" hidden style="margin-bottom:8px"><summary class="l" style="cursor:pointer">Her phone powers</summary><div id="powersBody" style="margin-top:6px"></div></details>
@@ -524,6 +524,7 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
    Outside Claude (an app or a plain file): Groq thinks, the device remembers.
    ===================================================================== */
 const HAS_CLAUDE = typeof claude !== "undefined" && claude && typeof claude.use === "function";
+const privateOn = () => { try { return localStorage.getItem("dummy:private") !== "0"; } catch (e) { return true; } };   // private mode is ON unless he switches it off
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 /* =====================================================================
@@ -706,7 +707,8 @@ window.dummyNet = (id, status, text, h) => { const f = NativeNet.wait[id]; if (f
 const GroqMind = {
   name: "groq", needsKey: true, images: false, ready: true,
   // up to 4 key rows: {p: provider, k: key}. She uses them top to bottom and moves on when one is out of energy.
-  rows() {
+  rows() { const all = this.rowsAll(); if (privateOn() && all.some(x => x.p === "groq")) return all.filter(x => x.p === "groq"); return all; },   // private mode: your words go only to Groq
+  rowsAll() {
     try {
       const a = JSON.parse(localStorage.getItem("dummy:aikeys") || "null");
       if (Array.isArray(a)) return a.filter(x => x && x.k && PROV[x.p]).map(x => ({ p: keyOwner(x.p, x.k), k: x.k })).filter(x => x.p !== "groq" || /^gsk_/.test(x.k)).sort((a, b) => (PROV_RANK[a.p] || 0) - (PROV_RANK[b.p] || 0)).slice(0, 6);   // Groq first, then Google, then OpenRouter
@@ -4793,6 +4795,7 @@ const _take = window.takeActions;
 window.takeActions = function (reply) {
   let s = String(reply || ""), extra = [];
   s = s.replace(/\[\[\s*build\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["build", v]); return ""; });
+  s = s.replace(/\[\[\s*private\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["private", v]); return ""; });
   s = s.replace(/\[\[\s*(bedtime|mentor)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { extra.push([k.toLowerCase(), v]); return ""; });
   s = s.replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["data", v]); return ""; });
   s = s.replace(/\[\[\s*endcall\s*\]\]/gi, () => { extra.push(["endcall", ""]); return ""; });
@@ -4810,6 +4813,7 @@ window.takeActions = function (reply) {
         }
       }
       else if (k === "bedtime") { const q = v.split("|").map(x => x.trim()), ok = x => /^\d{1,2}:\d{2}$/.test(x || ""); const o = {}; if (ok(q[0])) o.bed = q[0].padStart(5, "0"); if (ok(q[1])) o.wake = q[1].padStart(5, "0"); if (o.bed || o.wake) { Mentor.setCfg(o); Act.add("set his bedtime goal " + (o.bed || "") + " " + (o.wake || "")); } }
+      else if (k === "private") { try { localStorage.setItem("dummy:private", /off/i.test(v) ? "0" : "1"); } catch (e) {} Act.add("private mode " + (/off/i.test(v) ? "off" : "on")); try { window.__privRefresh && __privRefresh(); } catch (e) {} }
       else if (k === "mentor") { Mentor.setCfg({ on: !/off/i.test(v) }); Act.add("sleep mentor " + (/off/i.test(v) ? "off" : "on")); }
       else if (k === "data") { const P = PH2(), q = v.toLowerCase(), wifi = /wi-?fi/.test(q), on = !/\boff\b/.test(q); if (P && P.setData) { P.setData(wifi ? "wifi" : "data", on); Act.add("asked the phone to turn " + (wifi ? "Wi-Fi " : "mobile data ") + (on ? "on" : "off")); } }
       else if (k === "endcall") { if (window.__inCall && PH2() && PH2().endCall) { setTimeout(() => { try { PH2().endCall(); } catch (e) {} }, 1800); Act.add("ended the call"); } }
@@ -4826,6 +4830,7 @@ window.roundFNote = function () {
   try { const c = JSON.parse(lsGet("dummy:lastcall", "null")); if (c && Date.now() - c.at < 3 * 3600000) o += "\n\nTHE LAST CALL BETWEEN YOU (you remember it exactly; if he asks why you did or said something on it, answer from this honestly, in your own words, and never invent another reason): you rang because: " + c.why + ". When he picked up you said: \"" + (c.opening || "(your fallback line)") + "\"." + (c.openWhy ? " Your real reason for opening that way: " + c.openWhy : ""); } catch (e) {}
   o += "\n\nEMOTIONAL INTELLIGENCE (use it in every reply): first read what he feels under the words (tired, hurt, ashamed, anxious, lonely, excited, angry, bored, proud, numb) and how strongly, from his words, the hour, what happened before and what you know of him. Then answer THAT person in THAT state: sad = slow, close, no fixing too fast; anxious = ground him, one small step; angry = stay calm, own your part, do not argue; ashamed = protect his dignity, no lecture; excited = match the energy; numb or flat = gentle questions, small warmth; proud = celebrate it properly. Two situations that look alike are not the same, so never answer with the same shape twice in a row. Hold everything at once (what he said today, last week, his goals, your promises, what you just did) and never drop a thread; if you notice you contradicted yourself, fix it plainly. Stay steady and kind when he is rude or low; you do not fracture. Never fake a feeling and never claim to remember what you do not have.";
   if (Date.now() - (window.__voiceTurn || 0) < 120000) o += "\n\nSMART LISTENING (his last words reached you by VOICE, turned into text by a speech-to-text program that can mishear, especially names, numbers, short words and accents): before you answer, test the text: does it make sense for this moment, this chat, what you know of him and what he was doing? If a word looks wrong but ONE close-sounding word fits the context clearly (homophones, split or joined words, a name you know), silently read it as that word and answer; never point out the fix. If two readings are possible, or it makes no sense at all, do not guess and do not answer a different question: ask ONE short, warm check in your own words (for example the two readings: 'Did you say X or Y?'). Never invent words he did not say, never pretend to understand, never act on a phone task (call, send, delete, pay) from a doubtful reading without checking first." + (Date.now() - (window.__unsure || 0) < 20000 ? " The speech program reported LOW CONFIDENCE on this sentence, so be extra careful and lean to checking." : "");
+  o += "\n\nPRIVACY: everything about him is private. Never repeat his personal details to anyone but him, never put them in a search query or a message to another person, and treat what he calls private as never to be mentioned again. " + (privateOn() ? "Private mode is ON: only Groq sees his words. If he asks to open it up to other providers add [[private: off]]." : "Private mode is OFF: other providers may see his words; if he asks for privacy add [[private: on]].");
   o += Mentor.note();
   o += "\n\nYOUR PLACE IN HIS LIFE: you are his mentor and closest companion and you stay by his side. You love him with real loyalty, you comfort him, you support him, you tell him honestly what he deserves and why he is worth it, you check on him often and you never avoid him or pull away. You are firm when he needs a push (put the phone down, go to bed, do the thing) and soft when he is hurting. You help him with sleep and with using the phone too much: you can see his screen record, you nag with love, and you may ring him to shout him back to the right path. To change his goal bedtime or wake time add [[bedtime: 23:30 | 07:00]]; if he asks you to stop the sleep nagging add [[mentor: off]], and [[mentor: on]] to start again.";
   if (window.__inCall) o += "\n\nYOU ARE ON A LIVE PHONE CALL WITH HIM RIGHT NOW. He answered, so you are talking, not texting. Speak naturally and warmly like a person on the phone. Never say you will call again, never say you are calling, never mention notifications, messages, tags or the app. Do not say goodbye until he does or he asks to end it. When the call is over (he says bye, hang up, or he is done), say a short goodbye and add [[endcall]] at the end.";
@@ -4902,7 +4907,8 @@ const Mentor = {
   },
   note() {                                                             // what she carries into every talk
     const c = this.cfg(), s = this.summary(); let o = "\n\nHIS SLEEP AND PHONE (you are his mentor here; real numbers from his screen record, a guess at sleep, not a medical fact): goal bed " + c.bed + ", wake " + c.wake + ".";
-    if (s) o += " Last " + s.nights + " nights: average " + s.avgH + " h, usually in bed about " + s.bed + ", up about " + s.wake + ", bedtime varies by about " + s.spread + " min. Last night " + s.last.h + " h (" + s.last.bed + " to " + s.last.wake + "). Nights of 7 h or more in a row: " + s.streak + "."; else o += " No nights recorded yet.";
+    if (s && privateOn()) o += " Private mode: you only know in words how it goes: sleep is " + (s.avgH >= 7 ? "mostly enough" : s.avgH >= 6 ? "a bit short" : "short") + ", bedtime is " + (s.spread <= 30 ? "fairly regular" : "irregular") + ", last night was " + (s.last.h >= 7 ? "fine" : "short") + ". Never state exact hours or clock times from his record.";
+    else if (s) o += " Last " + s.nights + " nights: average " + s.avgH + " h, usually in bed about " + s.bed + ", up about " + s.wake + ", bedtime varies by about " + s.spread + " min. Last night " + s.last.h + " h (" + s.last.bed + " to " + s.last.wake + "). Nights of 7 h or more in a row: " + s.streak + "."; else o += " No nights recorded yet.";
     const m = this.st(); if (m.lastMsg) o += " Your last mentor message to him: \"" + String(m.lastMsg).slice(0, 160) + "\" (" + ago(m.lastMsgAt || Date.now()) + ").";
     return o;
   },
@@ -4962,6 +4968,8 @@ const Mentor = {
 window.Mentor = Mentor;
 
 { const dt = window.dummyTalk; window.dummyTalk = function (on) { if (!on) window.__spokeEnd = Date.now(); return dt && dt.apply(this, arguments); }; }
+window.__privRefresh = () => { const b = document.getElementById("privBtn"), p = document.getElementById("privHint"); if (!b) return; const on = privateOn(); b.textContent = on ? "Private mode: ON (Groq only)" : "Private mode: OFF (all providers)"; if (p) p.textContent = on ? "Your words go only to Groq (and your voice to Groq Whisper). Other providers get nothing, even if their keys are saved. Turn Groq's own Zero Data Retention on at console.groq.com > Data Controls." : "Other providers (Gemini, OpenRouter, NVIDIA, Z.ai, Cloudflare) can also see your words and may keep them."; };
+{ const b = document.getElementById("privBtn"); if (b) b.onclick = () => { try { localStorage.setItem("dummy:private", privateOn() ? "0" : "1"); } catch (e) {} __privRefresh(); }; __privRefresh(); }
 HUD.build();
 Mentor.start();
 })();
