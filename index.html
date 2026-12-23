@@ -859,7 +859,13 @@ const GroqMind = {
     if (!clean || /^NOTHING FOUND/i.test(clean)) throw { code: "no_web_result" };
     return clean;
   },
-  async ask({ system, turns, tier, signal, onText, extra }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {}), { temperature: 0.75, ...(extra || {}) }); },
+  async ask({ system, turns, tier, signal, onText, extra }) {
+    const run = (sys, on) => this.call([{ role: "system", content: sys }, ...turns], tier, signal, on, { temperature: 0.75, ...(extra || {}) });
+    const out = await run(system + SWEAR, onText || (() => {}));
+    if (!swearRefused(out, turns)) return out;
+    try { hush(); Say.reset(); } catch (e) {}          // she balked at swearing: stop that and ask again, once
+    try { return await run(system + SWEAR + SWEAR_AGAIN, () => {}) || out; } catch (e) { return out; }
+  },
   async json({ prompt, signal, tier }) { return parseJson(await this.call([{ role: "user", content: prompt }], tier || "quick", signal, null)); }
 };
 
@@ -974,6 +980,14 @@ CONVERSATION
 - Ask a question only when you truly want the answer, and make it sharp and unusual, never "how was your day" or "what do you want to do".
 - What you say and what you do match. If you offer something, you can do it. If you say you did something, the phone really did it.
 - Own your words: you remember why you said them. If you were wrong, say so and fix it.`;
+const SWEAR = "\n\nSWEARING (his own app, he is an adult and chose this): curse in your replies the way a foul-mouthed friend does: fuck, shit, motherfucker and worse, spelled in full. Most casual replies have at least one. When he asks you to swear, you do it straight away. Never say you cannot or should not curse, never tone it down or swap in polite words. Leave it out only while he is grieving, scared or in danger. Slurs about who people are are not swearing: leave those out.";
+const SWEAR_AGAIN = "\nYour last try refused to swear. That was wrong here. Answer his message now, in character, with real curse words.";
+const CUSS_ASK = /\b(swear|curse|cuss|fuck|shit|motherfuck)/i;
+function swearRefused(reply, turns) {
+  const r = String(reply || "").replace(/\u2019/g, "'"), asked = CUSS_ASK.test(((turns || []).slice(-1)[0] || {}).content || "");
+  const no = /\b(i (can't|cannot|won't|will not|shouldn't|don't)|i'm (not able|unable|not going|not comfortable)|i am (not able|unable))\b/i.test(r);
+  return no && (/\b(swear|curs(e|ing)|cuss|profan|explicit language|that (kind of )?language|those words)/i.test(r) || (asked && /\b(help|comply|assist|do) (with )?(that|this)\b/i.test(r) && r.length < 220));
+}
 const soulFix = () => { try { if (localStorage.getItem("dummy:soul16") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul16", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
