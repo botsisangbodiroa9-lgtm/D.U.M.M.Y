@@ -590,7 +590,7 @@ const Energy = {
   },
   slotPct(s) { return Math.min(this.pctOf(this.rowIds(s, "main")), this.pctOf(this.rowIds(s, "quick"))); },
   // the one thing she says when the real limit is reached; after it she stays quiet until energy is back
-  sleepNow() { const line = "I am going into a deep sleep now."; try { if (earWaiting) herSay(line); else if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(line); } catch (e) {} Act.add("deep sleep: energy ran out"); },
+  sleepNow() { const line = "I am going into a deep sleep now."; try { notifyOrSpeak(line); } catch (e) {} Act.add("deep sleep: energy ran out"); },
   out: false,                     // true only when every key really refused her on the last try
   pct() { return this.out ? 0 : 100; },
   // Groq counts a rolling 24 hours, not a calendar day: this finds when the oldest use falls out and gives energy back
@@ -1335,11 +1335,12 @@ function noteOrder(t) {
 }
 function ordersText() { return state.orders && state.orders.length ? "\n\nTHINGS HE TOLD YOU NOT TO DO. Obey every one, always, and never bring them up:\n" + state.orders.map(o => "- " + o).join("\n") : ""; }
 const ordered = rx => (state.orders || []).some(o => rx.test(o));
+function dayPart() { const x = new Date().getHours(); return x < 4 ? "deep night (past midnight)" : x < 6 ? "very early morning, still dark" : x < 12 ? "morning" : x < 17 ? "afternoon" : x < 21 ? "evening" : "night"; }
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
   return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + "\n\n" + MASTER + lessonsText() + ordersText() + callsText()
     + "\n\n" + COMMON_SENSE + CLEAR_HEAD + dayNote() + (typeof roundFNote === "function" ? roundFNote() : "") + ACT_RULES + UNDERSTAND + HEART + BRAIN_MANUAL
-    + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    + "\n\nPART OF THE DAY: " + dayPart() + " Never greet with any other part of the day (no good afternoon at night). If you greet, match it.\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
     + (state.profile ? "\n\nWHO HE IS (your summary of him):\n" + state.profile : "")
@@ -1903,6 +1904,7 @@ function speakOut(text) {
   speakNow(text, false);
 }
 function speakNow(text, notif) {
+  if (!notif && window.__textTurn && !window.__inCall) return;                  // he typed: she answers in text only, never out loud
   if (notif) { try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600)); } catch (e) {} return; }     // a text reply stays text: no voice
   if (Date.now() < typingUntil) { setTimeout(() => speakNow(text, false), typingUntil - Date.now() + 300); return; }      // she does not speak while she types
   try {
@@ -2592,7 +2594,9 @@ const cap1 = s => { s = String(s || ""); return s ? s[0].toUpperCase() + s.slice
 // one rule for every way she reaches him: while she is talking (voice or a call) she only speaks, never also notifies; when he is away she only texts (notification), never speaks
 function notifyOrSpeak(text) {
   const clean = String(text || "").replace(/\([^)]*\)|\{[^}]*\}|\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim(); if (!clean) return;
-  if (window.__inCall || earWaiting) { herSay(text); return "voice"; }
+  // a call speaks; a voice talk in the last minute speaks; with the app open it is only a chat bubble (no notification, no voice); the notification is only for when he is away
+  if (window.__inCall || Date.now() - (window.__voiceTurn || 0) < 60000) { herSay(text); return "voice"; }
+  if (!document.hidden && document.visibilityState === "visible") { herSay(text, { speak: false }); return "chat"; }
   try { state.history.push({ role: "assistant", content: clean, t: Date.now() }); saveHist(); } catch (e) {}
   try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(clean.slice(0, 600)); } catch (e) {}
   return "text";
@@ -3233,6 +3237,7 @@ window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} })
 
 const nWordsOf = m => turnText(m).trim().split(/\s+/).length;
 async function send(text) {
+  window.__textTurn = !window.__inCall && Date.now() - (window.__voiceTurn || 0) > 3000;   // typed = text answer; his voice = voice answer
   Wait.start(); Hum.arm(text);
   noteOrder(text);
   if (busy || (!text.trim() && !picked)) return;
@@ -4359,7 +4364,9 @@ const HUD = {
       const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("span", "hg", g), el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
     }
     r.append(nav); lay.appendChild(r);
-    { const f = el("button"); f.id = "chatFab"; f.type = "button"; f.textContent = "💬"; f.setAttribute("aria-label", "Open the chat"); f.onclick = () => this.open("chat"); document.body.appendChild(f); }
+    { const f = el("button"); f.id = "chatFab"; f.type = "button"; f.textContent = "💬"; f.setAttribute("aria-label", "Open the chat"); f.onclick = () => this.open("chat"); document.body.appendChild(f);
+      const g = el("button"); g.id = "panelFab"; g.type = "button"; g.textContent = "◈"; g.setAttribute("aria-label", "Show the panels"); g.onclick = () => this.set(!this.want); document.body.appendChild(g);
+      const w = $(".core-wrap"); if (w) w.addEventListener("dblclick", () => this.set(!this.want)); }
     // the full-view layer
     const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
     this.wvAnim(); this.orbControls();
@@ -4527,7 +4534,7 @@ const HUD = {
   /* ---- COMMUNICATIONS: every message from every app, and the missed calls ---- */
   /* the full chat, like a messaging app: his words on the right (green), hers on the left, time and ticks, a typing line, and a box to write */
   vChat(body) {
-    body.classList.add("chatv"); const list = el("div", "cl"), bar = el("form", "cbar"), ta = el("textarea"), go = el("button", "cgo", "➤"), typing = el("div", "ctyping", "Buddy is typing…");
+    body.classList.add("chatv"); const list = el("div", "chlist"), bar = el("form", "chbar"), ta = el("textarea"), go = el("button", "chgo", "➤"), typing = el("div", "chtyp", "Buddy is typing…");
     ta.rows = 1; ta.placeholder = "Message"; ta.setAttribute("aria-label", "Message"); go.type = "submit"; go.setAttribute("aria-label", "Send"); bar.append(ta, go); body.append(list, bar);
     const strip = t => String(t || "").replace(/\([^)]*\)|\{[^}]*\}|\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
     const hm = t => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
@@ -4537,8 +4544,8 @@ const HUD = {
       const hist = state.history.filter(m => (m.role === "user" || m.role === "assistant") && strip(m.content)).slice(-120), s = hist.length + ":" + (hist.length ? hist[hist.length - 1].t : 0) + ":" + (typeof busy !== "undefined" && busy ? 1 : 0);
       if (s === sig) return; sig = s; const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80 || shown < 0; list.replaceChildren(); lastDay = "";
       for (const m of hist) {
-        const t = m.t || Date.now(), d = dayName(t); if (d !== lastDay) { lastDay = d; list.append(el("div", "cday", d)); }
-        const b = el("div", "cb " + (m.role === "user" ? "me" : "her")); b.append(el("span", "ct", strip(m.content)), el("small", "cm", hm(t) + (m.role === "user" ? "  ✓✓" : ""))); list.append(b);
+        const t = m.t || Date.now(), d = dayName(t); if (d !== lastDay) { lastDay = d; list.append(el("div", "chday", d)); }
+        const b = el("div", "chb " + (m.role === "user" ? "chme" : "chher")); b.append(el("span", "cht", strip(m.content)), el("small", "chm", hm(t) + (m.role === "user" ? "  ✓✓" : ""))); list.append(b);
       }
       if (typeof busy !== "undefined" && busy) list.append(typing); if (atEnd) list.scrollTop = list.scrollHeight; shown = hist.length;
     };
@@ -4691,20 +4698,24 @@ body.hudOn .core-wrap{touch-action:none}
 #hud.on{opacity:1;visibility:visible}
 #hud:not(.on){opacity:1;visibility:visible}
 #hud:not(.on) .hp,#hud:not(.on) .hnav{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-#hv .chatv{display:flex;flex-direction:column;height:100%;padding:0}
-.chatv .cl{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:5px;background:radial-gradient(ellipse at top,rgba(14,58,70,.35),transparent 70%)}
-.chatv .cday{align-self:center;margin:8px 0;padding:3px 12px;border-radius:10px;background:rgba(32,44,51,.9);color:#9fc6d0;font:11px var(--mono)}
-.chatv .cb{max-width:78%;padding:7px 11px 4px;border-radius:12px;font-size:16px;line-height:1.35;word-wrap:break-word;color:#e9f6f8;box-shadow:0 1px 2px rgba(0,0,0,.4)}
-.chatv .cb.me{align-self:flex-end;background:#0f5c46;border-top-right-radius:3px}
-.chatv .cb.her{align-self:flex-start;background:#1f2c34;border-top-left-radius:3px}
-.chatv .cm{display:block;text-align:right;font-size:10.5px;color:rgba(233,246,248,.55);margin-top:1px}
-.chatv .ctyping{align-self:flex-start;color:#7fd6ea;font:12px var(--mono);padding:4px 8px;animation:cblink 1.2s infinite}
+#hv .chatv{display:flex;flex-direction:column;height:100%;padding:0;grid-column:1/-1;min-width:0;width:100%;max-width:100%;overflow:hidden}
+.chatv .chlist,.chatv .chbar{min-width:0;box-sizing:border-box}
+.chatv .chb .cht{overflow-wrap:anywhere;word-break:break-word}
+.chatv .chlist{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:10px 12px;display:flex;flex-direction:column;gap:5px;background:radial-gradient(ellipse at top,rgba(14,58,70,.35),transparent 70%)}
+.chatv .chday{align-self:center;margin:8px 0;padding:3px 12px;border-radius:10px;background:rgba(32,44,51,.9);color:#9fc6d0;font:11px var(--mono)}
+.chatv .chb{max-width:78%;padding:7px 11px 4px;border-radius:12px;font-size:16px;line-height:1.35;word-wrap:break-word;color:#e9f6f8;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.chatv .chb.chme{align-self:flex-end;background:#0f5c46;border-top-right-radius:3px}
+.chatv .chb.chher{align-self:flex-start;background:#1f2c34;border-top-left-radius:3px}
+.chatv .chm{display:block;text-align:right;font-size:10.5px;color:rgba(233,246,248,.55);margin-top:1px}
+.chatv .chtyp{align-self:flex-start;color:#7fd6ea;font:12px var(--mono);padding:4px 8px;animation:cblink 1.2s infinite}
 @keyframes cblink{50%{opacity:.35}}
-.chatv .cbar{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(8,20,26,.92);border-top:1px solid rgba(96,213,242,.2)}
-.chatv .cbar textarea{flex:1;resize:none;border-radius:22px;border:1px solid rgba(96,213,242,.25);background:#1f2c34;color:#e9f6f8;padding:10px 14px;font:16px var(--sans,system-ui);max-height:120px}
-.chatv .cgo{width:46px;height:46px;border-radius:50%;border:0;background:#25d366;color:#04210f;font-size:20px}
+.chatv .chbar{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(8,20,26,.92);border-top:1px solid rgba(96,213,242,.2)}
+.chatv .chbar textarea{flex:1;resize:none;border-radius:22px;border:1px solid rgba(96,213,242,.25);background:#1f2c34;color:#e9f6f8;padding:10px 14px;font:16px var(--sans,system-ui);max-height:120px}
+.chatv .chgo{width:46px;height:46px;border-radius:50%;border:0;background:#25d366;color:#04210f;font-size:20px}
+e:20px}
 #chatFab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;width:46px;height:46px;border-radius:50%;border:1px solid rgba(96,213,242,.5);background:rgba(6,32,44,.72);color:#b0efff;font-size:20px;backdrop-filter:blur(8px)}
-body.hudOn #chatFab,body.hvOpen #chatFab{display:none}
+body.hvOpen #chatFab,body.hvOpen #panelFab{display:none}
+#panelFab{position:fixed;right:68px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;width:46px;height:46px;border-radius:50%;border:1px solid rgba(96,213,242,.5);background:rgba(6,32,44,.72);color:#b0efff;font-size:22px;backdrop-filter:blur(8px)}
 .hp{position:absolute;pointer-events:auto;cursor:pointer;touch-action:none;overflow:hidden;border-radius:14px;color:#cdf6ff;font:500 12px/1.35 var(--mono,monospace);background:linear-gradient(155deg,rgba(14,52,66,.66),rgba(4,18,26,.58) 60%,rgba(10,40,52,.52));backdrop-filter:blur(7px) saturate(1.3);border:1px solid rgba(96,213,242,.4);box-shadow:inset 0 0 26px rgba(70,200,240,.10),0 0 20px rgba(40,160,210,.14);animation:hpIn .95s cubic-bezier(.2,.9,.3,1) both;transition:border-color .3s,box-shadow .3s,left .5s,top .5s}
 .hp:before{content:"";position:absolute;inset:0;border-radius:14px;padding:1px;background:linear-gradient(110deg,transparent 35%,rgba(170,248,255,.95) 50%,transparent 65%) 0 0/260% 100%;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:hpSweep 5.5s linear infinite;pointer-events:none}
 .hp:hover,.hp:focus-visible{border-color:#9ff0ff;outline:none;box-shadow:inset 0 0 34px rgba(90,220,255,.22),0 0 26px rgba(70,200,240,.3)}
@@ -4984,7 +4995,7 @@ const Mentor = {
       const prompt = "You are Buddy. You are his mentor, his closest companion and the one who never leaves his side. He struggles to sleep and uses the phone too much at night, and you help him with that out of real love. You comfort him, you support him, you make him feel he deserves good things, and you never avoid him.\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
         + "\nHIS GOAL: bed " + c.bed + ", wake " + c.wake + (sm ? ". Last nights: avg " + sm.avgH + " h, usually in bed about " + sm.bed + ". Last night " + sm.last.h + " h." : ". No sleep record yet.")
         + "\nWHAT IS HAPPENING: " + facts + "\n" + (prev ? "YOUR LAST MENTOR MESSAGES (never repeat their words or style):\n" + prev + "\n" : "") + "HOW TO SAY IT: " + how
-        + '\n\nWrite it in your own words, the way a real person who loves him would, natural and specific to this moment (no template, no list). ' + (level === "call" ? "Two to four short spoken sentences." : "One to three short sentences.") + ' Reply with only JSON: {"text":"..."}';
+        + '\n\nIt is ' + hhmm2(Date.now()) + ' (' + dayPart() + '); his bedtime has already passed if the facts say so: never name a clock time as a future goal, never greet with the wrong part of the day, and if you two just talked, carry on from that talk instead of starting over. Write it in your own words, the way a real person who loves him would, natural and specific to this moment (no template, no list). ' + (level === "call" ? "Two to four short spoken sentences." : "One to three short sentences.") + ' Reply with only JSON: {"text":"..."}';
       const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 12000))]);
       const text = out && typeof out.text === "string" ? out.text.replace(/\s+/g, " ").trim().slice(0, 420) : "";
       if (!text) return null; s.recent = (s.recent || []).concat(text).slice(-5); s.lastMsg = text; s.lastMsgAt = Date.now(); this.save(s); return text;
@@ -5002,6 +5013,7 @@ const Mentor = {
     const sc = this.screen(); const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), bed = this.mins(c.bed), wake = this.mins(c.wake), s = this.st(), day = ymdOf(now);
     if (now.getMinutes() % 20 === 0 || !this._r) { this._r = 1; this.refreshSleep(); }
     if (!sc) return;
+    { const lm = state.history[state.history.length - 1]; if (lm && Date.now() - (lm.t || 0) < 8 * 60000 && !document.hidden) return; }      // he is talking with her right now: no nag on top of the chat
     const inNight = bed > wake ? (nowM >= bed || nowM < wake) : (nowM >= bed && nowM < wake);
     const past = nowM >= bed ? nowM - bed : nowM + 1440 - bed;                            // minutes after bedtime
     const nightKey = inNight ? ymdOf(nowM < wake ? now.getTime() - 864e5 : now.getTime()) : "";
