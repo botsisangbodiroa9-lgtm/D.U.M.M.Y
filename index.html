@@ -3353,29 +3353,41 @@ function place() {
 }
 const MV = { z: 1, cx: MW / 2, cy: MH / 2 }; window.MV = MV; window.drawMap = () => drawMap();                                  // the view: zoom and the centre, in half-degree squares
 const t0 = () => document.getElementById("hubMapTxt");
-const Tiles = {                                   // OpenStreetMap street tiles: needs data; offline she falls back to the dots
+const Tiles = {                     // satellite pictures in her blue, street lines and names glowing on top; needs data, offline she falls back to the dots
   cache: new Map(), on: false, lat: 0,
-  get(z, i, j) {
-    const k = z + "/" + i + "/" + j; let im = this.cache.get(k); if (im) return im;
-    im = new Image(); im.referrerPolicy = "strict-origin-when-cross-origin"; im.onload = () => window.drawMap(); im.onerror = () => { im.bad = Date.now(); setTimeout(() => this.cache.delete(k), 15000); };
-    im.src = "https://tile.openstreetmap.org/" + k + ".png"; this.cache.set(k, im);
-    if (this.cache.size > 160) this.cache.delete(this.cache.keys().next().value);
+  get(url) {
+    let im = this.cache.get(url); if (im) return im;
+    im = new Image(); im.referrerPolicy = "strict-origin-when-cross-origin"; im.onload = () => window.drawMap(); im.onerror = () => { setTimeout(() => this.cache.delete(url), 15000); };
+    im.src = url; this.cache.set(url, im);
+    if (this.cache.size > 220) this.cache.delete(this.cache.keys().next().value);
     return im;
   },
   draw(x, W, H, dpr, px, label) {
-    const world = 720 * px, n = Math.log2(world / (256 * dpr)); this.on = false; if (n < 5) return false;
+    const world = 720 * px, n = Math.log2(world / (256 * dpr)); this.on = false; if (n < 2) return false;
     const merc = lat => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * world; };
-    const lat = 90 - MV.cy / 2, mx = MV.cx / 720 * world, my = merc(lat), z = Math.min(19, Math.floor(n)), N = 2 ** z, size = world / N, got = [];
-    for (let i = Math.floor((mx - W / 2) / size); i <= Math.floor((mx + W / 2) / size); i++) for (let j = Math.max(0, Math.floor((my - H / 2) / size)); j <= Math.min(N - 1, Math.floor((my + H / 2) / size)); j++) {
-      const im = this.get(z, ((i % N) + N) % N, j); if (im.complete && im.naturalWidth) got.push([im, W / 2 + i * size - mx, H / 2 + j * size - my]);
-    }
-    if (!got.length) return false;
-    this.on = true; this.lat = lat; x.clearRect(0, 0, W, H); for (const [im, a, b] of got) x.drawImage(im, a, b, size + 1, size + 1);
+    const lat = 90 - MV.cy / 2, mx = MV.cx / 720 * world, my = merc(lat), z = Math.min(19, Math.floor(n));
+    const layer = (zl, url) => {
+      const N = 2 ** zl, size = world / N, got = [];
+      for (let i = Math.floor((mx - W / 2) / size); i <= Math.floor((mx + W / 2) / size); i++) for (let j = Math.max(0, Math.floor((my - H / 2) / size)); j <= Math.min(N - 1, Math.floor((my + H / 2) / size)); j++) {
+        const im = this.get(url(zl, ((i % N) + N) % N, j)); if (im.complete && im.naturalWidth) got.push([im, W / 2 + i * size - mx, H / 2 + j * size - my, size + 1]);
+      }
+      return got;
+    };
+    const sat = layer(Math.min(14, z), (l, i, j) => "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/" + l + "/" + j + "/" + i + ".jpg");   // sharpest at 14 (10 m)
+    const streets = z >= 9 ? layer(z, (l, i, j) => "https://tile.openstreetmap.org/" + l + "/" + i + "/" + j + ".png") : [];
+    if (!sat.length && !streets.length) return false;
+    this.on = true; this.lat = lat; x.save(); x.fillStyle = "#04161f"; x.fillRect(0, 0, W, H);
+    x.filter = "grayscale(.75) contrast(1.25) brightness(1.05)"; for (const [im, a, b, d] of sat) x.drawImage(im, a, b, d, d);
+    x.filter = "none"; x.globalCompositeOperation = "multiply"; x.fillStyle = "rgb(80,185,235)"; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = "screen"; x.fillStyle = "rgba(10,60,85,.45)"; x.fillRect(0, 0, W, H);
+    x.filter = "invert(1) grayscale(1) contrast(1.35)"; x.globalAlpha = .8; for (const [im, a, b, d] of streets) x.drawImage(im, a, b, d, d);
+    x.restore();
     const X = col => W / 2 + (col - MV.cx) * px, Y = row => H / 2 + merc(90 - row / 2) - my;
     try { window.Places && Places.draw(x, X, Y, dpr); } catch (e) {}
-    const p = place(); if (p && isFinite(p.lat)) { x.fillStyle = "#e5232b"; x.strokeStyle = "#fff"; x.lineWidth = 3 * dpr; x.beginPath(); x.arc(X((p.lon + 180) * 2), Y((90 - p.lat) * 2), 7 * dpr, 0, 6.3); x.fill(); x.stroke(); }
-    x.font = 10 * dpr + "px sans-serif"; x.textBaseline = "bottom"; const c = "© OpenStreetMap contributors", w = x.measureText(c).width; x.fillStyle = "rgba(255,255,255,.85)"; x.fillRect(W - w - 8 * dpr, H - 16 * dpr, w + 8 * dpr, 16 * dpr); x.fillStyle = "#222"; x.fillText(c, W - w - 4 * dpr, H - 2 * dpr);
-    if (label) label.textContent = "STREET VIEW · ZOOM " + z;
+    const p = place(); if (p && isFinite(p.lat)) { const u = X((p.lon + 180) * 2), v = Y((90 - p.lat) * 2); x.fillStyle = "#3fe0ff"; x.strokeStyle = "#fff"; x.lineWidth = 3 * dpr; x.shadowColor = "#3fe0ff"; x.shadowBlur = 16 * dpr; x.beginPath(); x.arc(u, v, 7 * dpr, 0, 6.3); x.fill(); x.stroke(); x.shadowBlur = 0; }
+    x.font = 8 * dpr + "px sans-serif"; x.textBaseline = "bottom";
+    ["EOxCloudless cloudless.eox.at by EOX IT Services GmbH (modified Copernicus Sentinel data 2025)", "Streets © OpenStreetMap contributors"].forEach((c, k) => { const w = x.measureText(c).width, y = H - k * 12 * dpr; x.fillStyle = "rgba(3,18,26,.75)"; x.fillRect(W - w - 8 * dpr, y - 12 * dpr, w + 8 * dpr, 12 * dpr); x.fillStyle = "#bff3ff"; x.fillText(c, W - w - 4 * dpr, y - 2 * dpr); });
+    if (label) label.textContent = "SATELLITE · ZOOM " + z;
     return true;
   },
   max(W, H, dpr) { return 256 * dpr * 2 ** 19 / (720 * Math.min(W / MW, H / MH) * 0.97); }
