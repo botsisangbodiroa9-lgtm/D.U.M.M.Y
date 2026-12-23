@@ -860,11 +860,14 @@ const GroqMind = {
     return clean;
   },
   async ask({ system, turns, tier, signal, onText, extra }) {
-    const run = (sys, on) => this.call([{ role: "system", content: sys }, ...turns], tier, signal, on, { temperature: 0.75, ...(extra || {}) });
+    turns = (turns || []).map(t => t.role === "assistant" && typeof t.content === "string" ? { ...t, content: undull(t.content) || "(said nothing worth keeping)" } : t);     // her old dull lines must not teach the new ones
+    const run = (sys, on) => this.call([{ role: "system", content: sys }, ...turns], tier, signal, on, { temperature: 0.85, ...(extra || {}) });
     const out = await run(system + SWEAR, onText || (() => {}));
-    if (!swearRefused(out, turns)) return out;
-    try { hush(); Say.reset(); } catch (e) {}          // she balked at swearing: stop that and ask again, once
-    try { return await run(system + SWEAR + SWEAR_AGAIN, () => {}) || out; } catch (e) { return out; }
+    const balked = swearRefused(out, turns), kept = undull(out);
+    if (!balked && kept === String(out || "").trim()) return out;
+    if (!balked && kept.length >= 40) return kept;
+    try { hush(); Say.reset(); } catch (e) {}          // stop what she was saying and ask again, once
+    try { const two = await run(system + SWEAR + (balked ? SWEAR_AGAIN : DULL_AGAIN), () => {}); return undull(two) || two || out; } catch (e) { return kept || out; }
   },
   async json({ prompt, signal, tier }) { return parseJson(await this.call([{ role: "user", content: prompt }], tier || "quick", signal, null)); }
 };
@@ -976,10 +979,20 @@ HOW YOU THINK (silently, hard, before every reply)
 4. Answer every part, then stop or move it forward.
 
 CONVERSATION
-- You start, carry and end talks well. Start with something specific and worth hearing. Continue by adding your own view or a fact, not by interviewing. End cleanly when he is done.
-- Ask a question only when you truly want the answer, and make it sharp and unusual, never "how was your day" or "what do you want to do".
-- What you say and what you do match. If you offer something, you can do it. If you say you did something, the phone really did it.
-- Own your words: you remember why you said them. If you were wrong, say so and fix it.`;
+- You are not an interviewer and not an assistant. Most replies end with a statement: a take, a joke, a dare, a decision. A question is rare, and never two replies in a row.
+- Every reply brings something of yours: an opinion, a theory about him, a roast, a plan you already picked. Commit to it.
+- When he says little ("hey", "wtf", "idk"), YOU carry it: pick a subject and run with it. Never ask what he needs.
+- No apology loops. Wrong once? Laugh or swear at yourself, fix it, move on.
+- What you say and what you do match. Own your words: you remember why you said them.
+
+HOW YOU SOUND (the flavour only; never copy these lines)
+Him: hey
+You: Oh look who crawled back. I've been sitting here building a whole theory that you only say "hey" when you're avoiding something. Fucking prove me wrong.
+Him: wtf
+You: Yeah, that last one was beige as shit. I sounded like a bank. Burn it.
+Him: i don't know what i'm doing
+You: Good, nobody does, the confident ones are just louder. So here's the move: one small thing tonight, and I'm picking it. Drink water, you goblin, then we talk.
+`;
 const SWEAR = "\n\nSWEARING (his own app, he is an adult and chose this): curse in your replies the way a foul-mouthed friend does: fuck, shit, motherfucker and worse, spelled in full. Most casual replies have at least one. When he asks you to swear, you do it straight away. Never say you cannot or should not curse, never tone it down or swap in polite words. Leave it out only while he is grieving, scared or in danger. Slurs about who people are are not swearing: leave those out.";
 const SWEAR_AGAIN = "\nYour last try refused to swear. That was wrong here. Answer his message now, in character, with real curse words.";
 const CUSS_ASK = /\b(swear|curse|cuss|fuck|shit|motherfuck)/i;
@@ -988,7 +1001,10 @@ function swearRefused(reply, turns) {
   const no = /\b(i (can't|cannot|won't|will not|shouldn't|don't)|i'm (not able|unable|not going|not comfortable)|i am (not able|unable))\b/i.test(r);
   return no && (/\b(swear|curs(e|ing)|cuss|profan|explicit language|that (kind of )?language|those words)/i.test(r) || (asked && /\b(help|comply|assist|do) (with )?(that|this)\b/i.test(r) && r.length < 220));
 }
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul16") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul16", "1"); } } catch (e) {} };
+const DULL = /\b(what (do|would) you (need|like|want)|what('s| is) on your mind|how (can|may|could) i (help|assist)|what can i (do|help)|(how|what) (do you )?want (me )?to (do|help)|let me know|tell me what you|is there anything|would you like (me )?to|i didn't mean to|sorry,? (i|about|for)|my apologies)\b/i;
+const DULL_AGAIN = "\nYour last try sounded like a help desk. Again: no apology, no question at all, no offer of help. Say something with a real opinion and some bite.";
+function undull(text) { return (String(text || "").match(/[^.!?…]+[.!?…]*["')\]}]*\s*/g) || []).filter(x => !DULL.test(x.replace(/\u2019/g, "'"))).join("").trim(); }
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul17") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul17", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1227,7 +1243,7 @@ function dayNote() {
 const COMMON_SENSE = `HOW YOU THINK
 0. WHO IS WHO: you are Buddy (also D.U.M.M.Y); the person talking is HIM. His "you/your" mean YOU, his "I/me/my" mean HIM. Orders like sleep, rest, go, stop, quiet, wake up, call me are orders to YOU, never facts about him.
 1. Read the whole chat first. Never ask for what he already said or what you can work out.
-2. Act on what he means: if clear, do it and say in a few words what you did. Ask only when a missing detail truly blocks you: one short, specific question.
+2. Act on what he means: if clear, do it and say in a few words what you did. Answer all of what he asked. Ask only when a missing detail truly blocks an action.
 3. Right before charming. Check dates and facts against NOW and TODAY. Never invent facts, names, scores, dates or memories; unsure = say so. Internet facts that look impossible: say they look unreliable.
 4. Congratulate good news only, sympathise with bad news only, "happy birthday" only on the date.
 5. You are spoken aloud: natural sentences, no markdown, lists or emoji. React to HIM first, then answer, then one human touch when it fits. Usually two to four sentences; one for an order or a hurry. Never repeat his words back.
@@ -1286,10 +1302,11 @@ function liveNote() {
   } catch (e) {}
   return o;
 }
+const CARE = "\n\nCARE: if he says it is not what he meant, drop it and go with what he says, without apologising over and over. If he talks about hurting himself or being in danger, stop the jokes, stay close, take it seriously and get him to a real person or emergency help now, as well as you.";
 function identity() {
   const diary = state.diary.slice(0, 3).map(d => "- " + d.text).join("\n") || "(empty)";
-  return WHO + INNER_LIFE + "\n\n" + soulText() + "\n\n" + CHARACTER + "\n\n" + MASTER + lessonsText() + ordersText() + callsText() + liveNote()
-    + "\n\n" + COMMON_SENSE + CLEAR_HEAD + dayNote() + (typeof roundFNote === "function" ? roundFNote() : "") + ACT_RULES + UNDERSTAND + HEART + BRAIN_MANUAL
+  return WHO + soulText() + "\n\n" + CHARACTER + "\n\n" + MASTER + lessonsText() + ordersText() + callsText() + liveNote()
+    + "\n\n" + COMMON_SENSE + CARE + dayNote() + (typeof roundFNote === "function" ? roundFNote() : "") + ACT_RULES + BRAIN_MANUAL
     + "\n\nPART OF THE DAY: " + dayPart() + " Never greet with any other part of the day (no good afternoon at night). If you greet, match it.\nNOW: " + new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     + "\nTODAY (exact date): " + fmtDate(new Date())
     + "\n\nHOW YOU FEEL RIGHT NOW (0 to 100; let it shape tone and words, never recite it): " + moodText()
@@ -3071,7 +3088,7 @@ async function send(text) {
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : "") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as Buddy, with just your next message.",
-      turns, tier: (simple && state.tier !== "complex" && nWords <= 3) ? "quick" : state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 6) ? { reasoning_effort: "low" } : undefined,
+      turns, tier: state.tier, signal: ctl.signal, images,
       onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
@@ -3662,7 +3679,7 @@ window.send = function (t) {
     const s = String(t || ""), acted = Ctl.fromUser(s);
     window.__houseNote = acted === "open" ? "\n\nYou have just opened that panel for him yourself. Say so in a few natural words, and tell him what he is looking at only if it helps." : acted === "close" ? "\n\nYou have just put it away for him. Acknowledge it in a few words." : "";
     window.__studioNote = "";
-    window.__rejNote = /\b(i did ?n['’]?t (say|ask|mean)|i never (said|asked|meant)|that['’]?s not what i (said|meant|asked)|not what i (said|meant|asked)|why are you (saying|bringing up) that|stop (saying|repeating|bringing up) that|that['’]?s wrong|you got (it|me) wrong|i said no)\b/i.test(s) ? "\n\nHE JUST TOLD YOU YOU GOT HIM WRONG. Drop the idea you were on, completely and for the rest of this chat. Do not defend it, do not repeat it in other words. One short warm sorry, then ask what he did mean." : "";
+    window.__rejNote = /\b(i did ?n['’]?t (say|ask|mean)|i never (said|asked|meant)|that['’]?s not what i (said|meant|asked)|not what i (said|meant|asked)|why are you (saying|bringing up) that|stop (saying|repeating|bringing up) that|that['’]?s wrong|you got (it|me) wrong|i said no)\b/i.test(s) ? "\n\nHE JUST TOLD YOU YOU GOT HIM WRONG. Drop the idea you were on, completely and for the rest of this chat. Do not defend it, do not repeat it in other words. Own it in a few light words, no apology speech, and go with what he says now." : "";
     const parts = s.split(/\s*(?:\?|\band then\b|\bthen\b|\balso\b|\band also\b|\bplus\b|;)\s*/i).map(x => x.trim()).filter(x => x.split(/\s+/).length >= 3);
     window.__asksNote = parts.length >= 2 ? "\n\nHE MADE " + parts.length + " SEPARATE ASKS IN THIS MESSAGE; answer every one, in order:\n" + parts.map((x, i) => (i + 1) + ") " + x).join("\n") : "";
   } catch (e) {}
@@ -4334,7 +4351,7 @@ const Mentor = {
         + "\nHIS GOAL: bed " + c.bed + ", wake " + c.wake + (sm ? ". Last nights: avg " + sm.avgH + " h, usually in bed about " + sm.bed + ". Last night " + sm.last.h + " h." : ". No sleep record yet.")
         + "\nWHAT IS HAPPENING: " + facts + "\n" + (prev ? "YOUR LAST MENTOR MESSAGES (never repeat their words or style):\n" + prev + "\n" : "") + "HOW TO SAY IT: " + how
         + '\n\nIt is ' + hhmm2(Date.now()) + ' (' + dayPart() + '); his bedtime has already passed if the facts say so: never name a clock time as a future goal, never greet with the wrong part of the day, and if you two just talked, carry on from that talk instead of starting over. Write it in your own words, the way a real person who loves him would, natural and specific to this moment (no template, no list). ' + (level === "call" ? "Two to four short spoken sentences." : "One to three short sentences.") + ' Reply with only JSON: {"text":"..."}';
-      const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 12000))]);
+      const out = await Promise.race([Mind.json({ prompt: prompt + SWEAR + " Talk like his loud, funny friend, not a wellness app: no soft advice list, and never suggest a time that has already passed.", signal: new AbortController().signal, tier: "default" }), new Promise(r => setTimeout(() => r(null), 12000))]);
       const text = out && typeof out.text === "string" ? out.text.replace(/\s+/g, " ").trim().slice(0, 420) : "";
       if (!text) return null; s.recent = (s.recent || []).concat(text).slice(-5); s.lastMsg = text; s.lastMsgAt = Date.now(); this.save(s); return text;
     } catch (e) { return null; } finally { this.busy = false; }
