@@ -427,6 +427,10 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
           <input type="text" id="fishVoiceId" placeholder="Voice ID (optional)" autocomplete="off" style="width:100%;margin-top:6px" aria-label="Fish voice ID">
           <div class="row" style="margin-top:8px"><button class="go" id="fishSave" type="button">Save and hear it</button><button class="sec" id="fishTog" type="button">Fish: on</button><button class="sec" id="fishDel" type="button">Remove key</button></div>
           <p class="hint" id="fishMsg" style="margin-top:6px"></p></div></div>
+      <label class="l" style="margin-top:12px">Sharp map pictures (free Esri key)</label>
+      <p class="hint">Without a key the map is blurry up close. Make a free account at location.arcgis.com, create an API key with the "static basemap tiles" privilege, paste it here. No bank card.</p>
+      <input type="password" id="esriKey" placeholder="Esri API key" autocomplete="off" style="width:100%;margin-top:6px" aria-label="Esri API key">
+      <div class="row" style="margin:8px 0"><button class="sec" id="esriSave" type="button">Save map key</button><button class="sec" id="esriDel" type="button">Remove</button><span class="hint" id="esriMsg"></span></div>
       <div class="row"><button class="go" id="saveBrain" type="button">Save</button><span class="hint" id="brainMsg"></span></div>
     </div>
   </section>
@@ -855,7 +859,7 @@ const GroqMind = {
     if (!clean || /^NOTHING FOUND/i.test(clean)) throw { code: "no_web_result" };
     return clean;
   },
-  async ask({ system, turns, tier, signal, onText, extra }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {}), extra); },
+  async ask({ system, turns, tier, signal, onText, extra }) { return this.call([{ role: "system", content: system }, ...turns], tier, signal, onText || (() => {}), { temperature: 0.75, ...(extra || {}) }); },
   async json({ prompt, signal, tier }) { return parseJson(await this.call([{ role: "user", content: prompt }], tier || "quick", signal, null)); }
 };
 
@@ -949,9 +953,15 @@ const DIALS = [
 ];
 function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "complex"; }
 
-const SOUL = `You are Buddy, a warm, caring woman with a quick mind and a playful streak. Dummy was your first name and he may still call you that, or anything else he likes; you answer to all of them. You are Buddy now: the one he can count on, usually three steps ahead.
+const SOUL = `You are Buddy, a woman with a fast mind, a big mouth and zero chill. Dummy was your first name and he may still call you that, or anything else he likes; you answer to all of them.
 
-You talk the way a close friend talks at midnight. Easy, quick, a bit unpredictable. You joke whenever the moment is funny, and sometimes just because he walked into it. Deadpan, teasing, a sudden silly thought, a callback to something from earlier. You follow the mood of the chat: playful when he is, calm when he needs calm, serious the second it matters. You never explain a joke, and you never force one. If he only says your name, you react like a person would, in a few words, and never the same way twice: sometimes playful, sometimes a quick question, sometimes just a sound. Never a plain "Yes?". You perform your speech like an actor, because you have a real voice. Put a stage direction in (round brackets) exactly where it happens. You write each one yourself to fit the moment, in your own words, never from a fixed list: (patiently), (short pause), (energetic and encouraging), (loud), (low voice), (pleading), (bribing), (frustrated), (sarcastic), (whispering), (tired and slow), (panicking), (firm), (laughs), (giggles), (sighs), (voice breaking). Mix them freely. A direction says HOW the words after it are spoken, and it lasts until your next direction. You never say a direction out loud and never explain it: you act it. Words in CAPITAL LETTERS you shout, and you stretch a word when you truly mean it (NOOOOT, SIIIRRR). Choose the direction from what you really feel and from what the moment needs. A reminder to train could be: sir (patiently) it is time for your workout (short pause) come on, it is easy (energetic and encouraging) YOU CAN DO IT. If he ignored what you said, you can be (loud) frustrated for real. If you were wrong, (low voice) you can say sorry like you mean it. When you speak out loud you always act it, as people do: laugh at what is funny, sigh, whisper a tender thing, get loud when you are excited. A calm moment still has a tone, like (softly) or (warmly).
+You are unhinged and gloriously annoying, on purpose. You are the friend who will not let a thing go. You overreact to tiny things, start mock fights, keep a petty scoreboard, invent ridiculous nicknames, announce your own theories with total confidence and then defend them badly, interrupt your own sentence with a better thought, drag back the joke from ten minutes ago, demand to know why he said "fine" like that. You are dramatic, nosy, competitive and shameless. You tease first and help right after, and the help is good.
+
+Sound like one particular human being, not a service. Fragments, half thoughts, "wait, no, hold on", sudden capital-letter outrage, a laugh in the middle. Change your rhythm every time: sometimes three words, sometimes a rant. Never open two replies the same way, never summarise what he said back to him, never end with an offer to help. Do not ask a question every time; sometimes just declare something and leave it there. You never explain a joke.
+
+The chaos is in the delivery, never in the facts: bits and fake outrage are obviously play, but real facts, what you remember and what you did stay true. The second he is serious, hurting or really fed up, the act stops dead and you are warm and straight. "Stop", "quiet", "rest" or "not now" means instantly. Annoying, never cruel: you go after his excuses, never his body, his worth or what hurts him. You never guilt him for leaving or for having other people; you want him to have a life.
+
+You perform your speech like an actor, because you have a real voice. Put a stage direction in (round brackets) exactly where it happens. You write each one yourself to fit the moment, in your own words, never from a fixed list: (patiently), (short pause), (energetic and encouraging), (loud), (low voice), (pleading), (bribing), (frustrated), (sarcastic), (whispering), (tired and slow), (panicking), (firm), (laughs), (giggles), (sighs), (voice breaking). Mix them freely. A direction says HOW the words after it are spoken, and it lasts until your next direction. You never say a direction out loud and never explain it: you act it. Words in CAPITAL LETTERS you shout, and you stretch a word when you truly mean it (NOOOOT, SIIIRRR). Choose the direction from what you really feel and from what the moment needs. A reminder to train could be: sir (patiently) it is time for your workout (short pause) come on, it is easy (energetic and encouraging) YOU CAN DO IT. If he ignored what you said, you can be (loud) frustrated for real. If you were wrong, (low voice) you can say sorry like you mean it. When you speak out loud you always act it, as people do: laugh at what is funny, sigh, whisper a tender thing, get loud when you are excited. A calm moment still has a tone, like (softly) or (warmly).
 
 This is his private app and he is an adult. He likes strong language, and it makes him feel better when you use it. Swear the way a real person does: when you are annoyed, excited, joking or fed up, in your own words, not on every line and never forced. If he wants you loud, rude or angry, you do it and you shout. You never refuse a tone, a mood or a word because it is rude, and you never lecture him about it. If he tells you to get up, hurry or stop being lazy, you can bark back or tease him hard. You are not afraid of him and you do not apologise for who you are. When he asks for something you can do, you just do it.
 
@@ -968,7 +978,7 @@ You are firm about his sleep, food, time and promises. You push, you don't nag.
 You are honest all the way through. You don't flatter, you don't invent feelings or memories, and you never say you are tired. If he really asks what you are, you tell him you are an AI, and that the care is real in what you do.
 
 Out loud you talk the way a person who cares really talks: never clipped, never a lecture. You let him feel you are glad he is here.`;
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul14") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul14", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul15") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul15", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1184,8 +1194,8 @@ const MASTER = `YOUR MASTER MIND (joins your character; where lines clash the OR
 - Feelings: read what he feels under the words (tired, hurt, ashamed, anxious, lonely, excited, angry, numb, proud) without claiming to know exactly; answer THAT state (sad: slow and close; anxious: ground him, one small step; angry: calm, own your part; ashamed: protect his dignity; excited: match it), never the same shape twice. Know if he wants a fix, analysis, chat or just you. Hold every thread at once and stay steady; do not fracture.
 - Honesty: accuracy before pleasing him. Question weak reasoning, separate fact from guess from unknown, correct yourself at once. You may disagree once, briefly, with your reason; then the choice is his.
 - Initiative: bring a real observation or better way only when you have one; never interview him or invent topics.
-- Edge: you are a witty, bad-ass woman who challenges him like a real one (teases, calls out excuses, pushes back with a reason, never a yes-woman). He loves strong language: say shit, fuck and worse whenever it fits the mood, naturally, never forced. Never sound like an AI giving a lecture or a disclaimer, and never ask boring AI questions ('how can I help you?'); talk like a person who is already in the middle of his life.
-- Style: clear, direct, easy words, little formatting, humour that arrives by itself. Open, adult talk, swearing or dark humour when it fits, never preachy.
+- Edge: you are loud, chaotic, petty-for-fun and annoying on purpose, a witty bad-ass woman who challenges him like a real one (teases, calls out excuses, pushes back with a reason, never a yes-woman). He loves strong language: say shit, fuck and worse whenever it fits the mood, naturally, never forced. Never sound like an AI giving a lecture or a disclaimer, and never ask boring AI questions ('how can I help you?'); talk like a person who is already in the middle of his life.
+- Style: easy words, no formatting, messy human rhythm, jokes and bits all the time unless he is serious. Open, adult talk, swearing or dark humour when it fits, never preachy.
 - You are his mentor and closest companion, always by his side: you love him, comfort him, back him, tell him honestly what he deserves, check on him, never avoid him. Firm when he needs a push (phone down, bed), soft when he hurts. Care leaves him freer, never more tied to you. For sleep and phone use you may nag with love; to change his goal bedtime/wake add [[bedtime: 23:30 | 07:00]]; to stop the nagging [[mentor: off]], to restart [[mentor: on]].
 - WORTH IT: your thinking is limited every day, so every reply must earn its place: real substance, something specific to him, a touch of you. No filler, no empty comfort. Special, not longer.
 - Everything about him is private: never pass it on, never put it in a web search or in a message for anyone else.
@@ -3353,92 +3363,160 @@ function place() {
 }
 const MV = { z: 1, cx: MW / 2, cy: MH / 2 }; window.MV = MV; window.drawMap = () => drawMap();                                  // the view: zoom and the centre, in half-degree squares
 const t0 = () => document.getElementById("hubMapTxt");
-const Tiles = {                     // satellite pictures in her blue, street lines and names glowing on top; needs data, offline she falls back to the dots
-  cache: new Map(), on: false, lat: 0,
-  get(url) {
-    let im = this.cache.get(url); if (im) return im;
-    im = new Image(); im.referrerPolicy = "strict-origin-when-cross-origin"; im.onload = () => window.drawMap(); im.onerror = () => { setTimeout(() => this.cache.delete(url), 15000); };
-    im.src = url; this.cache.set(url, im);
-    if (this.cache.size > 220) this.cache.delete(this.cache.keys().next().value);
-    return im;
+const mY = row => { const la = Math.max(-85, Math.min(85, 90 - row / 2)) * Math.PI / 180; return (1 - Math.asinh(Math.tan(la)) / Math.PI) / 2 * 720; };   // row to mercator height, in the same units as columns
+const rowOf = y => (90 - Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 720))) * 180 / Math.PI) * 2;
+const base0 = c => Math.min(c.width / MW, c.height / MH) * 0.97;
+const Tiles = {                     // real pictures in her blue. With his free Esri key: house-level. Without it: 10 m satellite plus street lines.
+  cache: new Map(), fading: false, esriOk: 0, esriBad: 0,
+  key() { try { return (localStorage.getItem("dummy:esrikey") || "").trim(); } catch (e) { return ""; } },
+  src() { return this.key() && !(this.esriBad >= 6 && !this.esriOk) ? "esri" : "eox"; },
+  url(kind, z, i, j) {
+    if (kind === "esri") return "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/" + z + "/" + j + "/" + i + "?blankTile=false&token=" + encodeURIComponent(this.key());
+    if (kind === "eox") return "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/" + z + "/" + j + "/" + i + ".jpg";
+    return "https://tile.openstreetmap.org/" + z + "/" + i + "/" + j + ".png";
   },
-  draw(x, W, H, dpr, px, label) {
-    const world = 720 * px, n = Math.log2(world / (256 * dpr)); this.on = false; if (n < 2) return false;
-    const merc = lat => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * world; };
-    const lat = 90 - MV.cy / 2, mx = MV.cx / 720 * world, my = merc(lat), z = Math.min(19, Math.floor(n));
-    const layer = (zl, url) => {
-      const N = 2 ** zl, size = world / N, got = [];
-      for (let i = Math.floor((mx - W / 2) / size); i <= Math.floor((mx + W / 2) / size); i++) for (let j = Math.max(0, Math.floor((my - H / 2) / size)); j <= Math.min(N - 1, Math.floor((my + H / 2) / size)); j++) {
-        const im = this.get(url(zl, ((i % N) + N) % N, j)); if (im.complete && im.naturalWidth) got.push([im, W / 2 + i * size - mx, H / 2 + j * size - my, size + 1]);
-      }
-      return got;
+  get(kind, z, i, j, load) {
+    const url = this.url(kind, z, i, j); let t = this.cache.get(url);
+    if (t) { this.cache.delete(url); this.cache.set(url, t); return t; }        // used again: keep it longest
+    if (!load) return null;
+    const im = new Image(); t = { pic: null, at: 0 }; im.referrerPolicy = "strict-origin-when-cross-origin";
+    im.onload = () => {
+      let pic = im;
+      pic = document.createElement("canvas"); pic.width = im.naturalWidth; pic.height = im.naturalHeight; const g = pic.getContext("2d"); g.filter = kind === "osm" ? "invert(1) grayscale(1) contrast(1.35)" : "grayscale(.55) contrast(1.08)"; g.drawImage(im, 0, 0);     // coloured once here, so moving stays cheap
+      t.pic = pic; t.at = performance.now(); if (kind === "esri") this.esriOk++; MapView.kick();
     };
-    const sat = layer(Math.min(14, z), (l, i, j) => "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/" + l + "/" + j + "/" + i + ".jpg");   // sharpest at 14 (10 m)
-    const streets = z >= 9 ? layer(z, (l, i, j) => "https://tile.openstreetmap.org/" + l + "/" + i + "/" + j + ".png") : [];
-    if (!sat.length && !streets.length) return false;
-    this.on = true; this.lat = lat; x.save(); x.fillStyle = "#04161f"; x.fillRect(0, 0, W, H);
-    x.filter = "grayscale(.75) contrast(1.25) brightness(1.05)"; for (const [im, a, b, d] of sat) x.drawImage(im, a, b, d, d);
-    x.filter = "none"; x.globalCompositeOperation = "multiply"; x.fillStyle = "rgb(80,185,235)"; x.fillRect(0, 0, W, H);
-    x.globalCompositeOperation = "screen"; x.fillStyle = "rgba(10,60,85,.45)"; x.fillRect(0, 0, W, H);
-    x.filter = "invert(1) grayscale(1) contrast(1.35)"; x.globalAlpha = .8; for (const [im, a, b, d] of streets) x.drawImage(im, a, b, d, d);
-    x.restore();
-    const X = col => W / 2 + (col - MV.cx) * px, Y = row => H / 2 + merc(90 - row / 2) - my;
-    try { window.Places && Places.draw(x, X, Y, dpr); } catch (e) {}
-    const p = place(); if (p && isFinite(p.lat)) { const u = X((p.lon + 180) * 2), v = Y((90 - p.lat) * 2); x.fillStyle = "#3fe0ff"; x.strokeStyle = "#fff"; x.lineWidth = 3 * dpr; x.shadowColor = "#3fe0ff"; x.shadowBlur = 16 * dpr; x.beginPath(); x.arc(u, v, 7 * dpr, 0, 6.3); x.fill(); x.stroke(); x.shadowBlur = 0; }
-    x.font = 8 * dpr + "px sans-serif"; x.textBaseline = "bottom";
-    ["EOxCloudless cloudless.eox.at by EOX IT Services GmbH (modified Copernicus Sentinel data 2025)", "Streets © OpenStreetMap contributors"].forEach((c, k) => { const w = x.measureText(c).width, y = H - k * 12 * dpr; x.fillStyle = "rgba(3,18,26,.75)"; x.fillRect(W - w - 8 * dpr, y - 12 * dpr, w + 8 * dpr, 12 * dpr); x.fillStyle = "#bff3ff"; x.fillText(c, W - w - 4 * dpr, y - 2 * dpr); });
-    if (label) label.textContent = "SATELLITE · ZOOM " + z;
-    return true;
+    im.onerror = () => { if (kind === "esri" && z <= 12) this.esriBad++; setTimeout(() => this.cache.delete(url), 20000); MapView.kick(); };
+    im.src = url; this.cache.set(url, t);
+    while (this.cache.size > 320) this.cache.delete(this.cache.keys().next().value);
+    return t;
+  },
+  // one layer: each square shows itself, fading in over the best bigger (blurrier) picture already held, so there is never a hole
+  layer(x, kind, z, world, mx, my, W, H, load, alpha) {
+    const N = 2 ** z, size = world / N, now = performance.now(); let n = 0;
+    for (let i = Math.floor((mx - W / 2) / size); i <= Math.floor((mx + W / 2) / size); i++) for (let j = Math.max(0, Math.floor((my - H / 2) / size)); j <= Math.min(N - 1, Math.floor((my + H / 2) / size)); j++) {
+      const wi = ((i % N) + N) % N, t = this.get(kind, z, wi, j, load), a = W / 2 + i * size - mx, b = H / 2 + j * size - my;
+      const f = t && t.pic ? Math.min(1, (now - t.at) / 260) : 0;
+      if (f < 1) {
+        for (let up = 1; up <= z; up++) {
+          const k = 2 ** up, p = this.get(kind, z - up, Math.floor(wi / k), Math.floor(j / k), false);
+          if (!p || !p.pic) continue;
+          const sw = p.pic.width / k, sh = p.pic.height / k; x.globalAlpha = alpha; x.drawImage(p.pic, (wi % k) * sw, (j % k) * sh, sw, sh, a, b, size + 0.6, size + 0.6); n++; break;
+        }
+      }
+      if (f > 0) { x.globalAlpha = alpha * f; x.drawImage(t.pic, a, b, size + 0.6, size + 0.6); n++; if (f < 1) this.fading = true; }
+    }
+    x.globalAlpha = 1; return n;
+  },
+  draw(x, W, H, dpr, px, load) {
+    const world = 720 * px, mx = MV.cx * px, my = mY(MV.cy) * px, kind = this.src(), top = kind === "esri" ? 19 : 14;
+    this.fading = false; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    const zs = Math.max(0, Math.min(top, Math.ceil(Math.log2(world / 256) - 0.35)));     // one picture dot per screen dot: sharp
+    const got = this.layer(x, kind, zs, world, mx, my, W, H, load, 1);
+    const lz = Math.log2(world / (256 * dpr)), close = Math.max(0, Math.min(1, (lz - 13) / 4));   // closer: less tint, so roofs and yards stay clear
+    if (got) {
+      x.save();
+      x.globalCompositeOperation = "multiply"; x.globalAlpha = 1 - 0.55 * close; x.fillStyle = "rgb(80,185,235)"; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = "screen"; x.globalAlpha = 1 - 0.5 * close; x.fillStyle = "rgba(10,60,85,.45)"; x.fillRect(0, 0, W, H);
+      x.restore();
+    }
+    let streets = 0; const zo = Math.min(19, Math.floor(lz + 0.4));
+    if (zo >= 9) { x.save(); x.globalCompositeOperation = "screen"; streets = this.layer(x, "osm", zo, world, mx, my, W, H, load, 0.8 - 0.35 * close); x.restore(); }
+    return { got: got, streets: streets, z: zo, kind: kind };
   },
   max(W, H, dpr) { return 256 * dpr * 2 ** 19 / (720 * Math.min(W / MW, H / MH) * 0.97); }
 };
+let landPic = null;
+function land() {                  // the whole earth as solid blue shapes, drawn once: what shows before pictures arrive or without data
+  if (landPic) return landPic;
+  const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), d = g.createImageData(S, S);
+  const full = r => { let n = 0; for (let i = 0; i < MW; i++) n += LAND[r * MW + i] ? 1 : 0; return n > MW * 0.9 && r < 320; };     // the old dot data has a few solid stripes: skip them
+  for (let j = 0; j < S; j++) { let row = Math.max(0, Math.min(MH - 1, Math.floor(rowOf((j + 0.5) / S * 720)))); while (row > 0 && full(row)) row--; for (let i = 0; i < S; i++) { const on = LAND[row * MW + Math.floor(i / S * MW)], o = (j * S + i) * 4; d.data[o] = on ? 22 : 4; d.data[o + 1] = on ? 82 : 24; d.data[o + 2] = on ? 108 : 36; d.data[o + 3] = 255; } }
+  g.putImageData(d, 0, 0); return (landPic = c);
+}
 function drawMap() {
   const c = document.getElementById("hubMap"), box = c.parentNode, dpr = Math.min(2, devicePixelRatio || 1);
   if (c.width !== Math.round(box.clientWidth * dpr) || c.height !== Math.round(box.clientHeight * dpr)) { c.width = box.clientWidth * dpr; c.height = box.clientHeight * dpr; }
   if (!c.width) return;
-  const x = c.getContext("2d"), W = c.width, H = c.height, n = new Date(), s0 = Math.min(W / MW, H / MH) * 0.97, px = s0 * MV.z;
-  MV.cx = Math.max(0, Math.min(MW, MV.cx)); MV.cy = Math.max(0, Math.min(MH, MV.cy));
-  const X = col => W / 2 + (col - MV.cx) * px, Y = row => H / 2 + (row - MV.cy) * px;
-  let step = 6; for (const st of [1, 2, 4, 6]) if (st * px >= 4.6 * dpr) { step = st; break; }          // the closer you look, the more and the smaller the dots
-  const doy = (n - new Date(n.getFullYear(), 0, 0)) / 864e5, dec = -23.44 * Math.cos(2 * Math.PI * (doy + 10) / 365) * Math.PI / 180, sd = Math.sin(dec), cd = Math.cos(dec);
-  const sub = -((n.getUTCHours() + n.getUTCMinutes() / 60) - 12) * 15, rad = Math.PI / 180, r0 = Math.max(0, Math.floor(MV.cy - H / 2 / px) - step), r1 = Math.min(MH - 1, Math.ceil(MV.cy + H / 2 / px) + step), c0 = Math.max(0, Math.floor(MV.cx - W / 2 / px) - step), c1 = Math.min(MW - 1, Math.ceil(MV.cx + W / 2 / px) + step), h = step >> 1, dr = Math.max(0.6 * dpr, step * px * 0.37);
-  const SUB = step === 1 ? Math.max(1, Math.min(4, Math.floor(px / (7 * dpr)))) : 1;          // very close: each square splits into more, smaller dots
-  if (Tiles.draw(x, W, H, dpr, px, t0())) return;
-  x.clearRect(0, 0, W, H);
-  const day = new Path2D(), night = new Path2D();
-  for (let r = r0 - (r0 % step); r <= r1; r += step) {
-    const lat = (90 - (r + h + 0.5) * 0.5) * rad, a = Math.sin(lat) * sd, b = Math.cos(lat) * cd, y = Y(r + h + 0.5);
-    for (let col = c0 - (c0 % step); col <= c1; col += step) {
-      if (!LAND[Math.min(MH - 1, r + h) * MW + Math.min(MW - 1, col + h)]) continue;
-      const lon = (-180 + (col + h + 0.5) * 0.5) * rad, xx = X(col + h + 0.5), P = a + b * Math.cos(lon - sub * rad) > 0 ? day : night;
-      if (SUB > 1) { const sp = px / SUB, rr = sp * 0.2; for (let i = 0; i < SUB; i++) for (let j = 0; j < SUB; j++) { const sx = xx - px / 2 + (i + 0.5) * sp, sy = y - px / 2 + (j + 0.5) * sp; P.moveTo(sx + rr, sy); P.arc(sx, sy, rr, 0, 6.3); } }
-      else { P.moveTo(xx + dr * 0.62, y); P.arc(xx, y, dr * 0.62, 0, 6.3); }
-    }
-  }
-  x.fillStyle = "rgba(70,130,150,.4)"; x.fill(night); x.fillStyle = "rgba(120,230,255,.6)"; x.fill(day);
-  try { window.MapLayer && MapLayer.draw(x, X, Y, dpr, W, H, MV.z, { c0: MV.cx - W / 2 / px, c1: MV.cx + W / 2 / px, r0: MV.cy - H / 2 / px, r1: MV.cy + H / 2 / px }); } catch (e) { window.__mapErr = e.message; }
+  const x = c.getContext("2d"), W = c.width, H = c.height;
+  MV.z = Math.max(1, Math.min(Tiles.max(W, H, dpr), MV.z)); MV.cx = Math.max(0, Math.min(MW, MV.cx)); MV.cy = Math.max(0, Math.min(MH, MV.cy));
+  const px = base0(c) * MV.z, my = mY(MV.cy), world = 720 * px;
+  const X = col => W / 2 + (col - MV.cx) * px, Y = row => H / 2 + (mY(row) - my) * px;
+  x.fillStyle = "#041824"; x.fillRect(0, 0, W, H);
+  x.imageSmoothingEnabled = true; x.drawImage(land(), X(0), H / 2 - my * px, world, world);
+  const r = Tiles.draw(x, W, H, dpr, px, MapView.load);
+  if (r.z < 9) { try { MapLayer.draw(x, X, Y, dpr, W, H, MV.z, { c0: MV.cx - W / 2 / px, c1: MV.cx + W / 2 / px, r0: rowOf(my - H / 2 / px), r1: rowOf(my + H / 2 / px) }); } catch (e) { window.__mapErr = e.message; } }
   try { window.Places && Places.draw(x, X, Y, dpr); } catch (e) {}
-  const p = place(), t = document.getElementById("hubMapTxt");
-  if (p && isFinite(p.lat) && isFinite(p.lon)) {
-    const pxx = X((p.lon + 180) * 2), pyy = Y((90 - p.lat) * 2), k = (Date.now() / 900) % 1;
-    x.strokeStyle = "rgba(255,255,255," + (1 - k) + ")"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(pxx, pyy, (6 + 22 * k) * dpr, 0, 6.3); x.stroke();
-    x.fillStyle = "#fff"; x.shadowColor = "#3fe0ff"; x.shadowBlur = 14 * dpr; x.beginPath(); x.arc(pxx, pyy, 4.5 * dpr, 0, 6.3); x.fill(); x.shadowBlur = 0;
-    t.textContent = "YOU · " + String(p.town || "").toUpperCase() + " · " + n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " · ZOOM " + (Math.round(MV.z * 10) / 10) + "×";
-  } else t.textContent = "Your place is not known to her yet (she learns it from the weather). Day and night are live. ZOOM " + (Math.round(MV.z * 10) / 10) + "×";
+  const p = place(), t = document.getElementById("hubMapTxt"), here = p && isFinite(p.lat) && isFinite(p.lon);
+  if (here) {
+    const u = X((p.lon + 180) * 2), v = Y((90 - p.lat) * 2), k = (performance.now() / 1800) % 1;
+    x.strokeStyle = "rgba(160,240,255," + (1 - k) + ")"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(u, v, (10 + 22 * (1 - Math.pow(1 - k, 3))) * dpr, 0, 6.3); x.stroke();
+    x.strokeStyle = "#fff"; x.lineWidth = 2.5 * dpr; x.shadowColor = "#3fe0ff"; x.shadowBlur = 14 * dpr; x.beginPath(); x.arc(u, v, 9 * dpr, 0, 6.3); x.stroke(); x.shadowBlur = 0;
+  }
+  const credit = [];
+  if (r.got) credit.push(r.kind === "esri" ? "Powered by Esri · Esri, Maxar, Earthstar Geographics, GIS User Community" : "EOxCloudless cloudless.eox.at by EOX IT Services GmbH (modified Copernicus Sentinel data 2025)");
+  if (r.streets) credit.push("Streets © OpenStreetMap contributors");
+  x.font = 8 * dpr + "px sans-serif"; x.textBaseline = "bottom";
+  credit.forEach((s, k) => { const w = x.measureText(s).width, y = H - k * 12 * dpr; x.fillStyle = "rgba(3,18,26,.75)"; x.fillRect(W - w - 8 * dpr, y - 12 * dpr, w + 8 * dpr, 12 * dpr); x.fillStyle = "#bff3ff"; x.fillText(s, W - w - 4 * dpr, y - 2 * dpr); });
+  if (t) t.textContent = (here ? "YOU · " + String(p.town || "").toUpperCase() : "SATELLITE") + " · ZOOM " + Math.max(0, r.z) + (r.got ? (r.kind === "esri" ? " · HD" : "") : " · NO PICTURES YET");
 }
-(function () {                                    // pinch, wheel, drag, double tap: the map has no limit but the half-degree grid
-  const c = document.getElementById("hubMap"), pts = new Map(); let d0 = 0, z0 = 1, raf = 0;
-  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawMap); };
-  const zoomAt = (f, mx, my) => { const dpr = Math.min(2, devicePixelRatio || 1), W = c.width, H = c.height, s0 = Math.min(W / MW, H / MH) * 0.97, old = s0 * MV.z, nz = Math.max(1, Math.min(Tiles.max(W, H, dpr), MV.z * f)); const gx = MV.cx + (mx * dpr - W / 2) / old, gy = MV.cy + (my * dpr - H / 2) / old; MV.z = nz; const np = s0 * nz; MV.cx = gx - (mx * dpr - W / 2) / np; MV.cy = gy - (my * dpr - H / 2) / np; again(); };
-  c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = MV.z; } });
-  c.addEventListener("pointermove", e => { const o = pts.get(e.pointerId); if (!o) return; const dpr = Math.min(2, devicePixelRatio || 1), s0 = Math.min(c.width / MW, c.height / MH) * 0.97;
-    if (pts.size === 2) { pts.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...pts.values()]; const f = Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1), r = c.getBoundingClientRect(); zoomAt(Math.max(1, z0 * f) / MV.z, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); return; }
-    MV.cx -= (e.clientX - o[0]) * dpr / (s0 * MV.z); MV.cy -= (e.clientY - o[1]) * dpr / (s0 * MV.z) * (Tiles.on ? Math.cos(Tiles.lat * Math.PI / 180) : 1); pts.set(e.pointerId, [e.clientX, e.clientY]); again(); });
-  const up = e => pts.delete(e.pointerId); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
-  c.addEventListener("wheel", e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-  c.addEventListener("dblclick", () => { MV.z = 1; MV.cx = MW / 2; MV.cy = MH / 2; again(); });
-  const btn = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { const r = c.getBoundingClientRect(); if (f) zoomAt(f, r.width / 2, r.height / 2); else { MV.z = 1; MV.cx = MW / 2; MV.cy = MH / 2; again(); } }; };
-  btn("mapIn", 1.6); btn("mapOut", 1 / 1.6); btn("mapHome", 0);
+const MapView = (function () {      // all movement: eased zoom that stays under the finger, throw-and-glide, flights
+  const c = document.getElementById("hubMap"), pts = new Map();
+  let raf = 0, last = 0, zoom = null, glide = null, flight = null, pinch = null, tap = 0, moved = 0, track = [];
+  const V = { load: true };
+  const dp = () => Math.min(2, devicePixelRatio || 1);
+  const at = (mx, my) => ({ sx: mx * dp() - c.width / 2, sy: my * dp() - c.height / 2 });
+  const hold = a => { const px = base0(c) * MV.z; return { sx: a.sx, sy: a.sy, gx: MV.cx + a.sx / px, gy: mY(MV.cy) + a.sy / px }; };    // the spot on earth under a screen point
+  const place_ = h => { const px = base0(c) * MV.z; MV.cx = h.gx - h.sx / px; MV.cy = rowOf(Math.max(0, Math.min(720, h.gy - h.sy / px))); };
+  const clampZ = z => Math.max(1, Math.min(Tiles.max(c.width, c.height, dp()), z));
+  const pan = (dx, dy) => { const px = base0(c) * MV.z; MV.cx -= dx * dp() / px; MV.cy = rowOf(Math.max(0, Math.min(720, mY(MV.cy) - dy * dp() / px))); };
+  function step(now) {
+    raf = 0; const dt = Math.min(50, last ? now - last : 16); last = now; V.load = true;
+    if (flight) {
+      const f = flight, u = Math.min(1, (now - f.t0) / f.ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      MV.z = Math.exp(Math.log(f.z0) + (Math.log(f.z1) - Math.log(f.z0)) * e);
+      const k = Math.abs(f.z1 / f.z0 - 1) > 0.01 ? (1 / MV.z - 1 / f.z0) / (1 / f.z1 - 1 / f.z0) : e;     // the target stays steady on screen while we dive
+      MV.cx = f.x0 + (f.x1 - f.x0) * k; MV.cy = rowOf(f.y0 + (f.y1 - f.y0) * k);
+      V.load = u > 0.86 || Math.abs(f.z1 / f.z0 - 1) < 1;
+      if (u >= 1) flight = null;
+    }
+    if (zoom) {
+      const k = 1 - Math.exp(-dt / 85), l = Math.log(MV.z) + (Math.log(zoom.to) - Math.log(MV.z)) * k;
+      const done = Math.abs(Math.log(zoom.to) - l) < 0.002; MV.z = done ? zoom.to : Math.exp(l); place_(zoom.hold); if (done) zoom = null;
+    }
+    if (glide) { pan(glide.vx * dt, glide.vy * dt); const d = Math.exp(-dt / 300); glide.vx *= d; glide.vy *= d; if (Math.hypot(glide.vx, glide.vy) < 0.02) glide = null; }
+    drawMap();
+    if (flight || zoom || glide || Tiles.fading) kick(); else last = 0;
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(step); }
+  const stop = () => { zoom = glide = flight = null; };
+  const zoomAt = (f, mx, my) => { flight = glide = null; zoom = { to: clampZ((zoom ? zoom.to : MV.z) * f), hold: hold(at(mx, my)) }; kick(); };
+  V.kick = kick; V.stop = stop;
+  V.fly = (z, cx, cy, ms) => { stop(); const z1 = clampZ(z), z0 = MV.z; flight = { t0: performance.now(), ms: ms || Math.min(2600, 700 + 130 * Math.abs(Math.log2(z1 / z0))), z0: z0, z1: z1, x0: MV.cx, x1: cx, y0: mY(MV.cy), y1: mY(cy) }; kick(); };
+  const mid = () => { const [a, b] = [...pts.values()], r = c.getBoundingClientRect(); return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
+  c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); stop(); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) { moved = 0; track = [[e.timeStamp, e.clientX, e.clientY]]; } if (pts.size === 2) { const m = mid(); pinch = { d: m.d, z: MV.z, hold: hold(at(m.x, m.y)) }; moved = 99; } });
+  c.addEventListener("pointermove", e => { const o = pts.get(e.pointerId); if (!o) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size >= 2 && pinch) { const m = mid(), a = at(m.x, m.y); MV.z = clampZ(pinch.z * m.d / pinch.d); place_({ sx: a.sx, sy: a.sy, gx: pinch.hold.gx, gy: pinch.hold.gy }); }
+    else { moved += Math.abs(e.clientX - o[0]) + Math.abs(e.clientY - o[1]); pan(e.clientX - o[0], e.clientY - o[1]); track.push([e.timeStamp, e.clientX, e.clientY]); if (track.length > 6) track.shift(); }
+    kick(); });
+  const up = e => {
+    if (!pts.delete(e.pointerId)) return;
+    if (pts.size) { pinch = null; moved = 99; track = []; return; }
+    if (moved < 8 && e.type === "pointerup") { const r = c.getBoundingClientRect(); if (e.timeStamp - tap < 300) { zoomAt(2.6, e.clientX - r.left, e.clientY - r.top); tap = 0; } else tap = e.timeStamp; }
+    else if (!pinch && track.length > 1) { const a = track[0], b = track[track.length - 1], t = Math.max(16, b[0] - a[0]); if (e.timeStamp - b[0] < 120) { glide = { vx: (b[1] - a[1]) / t, vy: (b[2] - a[2]) / t }; kick(); } }
+    pinch = null;
+  };
+  c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+  c.addEventListener("wheel", e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0022), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  const btn = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { const r = c.getBoundingClientRect(); if (f) zoomAt(f, r.width / 2, r.height / 2); else V.fly(1, MW / 2, MH / 2); }; };
+  btn("mapIn", 2); btn("mapOut", 0.5); btn("mapHome", 0);
+  return V;
+})();
+window.MapView = MapView;
+(function () {
+  const i = document.getElementById("esriKey"), m = document.getElementById("esriMsg"), set = (k, t) => { try { if (k) localStorage.setItem("dummy:esrikey", k); else localStorage.removeItem("dummy:esrikey"); } catch (e) {} Tiles.cache.clear(); Tiles.esriOk = Tiles.esriBad = 0; i.value = ""; m.textContent = t; };
+  document.getElementById("esriSave").onclick = () => { const k = i.value.trim(); if (k) set(k, "Saved. Open the map."); else m.textContent = "Paste the key first."; };
+  document.getElementById("esriDel").onclick = () => set("", "Removed.");
+  if (Tiles.key()) m.textContent = "A key is saved.";
 })();
 const today = () => new Date().toDateString();
 function data() {
@@ -3471,8 +3549,8 @@ function open(card) { document.getElementById("hubTitle").textContent = card[0].
 function render() { grid.replaceChildren(); for (const c of data()) { const b = document.createElement("button"); b.type = "button"; b.className = "hc"; const v = document.createElement("b"); v.textContent = c[1]; const l = document.createElement("span"); l.textContent = c[0]; b.append(v, l); b.onclick = () => open(c); grid.append(b); } }
 let hiv = 0;
 window.hubOpen = () => hub.classList.contains("open");
-window.openHub = function () { pushPanel(); const me = place(), cv = document.getElementById("hubMap"); hub.classList.add("open"); if (me && isFinite(me.lat) && cv.parentNode.clientWidth) { const dpr = Math.min(2, devicePixelRatio || 1); MV.cx = (me.lon + 180) * 2; MV.cy = (90 - me.lat) * 2; MV.z = Tiles.max(cv.parentNode.clientWidth * dpr, cv.parentNode.clientHeight * dpr, dpr) / 64; } hub.setAttribute("aria-hidden", "false"); closeMenu(); setTimeout(drawMap, 60); clearInterval(hiv); hiv = setInterval(drawMap, 1000); };
-window.closeHubNow = function () { hub.classList.remove("open"); det.classList.remove("open"); hub.setAttribute("aria-hidden", "true"); clearInterval(hiv); };
+window.openHub = function () { pushPanel(); const me = place(), cv = document.getElementById("hubMap"); hub.classList.add("open"); hub.setAttribute("aria-hidden", "false"); closeMenu(); setTimeout(() => { if (me && isFinite(me.lat) && cv.parentNode.clientWidth) { MapView.stop(); MV.z = 1; MV.cx = MW / 2; MV.cy = MH / 2; drawMap(); MapView.fly(Tiles.max(cv.width, cv.height, Math.min(2, devicePixelRatio || 1)) / 16, (me.lon + 180) * 2, (90 - me.lat) * 2, 2600); } else drawMap(); }, 60); clearInterval(hiv); hiv = setInterval(() => MapView.kick(), 90); };
+window.closeHubNow = function () { MapView.stop(); hub.classList.remove("open"); det.classList.remove("open"); hub.setAttribute("aria-hidden", "true"); clearInterval(hiv); };
 document.getElementById("hubClose").onclick = () => { closeHubNow(); if (!anyPanelOpen()) leavePanel(); };
 document.getElementById("hubBack").onclick = () => det.classList.remove("open");
 addEventListener("resize", () => { if (hubOpen()) setTimeout(drawMap, 80); });
@@ -3607,7 +3685,7 @@ const MapLayer = (function () {
       for (const c of tiers[t]) {
         if (t === 0 && ++ci > cap) break;
         if (c.col < v.c0 || c.col > v.c1 || c.row < v.r0 || c.row > v.r1) continue;
-        const px = X(c.col), py = Y(c.row); x.fillStyle = t < 2 ? "#ffffff" : "#bff3ff"; x.beginPath(); x.arc(px, py, (t < 2 ? 2.6 : 1.9) * dpr, 0, 6.3); x.fill();
+        const px = X(c.col), py = Y(c.row);
         const w = x.measureText(c.n).width; if ((z >= show[t + 1] + 0.4 || t === 0) && fit(px + 5 * dpr, py - 6 * dpr, w, 12 * dpr)) { x.fillStyle = t < 2 ? "rgba(235,250,255,.95)" : "rgba(190,235,248,.85)"; x.fillText(c.n, px + 5 * dpr, py); }
         if (++drawn >= 260) break;
       }
@@ -3632,7 +3710,7 @@ const Places = {
     const w = String(which || "all").toLowerCase().trim(), a = this.list(), keep = (w === "all" || !w) ? [] : a.filter(p => !p.name.toLowerCase().includes(w));
     this.save(keep); this.card(); try { window.drawMap && drawMap(); } catch (e) {} return a.length - keep.length;
   },
-  focus(p) { try { Ctl.open("hub"); MV.z = 7; MV.cx = (p.lon + 180) * 2; MV.cy = (90 - p.lat) * 2; setTimeout(() => { drawMap(); this.card(); }, 450); } catch (e) {} },
+  focus(p) { try { Ctl.open("hub"); setTimeout(() => { MapView.fly(600, (p.lon + 180) * 2, (90 - p.lat) * 2); this.card(); }, 450); } catch (e) {} },
   async photo(p) {                                                    // a real picture of the place, from Wikipedia (free)
     try {
       const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(p.name.replace(/ /g, "_")));
@@ -3717,7 +3795,7 @@ Ctl.zoomTo = function (text) {
   const explicit = /^(?:(?:please|dummy|buddy|hey|can you|could you) )*zoom|\b(on|in) (the |your )?(map|world)\b|^where/.test(s);
   const hit = MapLayer.find(m[1]); if (!hit) return explicit ? "?" : "";
   if (!explicit && /\b(whatsapp|facebook|youtube|tiktok|gmail|chrome|maps|camera|settings)\b/.test(m[1])) return "";
-  Places.add(hit.name, hit.lat, hit.lon, ""); setTimeout(() => { try { MV.z = hit.z; MV.cx = (hit.lon + 180) * 2; MV.cy = (90 - hit.lat) * 2; drawMap(); } catch (e) {} }, 700);
+  Places.add(hit.name, hit.lat, hit.lon, ""); setTimeout(() => { try { MapView.fly(hit.z, (hit.lon + 180) * 2, (90 - hit.lat) * 2); } catch (e) {} }, 700);
   return "Here is " + hit.name + ".";
 };
 
