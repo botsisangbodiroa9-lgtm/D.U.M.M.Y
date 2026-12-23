@@ -47,9 +47,17 @@ object Powers {
     }
 
     // her picture (set from the Persona window), used on notifications and on the call screen
-    fun avatar(ctx: Context): android.graphics.Bitmap? = try {
-        val f = java.io.File(ctx.filesDir, "avatar.jpg"); if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.absolutePath) else null
-    } catch (e: Exception) { null }
+    // her picture: small for notifications (binder limit), full quality for the call screen
+    fun avatar(ctx: Context, max: Int = 512): android.graphics.Bitmap? = try {
+        val f = java.io.File(ctx.filesDir, "avatar.jpg")
+        if (!f.isFile) null else {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(f.absolutePath, o)
+            var s = 1; while (o.outWidth / (s * 2) >= max && o.outHeight / (s * 2) >= max) s *= 2
+            val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = s })
+            if (bmp != null && max <= 512 && Math.max(bmp.width, bmp.height) > max) { val k = max.toFloat() / Math.max(bmp.width, bmp.height); android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true) } else bmp
+        }
+    } catch (e: Throwable) { null }
 
     fun notify(ctx: Context, id: Int, title: String, text: String, channel: String = CH_ALERT, extra: String? = null) {
         channels(ctx)

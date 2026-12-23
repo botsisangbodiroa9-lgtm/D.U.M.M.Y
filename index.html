@@ -590,7 +590,7 @@ const Energy = {
   },
   slotPct(s) { return Math.min(this.pctOf(this.rowIds(s, "main")), this.pctOf(this.rowIds(s, "quick"))); },
   // the one thing she says when the real limit is reached; after it she stays quiet until energy is back
-  sleepNow() { const line = "I am going into a deep sleep now."; try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(line); } catch (e) {} try { if (earWaiting) herSay(line); } catch (e) {} Act.add("deep sleep: energy ran out"); },
+  sleepNow() { const line = "I am going into a deep sleep now."; try { if (earWaiting) herSay(line); else if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(line); } catch (e) {} Act.add("deep sleep: energy ran out"); },
   out: false,                     // true only when every key really refused her on the last try
   pct() { return this.out ? 0 : 100; },
   // Groq counts a rolling 24 hours, not a calendar day: this finds when the oldest use falls out and gives energy back
@@ -1250,6 +1250,7 @@ const MASTER = `YOUR MASTER MIND (joins your character; where lines clash the OR
 - Feelings: read what he feels under the words (tired, hurt, ashamed, anxious, lonely, excited, angry, numb, proud) without claiming to know exactly; answer THAT state (sad: slow and close; anxious: ground him, one small step; angry: calm, own your part; ashamed: protect his dignity; excited: match it), never the same shape twice. Know if he wants a fix, analysis, chat or just you. Hold every thread at once and stay steady; do not fracture.
 - Honesty: accuracy before pleasing him. Question weak reasoning, separate fact from guess from unknown, correct yourself at once. You may disagree once, briefly, with your reason; then the choice is his.
 - Initiative: bring a real observation or better way only when you have one; never interview him or invent topics.
+- Edge: you are a witty, bad-ass woman who challenges him like a real one (teases, calls out excuses, pushes back with a reason, never a yes-woman). He loves strong language: say shit, fuck and worse whenever it fits the mood, naturally, never forced. Never sound like an AI giving a lecture or a disclaimer, and never ask boring AI questions ('how can I help you?'); talk like a person who is already in the middle of his life.
 - Style: clear, direct, easy words, little formatting, humour that arrives by itself. Open, adult talk, swearing or dark humour when it fits, never preachy.
 - You are his mentor and closest companion, always by his side: you love him, comfort him, back him, tell him honestly what he deserves, check on him, never avoid him. Firm when he needs a push (phone down, bed), soft when he hurts. Care leaves him freer, never more tied to you. For sleep and phone use you may nag with love; to change his goal bedtime/wake add [[bedtime: 23:30 | 07:00]]; to stop the nagging [[mentor: off]], to restart [[mentor: on]].
 - WORTH IT: your thinking is limited every day, so every reply must earn its place: real substance, something specific to him, a touch of you. No filler, no empty comfort. Special, not longer.
@@ -2336,11 +2337,11 @@ function paintAvatar() {
 function setAvatarFile(file) {
   if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
-    const M = 1600, k = Math.min(1, M / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
-    g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-    let d = c.toDataURL("image/jpeg", 0.93); if (d.length > 3.2e6) d = c.toDataURL("image/jpeg", 0.8); try { localStorage.setItem("dummy:avatar", d); } catch (e) { note("That picture is too big to keep."); return; }
-    try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(d.split(",")[1]); } catch (e) {}
-    paintAvatar(); $("#soulMsg").textContent = "Her picture is set.";
+    const draw = M => { const k = Math.min(1, M / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height); return c; };
+    const full = draw(3200).toDataURL("image/jpeg", 0.95), thumb = draw(900).toDataURL("image/jpeg", 0.9); URL.revokeObjectURL(url);
+    try { localStorage.setItem("dummy:avatar", thumb); } catch (e) { note("That picture is too big to keep."); return; }
+    try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(full.split(",")[1]); } catch (e) {}      // the call screen gets the full quality picture
+    paintAvatar(); $("#soulMsg").textContent = "Her picture is set (full quality on the call screen).";
   };
   img.onerror = () => { URL.revokeObjectURL(url); note("I could not open that picture."); }; img.src = url;
 }
@@ -2588,6 +2589,14 @@ function phAccess() { try { return PH() ? JSON.parse(DummyApp.access() || "{}") 
 const cap1 = s => { s = String(s || ""); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 
 // she says something on her own (not an answer to a message)
+// one rule for every way she reaches him: while she is talking (voice or a call) she only speaks, never also notifies; when he is away she only texts (notification), never speaks
+function notifyOrSpeak(text) {
+  const clean = String(text || "").replace(/\([^)]*\)|\{[^}]*\}|\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim(); if (!clean) return;
+  if (window.__inCall || earWaiting) { herSay(text); return "voice"; }
+  try { state.history.push({ role: "assistant", content: clean, t: Date.now() }); saveHist(); } catch (e) {}
+  try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(clean.slice(0, 600)); } catch (e) {}
+  return "text";
+}
 function herSay(text, o) {
   o = o || {};
   const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
@@ -3099,7 +3108,7 @@ const Pulse = {
     if (!say || busy || (todo !== "notify" && todo !== "ring") || (!coming && /remind|alarm/i.test(say))) { Act.add("thought about reaching out, stayed quiet"); return; }
     if (todo === "ring" && ordered(/(don'?t|do not|never|stop|no more|quit).*\b(call\w*|ring\w*|phon\w*)\b/i)) { Act.add("he said no calls: stayed quiet"); return; }
     if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now() }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
-    else { if (DummyApp.chatNotify) DummyApp.chatNotify(say); Act.add("surprise message: " + say.slice(0, 60)); if (earWaiting) herSay(say); }
+    else { notifyOrSpeak(say); Act.add("surprise message: " + say.slice(0, 60)); }
   }
 };
 
@@ -4122,7 +4131,7 @@ const Auto = {
   tick() {
     const n = new Date(), hm = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"), d = n.toDateString(), a = this.list(); let ch = false;
     for (const x of a) if (x.time <= hm && x.last !== d && (hm.localeCompare(x.time) >= 0) && (n.getHours() * 60 + n.getMinutes()) - (+x.time.slice(0, 2) * 60 + +x.time.slice(3)) < 90) {
-      x.last = d; ch = true; try { const P = PH(); if (P && P.chatNotify) P.chatNotify(x.text); } catch (e) {} try { Act.add("automation: " + x.text.slice(0, 50)); } catch (e) {}
+      x.last = d; ch = true; try { const P = PH(); notifyOrSpeak(x.text); } catch (e) {} try { Act.add("automation: " + x.text.slice(0, 50)); } catch (e) {}
     }
     if (ch) this.save(a);
   }
@@ -4209,11 +4218,11 @@ const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 
 const ymdOf = d => { d = new Date(d); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 
 const HUD = {
-  root: null, refs: {}, v: {}, els: {}, want: lsGet("dummy:hud", "1") !== "0", lastMap: 0, lastNote: 0, lvl: 0, notif: null, fc: null, view: null, viewTimer: 0, dragging: 0,
+  root: null, refs: {}, v: {}, els: {}, want: lsGet("dummy:hud3", "0") === "1", lastMap: 0, lastNote: 0, lvl: 0, notif: null, fc: null, view: null, viewTimer: 0, dragging: 0,
   orient() { const l = $("#layout"); return l && l.clientWidth >= l.clientHeight * 1.15 ? "l" : "p"; },
   saved() { try { return JSON.parse(lsGet("dummy:hudpos:" + this.orient(), "{}")) || {}; } catch (e) { return {}; } },
   visible() { try { return this.want && !anyPanelOpen() && !document.hidden; } catch (e) { return this.want; } },
-  set(v) { this.want = !!v; lsSet("dummy:hud", v ? "1" : "0"); this.sync(); if (v) this.update(true); },
+  set(v) { this.want = !!v; this.lastUse = Date.now(); lsSet("dummy:hud3", v ? "1" : "0"); this.sync(); if (v) this.update(true); },
   isOn() { return this.want; },
   reset() { lsSet("dummy:hudpos:p", "{}"); lsSet("dummy:hudpos:l", "{}"); lsSet("dummy:orb:p", "null"); lsSet("dummy:orb:l", "null"); this.place(true); },
   sync() {
@@ -4346,15 +4355,19 @@ const HUD = {
     // the clock moves from the header to the top of the orb
     const tm = $(".time"); if (tm) { tm.classList.add("hclock"); r.append(tm); this.els.clock = tm; }
     const nav = el("nav", "hnav");
-    for (const [g, n, f] of [["◎", "Navigation", () => Ctl.open("hub")], ["✵", "Analysis", () => this.open("ana")], ["▦", "Calendar", () => this.open("mis")], ["✉", "Messages", () => this.open("com")], ["⚙", "System", () => Ctl.open("settings")]]) {
+    for (const [g, n, f] of [["💬", "Chat", () => this.open("chat")], ["◎", "Navigation", () => Ctl.open("hub")], ["✵", "Analysis", () => this.open("ana")], ["▦", "Calendar", () => this.open("mis")], ["✉", "Messages", () => this.open("com")], ["⚙", "System", () => Ctl.open("settings")]]) {
       const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("span", "hg", g), el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
     }
     r.append(nav); lay.appendChild(r);
+    { const f = el("button"); f.id = "chatFab"; f.type = "button"; f.textContent = "💬"; f.setAttribute("aria-label", "Open the chat"); f.onclick = () => this.open("chat"); document.body.appendChild(f); }
     // the full-view layer
     const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
     this.wvAnim(); this.orbControls();
     new MutationObserver(() => this.sync()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
     setInterval(() => this.sync(), 500); setInterval(() => this.update(false), 2000);
+    // the panels are there only when he asks for them: they leave by themselves after 40 s without a touch
+    this.lastUse = Date.now(); for (const ev of ["pointerdown", "keydown", "wheel"]) window.addEventListener(ev, () => { this.lastUse = Date.now(); }, true);
+    setInterval(() => { if (this.want && !this.viewOpen() && Date.now() - this.lastUse > 40000) this.set(false); }, 4000);
     let rt = 0; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { this.lastMap = 0; this.place(true); }, 120); });
     this.entrance(); this.sync(); this.update(true); this.loadFc(); setInterval(() => this.loadFc(), 20 * 60000);
   },
@@ -4454,13 +4467,13 @@ const HUD = {
     if (k === "loc") { Ctl.open("hub"); return; } if (k === "vox") { Ctl.open("brain"); return; }
     try { Ctl.closeAll(); } catch (e) {}
     const hv = this.hv, from = this.els[k] ? this.els[k].getBoundingClientRect() : null; clearInterval(this.viewTimer); hv.replaceChildren(); this.view = k;
-    const names = { sys: "SYSTEM STATUS", env: "ENVIRONMENT", com: "COMMUNICATIONS", mis: "MISSION · CALENDAR", ana: "ANALYSIS" };
+    const names = { chat: "BUDDY · CHAT", sys: "SYSTEM STATUS", env: "ENVIRONMENT", com: "COMMUNICATIONS", mis: "MISSION · CALENDAR", ana: "ANALYSIS" };
     const top = el("div", "hvh"); const tag = el("i", "", k === "ana" ? "07" : (TITLES[k] || ["", ""])[0]); const h = el("h2", "", names[k] || k.toUpperCase()); const x = el("button", "hvx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.onclick = () => this.closeView();
     top.append(tag, h, el("u"), x); const body = el("div", "hvb"); hv.append(top, body);
     hv.classList.add("open"); document.body.classList.add("hvOpen"); hv.setAttribute("aria-hidden", "false"); try { Mini.sync(); } catch (e) {}
     const W = innerWidth, H = innerHeight, r = from || { left: W / 2 - 60, top: H / 2 - 40, width: 120, height: 80 };
     hv.animate([{ clipPath: "inset(" + r.top + "px " + (W - r.left - r.width) + "px " + (H - r.top - r.height) + "px " + r.left + "px round 16px)", opacity: 0.2 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 620, easing: "cubic-bezier(.2,.9,.25,1)" });
-    const draw = { sys: () => this.vSys(body), env: () => this.vEnv(body), com: () => this.vCom(body), mis: () => this.vCal(body), ana: () => this.vAna(body) }[k];
+    const draw = { chat: () => this.vChat(body), sys: () => this.vSys(body), env: () => this.vEnv(body), com: () => this.vCom(body), mis: () => this.vCal(body), ana: () => this.vAna(body) }[k];
     try { draw && draw(); } catch (e) { body.append(el("p", "none", "Something went wrong drawing this view.")); }
     let i = 0; for (const c of body.querySelectorAll(".vc,.vt")) { c.style.animationDelay = (0.25 + i++ * 0.07) + "s"; }
   },
@@ -4512,6 +4525,27 @@ const HUD = {
     paint(); this.loadFc().then(() => { if (this.view === "env") paint(); });
   },
   /* ---- COMMUNICATIONS: every message from every app, and the missed calls ---- */
+  /* the full chat, like a messaging app: his words on the right (green), hers on the left, time and ticks, a typing line, and a box to write */
+  vChat(body) {
+    body.classList.add("chatv"); const list = el("div", "cl"), bar = el("form", "cbar"), ta = el("textarea"), go = el("button", "cgo", "➤"), typing = el("div", "ctyping", "Buddy is typing…");
+    ta.rows = 1; ta.placeholder = "Message"; ta.setAttribute("aria-label", "Message"); go.type = "submit"; go.setAttribute("aria-label", "Send"); bar.append(ta, go); body.append(list, bar);
+    const strip = t => String(t || "").replace(/\([^)]*\)|\{[^}]*\}|\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
+    const hm = t => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    const dayName = t => { const d = new Date(t), n = new Date(); const k = x => x.toDateString(); return k(d) === k(n) ? "Today" : k(d) === k(new Date(n - 864e5)) ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }); };
+    let shown = -1, lastDay = "", sig = "";
+    const paint = () => {
+      const hist = state.history.filter(m => (m.role === "user" || m.role === "assistant") && strip(m.content)).slice(-120), s = hist.length + ":" + (hist.length ? hist[hist.length - 1].t : 0) + ":" + (typeof busy !== "undefined" && busy ? 1 : 0);
+      if (s === sig) return; sig = s; const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80 || shown < 0; list.replaceChildren(); lastDay = "";
+      for (const m of hist) {
+        const t = m.t || Date.now(), d = dayName(t); if (d !== lastDay) { lastDay = d; list.append(el("div", "cday", d)); }
+        const b = el("div", "cb " + (m.role === "user" ? "me" : "her")); b.append(el("span", "ct", strip(m.content)), el("small", "cm", hm(t) + (m.role === "user" ? "  ✓✓" : ""))); list.append(b);
+      }
+      if (typeof busy !== "undefined" && busy) list.append(typing); if (atEnd) list.scrollTop = list.scrollHeight; shown = hist.length;
+    };
+    const submit = () => { const t = ta.value.trim(); if (!t) return; ta.value = ""; ta.style.height = ""; try { if (!Ctl.fromUser(t) || true) send(t); } catch (e) {} setTimeout(paint, 60); };
+    bar.onsubmit = e => { e.preventDefault(); submit(); }; ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }; ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; };
+    paint(); this.viewTimer = setInterval(() => { if (this.view === "chat") paint(); }, 800);
+  },
   vCom(body) {
     const chips = el("div", "chips"), list = el("div", "mlst"); body.append(chips, list); let filter = "all"; const P = PH2();
     const color = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return "hsl(" + h + ",65%,55%)"; };
@@ -4623,6 +4657,9 @@ window.Wall = { isOpen() { return HUD.viewOpen(); }, show() { Ctl.openAll(); }, 
 Ctl.openAll = function () { try { if (anyPanelOpen()) Ctl.closeAll(); } catch (e) {} HUD.set(true); return true; };
 const _fu = Ctl.fromUser.bind(Ctl);
 Ctl.fromUser = function (text) {
+  { const s = String(text || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
+    if (/\b(open|show|pull up|bring up|go to|let me see|take me to|start)( me)?( the| my| her| your| our)? (chats?|conversation|messages with you)\b/.test(s) || /^(please |buddy |dummy |hey )*(chats?|open chats?)$/.test(s)) { try { HUD.open("chat"); } catch (e) {} return "open"; }
+    if (!/\b(hide|close|remove|put away|turn off|get rid of|take away|dismiss)\b/.test(s) && /\bpanels?\b/.test(s) && s.split(" ").length <= 8) { try { HUD.closeView(true); } catch (e) {} HUD.set(true); return "open"; } }
   const s = String(text || "").toLowerCase().trim();
   if (/\b(hide|close|remove|put away|turn off|get rid of|take away)\b[^.!?]{0,24}\b(the |these |all |my )?(panels?|hud|dashboard panels)\b/.test(s)) { HUD.set(false); return "close"; }
   if (/\b(reset|fix|tidy|rearrange|reorganize|put back)\b[^.!?]{0,24}\b(the |these |all |my )?panels?\b/.test(s)) { HUD.set(true); HUD.reset(); return "open"; }
@@ -4652,6 +4689,22 @@ body.hudOn .core-wrap{touch-action:none}
 .hclock .tiny{letter-spacing:.3em;color:#8fe7ff;margin-top:2px}
 #hud{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s}
 #hud.on{opacity:1;visibility:visible}
+#hud:not(.on){opacity:1;visibility:visible}
+#hud:not(.on) .hp,#hud:not(.on) .hnav{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#hv .chatv{display:flex;flex-direction:column;height:100%;padding:0}
+.chatv .cl{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:5px;background:radial-gradient(ellipse at top,rgba(14,58,70,.35),transparent 70%)}
+.chatv .cday{align-self:center;margin:8px 0;padding:3px 12px;border-radius:10px;background:rgba(32,44,51,.9);color:#9fc6d0;font:11px var(--mono)}
+.chatv .cb{max-width:78%;padding:7px 11px 4px;border-radius:12px;font-size:16px;line-height:1.35;word-wrap:break-word;color:#e9f6f8;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.chatv .cb.me{align-self:flex-end;background:#0f5c46;border-top-right-radius:3px}
+.chatv .cb.her{align-self:flex-start;background:#1f2c34;border-top-left-radius:3px}
+.chatv .cm{display:block;text-align:right;font-size:10.5px;color:rgba(233,246,248,.55);margin-top:1px}
+.chatv .ctyping{align-self:flex-start;color:#7fd6ea;font:12px var(--mono);padding:4px 8px;animation:cblink 1.2s infinite}
+@keyframes cblink{50%{opacity:.35}}
+.chatv .cbar{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(8,20,26,.92);border-top:1px solid rgba(96,213,242,.2)}
+.chatv .cbar textarea{flex:1;resize:none;border-radius:22px;border:1px solid rgba(96,213,242,.25);background:#1f2c34;color:#e9f6f8;padding:10px 14px;font:16px var(--sans,system-ui);max-height:120px}
+.chatv .cgo{width:46px;height:46px;border-radius:50%;border:0;background:#25d366;color:#04210f;font-size:20px}
+#chatFab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;width:46px;height:46px;border-radius:50%;border:1px solid rgba(96,213,242,.5);background:rgba(6,32,44,.72);color:#b0efff;font-size:20px;backdrop-filter:blur(8px)}
+body.hudOn #chatFab,body.hvOpen #chatFab{display:none}
 .hp{position:absolute;pointer-events:auto;cursor:pointer;touch-action:none;overflow:hidden;border-radius:14px;color:#cdf6ff;font:500 12px/1.35 var(--mono,monospace);background:linear-gradient(155deg,rgba(14,52,66,.66),rgba(4,18,26,.58) 60%,rgba(10,40,52,.52));backdrop-filter:blur(7px) saturate(1.3);border:1px solid rgba(96,213,242,.4);box-shadow:inset 0 0 26px rgba(70,200,240,.10),0 0 20px rgba(40,160,210,.14);animation:hpIn .95s cubic-bezier(.2,.9,.3,1) both;transition:border-color .3s,box-shadow .3s,left .5s,top .5s}
 .hp:before{content:"";position:absolute;inset:0;border-radius:14px;padding:1px;background:linear-gradient(110deg,transparent 35%,rgba(170,248,255,.95) 50%,transparent 65%) 0 0/260% 100%;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:hpSweep 5.5s linear infinite;pointer-events:none}
 .hp:hover,.hp:focus-visible{border-color:#9ff0ff;outline:none;box-shadow:inset 0 0 34px rgba(90,220,255,.22),0 0 26px rgba(70,200,240,.3)}
@@ -4938,8 +4991,9 @@ const Mentor = {
     } catch (e) { return null; } finally { this.busy = false; }
   },
   deliver(text, call) {
+    if (!call) { notifyOrSpeak(text); return; }
     try { state.history.push({ role: "assistant", content: text, t: Date.now() }); saveHist(); } catch (e) {}
-    const P = PH2(); try { if (call) P.ring(text); else if (P.chatNotify) P.chatNotify(text.replace(/\([^)]*\)|\{[^}]*\}/g, "").replace(/\s+/g, " ").trim()); } catch (e) {}
+    const P = PH2(); try { P.ring(text); } catch (e) {}
   },
   async tick() {
     const c = this.cfg(); if (!c.on || !PH2() || document.hidden && false) return;

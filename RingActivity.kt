@@ -46,8 +46,8 @@ class RingActivity : Activity() {
     // her full picture edge to edge, with soft dark glass at the top and bottom so words and buttons read easily
     private fun backdrop(root: FrameLayout) {
         val pale = Color.parseColor("#B0EFFF")
-        val pic = Powers.avatar(this)
-        if (pic != null) root.addView(ImageView(this).apply { setImageBitmap(pic); scaleType = ImageView.ScaleType.CENTER_CROP }, FrameLayout.LayoutParams(-1, -1))
+        val pic = Powers.avatar(this, 2600)
+        if (pic != null) root.addView(ImageView(this).apply { setImageBitmap(pic); scaleType = ImageView.ScaleType.CENTER_CROP; setLayerType(View.LAYER_TYPE_HARDWARE, null) }, FrameLayout.LayoutParams(-1, -1))
         else root.addView(TextView(this).apply {
             text = "B"; setTextColor(pale); textSize = 140f; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.SERIF
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0E3A46"), Color.parseColor("#020608")))
@@ -128,7 +128,7 @@ class RingActivity : Activity() {
         fun roundBtn(color: String, rot: Float, label: String, side: Int, action: () -> Unit) {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
             val b = TextView(this).apply {
-                text = "\u260E"; rotation = rot; textSize = 32f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                text = if (rot == 0f) "\uD83D\uDCDE" else "\u2715"; rotation = 0f; textSize = if (rot == 0f) 34f else 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
                 background = circle(Color.parseColor(color)); elevation = dp(6).toFloat(); setOnClickListener { action() }
             }
             col.addView(b, LinearLayout.LayoutParams(dp(78), dp(78)))
