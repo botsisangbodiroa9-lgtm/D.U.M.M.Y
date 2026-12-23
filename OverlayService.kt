@@ -99,7 +99,10 @@ class OverlayService : Service() {
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             }
-            startForeground(1, n, type)
+            val g = android.content.pm.PackageManager.PERMISSION_GRANTED
+            val withPlace = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == g || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == g
+            // the location type lets her follow him while another app is in front; Android may refuse it from the background, then she runs without it
+            try { startForeground(1, n, if (withPlace) type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else type) } catch (e: Exception) { startForeground(1, n, type) }
         } else {
             startForeground(1, n)
         }

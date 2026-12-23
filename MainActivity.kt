@@ -111,6 +111,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
         @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
         @JavascriptInterface fun calAdd(title: String, startMs: Double, durMin: Int, remindMin: Int): String = Powers.addEvent(applicationContext, title, startMs.toLong(), durMin, remindMin)
+        @JavascriptInterface fun geoStart() { runOnUiThread { geo?.resume(); OverlayService.instance?.refreshType() } }
         @JavascriptInterface fun myLocation(): String = Powers.location(applicationContext)
         @JavascriptInterface fun lockOn(): Boolean = getSharedPreferences("dummy", MODE_PRIVATE).getBoolean("lockApp", false)
         @JavascriptInterface fun setLock(on: Boolean) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putBoolean("lockApp", on && PinGate.has(applicationContext)).apply() }
@@ -211,11 +212,16 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    private var geo: Geo? = null
+    override fun onResume() { super.onResume(); geo?.resume() }
+    override fun onPause() { geo?.pause(); super.onPause() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         instance = this
         Powers.channels(this)
         Powers.rearm(this)
+        geo = Geo(applicationContext) { runJs(it) }
 
         val loader = PageUpdate.loader(this)
 
@@ -396,6 +402,7 @@ class MainActivity : Activity() {
             if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) runJs("window.dummyMusicAllowed&&dummyMusicAllowed()")
             askPermissions()
         } else askPermissions()
+        geo?.start(); OverlayService.instance?.refreshType()
     }
 
     @Deprecated("Deprecated in Java")
@@ -429,6 +436,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        geo?.stop()
         ear.shutdown()
         speaker.shutdown()
         super.onDestroy()
