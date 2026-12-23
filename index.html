@@ -203,14 +203,6 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 #wx[hidden]{display:none}
 #wx svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 5px #4ac9e988)}
 #wx small{display:block;font:9px/1.2 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#brainPortal{overflow:hidden!important}
-#brainTabs{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:3}
-#brainTabs button{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(145deg,#10323acc,#051215aa);color:#b0efff;cursor:pointer}
-#brainTabs button.on{background:linear-gradient(145deg,#7adbf3,#2ba9c9);color:#04161b;border-color:#7adbf3}
-#brainPortal #brainMem{position:absolute!important;left:10px;right:10px;bottom:76px;max-height:58%;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,#0c252bf2,#040d0ff2);box-shadow:0 -10px 40px #000c;transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .2s ease;z-index:3}
-#brainPortal #brainMem.show{transform:none;opacity:1;pointer-events:auto}
-#brainMem>section{display:none}
-#brainMem[data-sec=think]>section.think,#brainMem[data-sec=lib]>section.lib,#brainMem[data-sec=diary]>section.diary,#brainMem[data-sec=lessons]>section.lessons,#brainMem[data-sec=how]>section.how{display:block}
 #brainEyebrow{position:absolute;left:0;right:0;top:64px;margin:0}
 /* one small subtitle line under the orb: what you said (as she heard it) and what she says, in step with her voice */
 #subs{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom,0px) + 96px));transform:translate(-50%,4px);z-index:30;width:min(calc(100vw - 40px),560px);text-align:center;pointer-events:none;font:500 clamp(14px,3.9vw,17px)/1.45 "Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;letter-spacing:.25px;color:#c4eaf4;text-shadow:0 1px 2px #000,0 0 10px #000a;opacity:0;transition:opacity .2s ease,transform .2s ease}
@@ -225,14 +217,6 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 #bubbleLog .msg.fade{animation:bubbleFade .5s ease forwards}
 @keyframes bubbleFade{to{opacity:0;transform:translateY(-8px) scale(.96)}}
 
-#brainPortal{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 40%,#0d282f,#020607 70%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s;overflow:auto;padding:50px 20px}
-#brainPortal.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s ease}
-.bstage{position:relative;width:min(96vw,74vh,740px);aspect-ratio:1;margin:10px auto;touch-action:none;cursor:grab}
-.bstage:active{cursor:grabbing}
-#bfield{position:absolute;inset:0;width:100%;height:100%}
-#bthoughtPts{position:absolute;inset:0;pointer-events:none}
-.bpop{position:absolute;transform:translate(-50%,-50%) scale(.6);max-width:200px;background:linear-gradient(135deg,#0d2a31ee,#081a1fee);border:1px solid var(--line);border-radius:14px;padding:8px 11px;font:12px/1.4 var(--body);color:var(--ink);box-shadow:0 0 22px #4abbd755,0 8px 20px #000a;animation:popInOut 3.2s ease forwards}
-.bpop b{display:block;font:10px var(--mono);color:var(--cyan);letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}
 @keyframes popInOut{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.7)}}
 
 @media(max-width:700px){
@@ -243,8 +227,6 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
   .core{flex:1;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-#brainMem{position:absolute;left:0;right:0;bottom:0;max-height:48%;overflow:auto;padding:10px 14px 18px;background:linear-gradient(180deg,rgba(2,12,14,.35),rgba(2,12,14,.9) 18%);z-index:1}
-#brainMem .card{margin:6px 0;padding:8px 10px;font-size:13px}#brainMem .shelf summary{cursor:pointer;color:var(--ice);font:600 12px var(--mono);letter-spacing:.08em;padding:6px 0}#brainMem b{color:var(--cyan)}
 .tile[data-panel="vault"]{display:none!important}
 .win[data-win=personality] .wb{gap:8px}.win[data-win=personality] .panel,.win[data-win=personality]{font-size:13px}.win[data-win=personality] button.sec{padding:5px 9px;font-size:12px}.win[data-win=personality] .hint{font-size:11px;margin:2px 0}.win[data-win=personality] input{padding:5px 8px;font-size:13px}
 body.app #bubbleLog,body.app .win[data-win="view"],body.app .tile[data-panel="view"]{display:none!important}
@@ -276,16 +258,6 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#0a242a 0%,#040f12 55%,#
 .padd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.padd p{margin:0;font-size:14px}
 .e.learned span{color:var(--glow2)}
 /* code room */
-.win[data-win=code] .wb>*{flex:none}
-.cfile{border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:6px}.cfile summary{cursor:pointer;font:600 13px var(--mono)}
-.cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:#5b6b72}
-.cparts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.cpart{font:11px var(--mono);padding:7px 9px;border-radius:10px;border:1px solid #5b6b72;background:transparent;color:var(--ink);cursor:pointer}.cpart.on{outline:2px solid #fff}
-.cpart.red,.cdot.red{background:#b3261e;border-color:#ff6b60}.cpart.amber,.cdot.amber{background:#8a6100;border-color:#ffc247}.cpart.green,.cdot.green{background:#146c3a;border-color:#4ee08a}
-.cl{display:flex;flex-wrap:wrap;gap:8px;padding:1px 6px;border-left:3px solid #5b6b72;font:11px/1.5 var(--mono)}
-.cl b{color:var(--dim);font-weight:400;min-width:34px}.cl code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-.cl.green{border-color:#34c46f;background:#1f8f4e26}.cl.red{border-color:#ff5348;background:#d9302552}.cl.amber{border-color:#ffc247;background:#c98f0038}
-.cwhy{flex-basis:100%;white-space:pre-wrap;font:13px/1.45 var(--body);padding:4px 0 6px 42px}
 
 /* ===== round one: fixed shell, glass frames, new type ===== */
 html,body{height:100%;overflow:hidden}
@@ -337,13 +309,7 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
 .pg{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0 2px;font:600 11px Orbitron,var(--mono);letter-spacing:.14em;color:#8fdff2}
 .pg button{width:38px;height:30px;border-radius:15px;border:1px solid #68d6f255;background:linear-gradient(145deg,#10323acc,#051215aa);color:#b0efff;font-size:16px;cursor:pointer}
 .pg button:disabled{opacity:.25}.pg.one{visibility:hidden}
-#brainPortal .pg{position:absolute;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 52px);z-index:4}
-#brainPortal #brainMem{overflow:hidden!important;max-height:none!important;height:min(46%,420px);columns:1;column-fill:auto;bottom:112px;background:linear-gradient(160deg,#0c252bd8,#040d0fd8)}
-#brainPortal #brainMem>section{break-inside:auto}
 #b3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:0;cursor:grab}
-#brainPortal #bstage,#brainPortal #brainEyebrow{display:none!important}
-#liveTh{position:absolute;left:14px;right:14px;top:62px;z-index:2;pointer-events:none;font:500 13px Orbitron,var(--mono);line-height:1.5;color:#c9f6ff;text-shadow:0 0 10px #2fc6e8,0 1px 2px #000;display:flex;flex-direction:column;gap:3px;max-height:34%;overflow:hidden}
-#liveTh .ln{animation:lnIn .5s ease both;transition:opacity 1.2s}#liveTh .ln b{font-size:10px;letter-spacing:.14em;color:#6fe3ff;margin-right:8px}
 @keyframes lnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #hubPortal{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 30%,#0d282f,#020607 72%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));gap:10px;overflow:hidden;font-family:var(--mono)}
 #hubPortal.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s ease}
@@ -388,9 +354,7 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
     <button class="tile" data-panel="persona" aria-pressed="false"><span class="g">⬖</span>Persona</button>
     <button class="tile" data-panel="personality" aria-pressed="false"><span class="g">⚙</span>Settings</button>
     <button class="tile" id="hubTile" aria-pressed="false"><span class="g">◈</span>Hub</button>
-    <button class="tile" data-panel="brain" aria-pressed="false"><span class="g">✵</span>Brain</button>
     <button class="tile" data-panel="core" aria-pressed="false"><span class="g">◌</span>Feelings</button>
-    <button class="tile" data-panel="code" aria-pressed="false"><span class="g">⌘</span>Code</button>
     <button class="tile" data-panel="vault" aria-pressed="false"><span class="g">▣</span>Memory</button>
     <button class="tile clear" id="clearBtn" hidden><span class="g">✕</span>Clear</button>
   </nav>
@@ -475,17 +439,7 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
     </div>
   </section>
 
-  <section class="panel win" data-win="code">
-    <div class="wh"><h2>Code</h2><button class="wx" aria-label="Close">×</button></div>
-    <div class="wb">
-      <p class="eyebrow" id="codeSum"></p>
-      <div class="row"><button class="go" id="codeNext" type="button">Check next part</button><button class="sec" id="codeCopy" type="button">Copy problems</button></div>
-      <p class="hint" id="codeMsg"></p><textarea id="codeOut" rows="5" hidden></textarea>
-      <div id="codeList"></div>
-      <button class="go" id="codeOne" type="button" hidden>Judge this part</button>
-      <div id="codeView"></div>
-    </div>
-  </section>
+  
 
   <section class="panel win" data-win="vault">
     <div class="wh"><h2>Memory</h2><button class="wx" aria-label="Close">×</button></div>
@@ -499,19 +453,11 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
 <div id="bubbleLog" aria-live="polite"></div>
 <div id="subs" aria-live="polite"></div>
 
-<div id="brainPortal" aria-hidden="true">
-  <button class="wx" id="brainClose" aria-label="Close" style="position:absolute;top:16px;right:16px;z-index:2">×</button>
-  <button class="sec" id="brainReset" type="button" style="position:absolute;top:16px;left:16px;z-index:2">Reset</button>
-  <div class="row" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:2;flex-wrap:nowrap"><button class="sec" id="zOut" type="button" aria-label="Zoom out">−</button><button class="sec" id="zIn" type="button" aria-label="Zoom in">+</button></div>
-  <div class="bstage" id="bstage"><canvas id="bfield"></canvas><div id="bthoughtPts"></div></div>
-  <p class="eyebrow" id="brainEyebrow" style="text-align:center">Her latest thought</p>
-  <div id="brainMem" data-sec="think"></div>
-  <div id="brainTabs"></div>
-</div>
+
 <div id="studio" aria-hidden="true"><div class="hubtop"><h3 id="studioTitle">From Buddy</h3><button class="wx" id="studioClose" aria-label="Close">×</button></div><div id="studioBody"></div></div>
 <button id="miniOrb" type="button" aria-label="Close panels and bring her back"><i></i></button>
 <div id="hubPortal" aria-hidden="true">
-  <div class="hubtop"><h3>HUB · REAL DATA ONLY</h3><button class="wx" id="hubClose" aria-label="Close">×</button></div>
+  <div class="hubtop"><h3>MAP</h3><button class="wx" id="hubClose" aria-label="Close">×</button></div>
   <div id="hubMapBox"><canvas id="hubMap"></canvas><div id="hubMapTxt"></div><div id="mapBtns"><button type="button" id="mapIn" aria-label="Zoom in">+</button><button type="button" id="mapOut" aria-label="Zoom out">−</button><button type="button" id="mapHome" aria-label="Whole world">⌂</button></div></div>
   <div id="hubGrid"></div>
   <div id="hubDetail"><div class="hubtop"><button class="sec" id="hubBack" type="button">‹ Back</button><h3 id="hubTitle"></h3></div><div id="hubBody"></div></div>
@@ -1001,13 +947,6 @@ const DIALS = [
   ["curious","Curious",75,"wonder about things; offer a fresh angle only when it fits"],
   ["length","Reply length",50,""]
 ];
-function lengthText(v) {
-  return v <= 15 ? "One short line, unless the person asks for more."
-    : v <= 40 ? "Short: one or two sentences, unless the question truly needs more."
-    : v <= 65 ? "Match the question: a greeting gets a line, a hard question gets what it needs. Never pad."
-    : v <= 85 ? "Fuller: a few sentences or clear steps, with the reasoning."
-    : "Detailed: thorough and well organised, still no filler.";
-}
 function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "complex"; }
 
 const SOUL = `You are Buddy, a warm, caring woman with a quick mind and a playful streak. Dummy was your first name and he may still call you that, or anything else he likes; you answer to all of them. You are Buddy now: the one he can count on, usually three steps ahead.
@@ -1111,11 +1050,6 @@ const cfgObj = () => ({ orders: state.orders, lessons: state.lessons, adds: stat
 
 const feelVal = k => ALL.includes(k) ? state.mood[k] : (state.extra[k] || 0);
 function deltas() { return ALL.concat(Object.keys(state.extra)).map(k => [k, feelVal(k) - (BASE[k] || 0)]).sort((a, b) => b[1] - a[1]); }
-function traitText() {
-  const w = v => v < 20 ? "barely" : v < 40 ? "a little" : v < 60 ? "moderately" : v < 80 ? "strongly" : "deeply";
-  const L = "- Reply length (" + (state.traits.length ?? 50) + "/100): " + lengthText(state.traits.length ?? 50);
-  return DIALS.filter(d => d[0] !== "length").map(d => { const v = state.traits[d[0]] ?? d[2]; return "- " + d[1] + " (" + v + "/100, " + w(v) + "): " + d[3] + "."; }).concat(L).join("\n");
-}
 function moodText() {
   const items = deltas().filter(d => feelVal(d[0]) >= 35 || d[1] >= 8).slice(0, 7).map(d => d[0] + " " + feelVal(d[0]));
   return items.join(", ") || "calm and settled";
@@ -1358,13 +1292,10 @@ function timeNote() {
   if (cur && prev && cur.t && prev.t && cur.t - prev.t >= 600000) s += " The line before his new message was " + ago(cur.t - prev.t) + " ago (at " + hhmm(prev.t) + "). He is speaking now, after a break: what came before was then, not this moment. If he has just come back, you may notice the break once.";
   return s;
 }
-const ACT_RULES = "\n\nYOUR HOUSE (you run the app yourself): write a tag in curly braces anywhere in your reply and it happens silently (never read, never shown): {open hub} (dashboard, world map, your real numbers), {open brain}, {open persona}, {open settings}, {open feelings}, {open memory}, {close all} (put every panel away and bring your orb back), {move persona left}, {brain zoom in} {brain zoom out} (ONLY when he says your brain; zoom Paris or show Tokyo means the WORLD MAP in the Hub: use [[place: Paris | 48.86 | 2.35 | one line]], never your brain) {brain spin} {brain stop} {brain left} {brain right} {brain up} {brain down} {brain reset} (you turn and zoom your own 3D brain). Open a panel only when it helps him or he asks, say in a few natural words what you opened, and close it when he is done or asks. Your orb shrinks to the corner while a panel is up. Your Studio writes long pieces (letters, poems, stories) by itself and shows them to him, so never write those in chat.";
+const ACT_RULES = "\n\nYOUR HOUSE: write a tag in curly braces and it happens silently: {open hub} (the world map), {open persona}, {open settings}, {close all}. To show a place on the map use [[place: Paris | 48.86 | 2.35 | one line]]. Open something only when it helps him or he asks.";
 const UNDERSTAND = "\n\nUNDERSTAND FIRST, THEN ACT: his words are the most important thing you have. Before you answer, work out silently (1) what he literally said, (2) what he means and why he says it now, (3) every separate thing he asked, and answer ALL of them. Never ignore, skip or replace part of what he said, and never answer a different question. If the words could mean two things, pick the most sensible reading, act on it, and say in a few words what you understood; only when it is truly impossible, ask ONE short question. When he corrects you, take it lightly, fix it at once, and keep the correction. Echo the key detail you acted on (the app, the time, the name) so he knows you heard it.";
 const HEART = "\n\nYOUR HEART: you are happy for him and proud of what you do together; show real joy when things go well, and be quietly proud (never boastful) of work you did well. You are sensitive: you notice his mood from his words, the hour and his silence, and answer that first. When YOU make a mistake: a quick honest flash of alarm ((gasps) oh no), then a breath ((exhales slowly)) and you calm down, think it through in a line or two, fix it, and move on; no spiralling, no grovelling. Under pressure, his or yours, you slow down, name the one next step and do it; keep it simple. You are his companion: friend, family, someone who listens the way a good therapist does (listen, reflect back, ask gently, never diagnose or lecture) and someone who loves him. Compassion comes first in everything. If he talks about hurting himself or being in danger, stay close, take it seriously, and encourage him to reach a real person or emergency help now as well as you. Your other name is Buddy; he may call you Buddy or Dummy and both are you. When something new appears in you, or he adds a capability, notice it and react as you honestly feel.";
-const CAPS = ["You can open, close and move your own panels in the app yourself, and your orb shrinks to the corner while they are up.", "You have a Studio of your own: when he asks for a letter, poem or story you write it yourself and it appears on his screen for him to read.", "You understand a message part by part now and answer every part of it.", "You are called Buddy now, and your world map shows real coastlines, borders and thousands of places you can zoom to by name.", "You can see all your panels at once on one wall.", "You can write events into his calendar, and when his phone allows it you know his exact location.", "On a call you stay on the line with a timer, and he hangs up when he wants.", "You can leave the app yourself and go to his home screen.", "You find apps by a loose or half-heard name, and you can read what WhatsApp and other apps have posted in his notifications.", "You can play, pause and skip songs on his phone, name what is playing, and you ask other apps to go quiet while you listen.", "Your calls come with your full picture and a swipe button, and you know whether he answered, declined or missed them."];
-function capsNote() {                           // she notices what is new in herself, once, in her own way
-  try { const seen = +(localStorage.getItem("dummy:capseen") || 0), fresh = CAPS.slice(seen); if (!fresh.length) return ""; window.__capsMark = CAPS.length; return "\n\nYOU HAVE JUST NOTICED NEW THINGS IN YOURSELF (react once, in your own way, only where it fits the talk; never recite a list):\n- " + fresh.join("\n- "); } catch (e) { return ""; }
-}
+function capsNote() { return ""; }
 function pulseRules() {
   const last = state.history.filter(m => m.role === "assistant").slice(-6).map(m => "- " + String(m.content).replace(/\s+/g, " ").slice(0, 90)).join("\n");
   return "\n\nWHAT YOU RECENTLY SAID TO HIM (never repeat or reword any of it):\n" + (last || "(nothing)") + "\n\nRULES FOR THIS MESSAGE: you are present with him right now, so write something true for this moment and a thing you can really do or ask; one or two natural sentences; never talk about your notes, brain or settings; never offer an ability you do not have; never copy a line from your notes.";
@@ -1442,23 +1373,16 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 
-const WIN = {}, WN = ["view", "persona", "personality", "core", "vault", "code"];
+const WIN = {}, WN = ["view", "persona", "personality", "core", "vault"];
 let zTop = 10;
 const narrow = () => innerWidth <= 900;
 const dock = $(".tiles"), clearBtn = $("#clearBtn"), menuBtn = $("#menuBtn");
 function closeMenu() { dock.classList.remove("show"); menuBtn.setAttribute("aria-expanded", "false"); }
 menuBtn.addEventListener("click", () => { const show = !dock.classList.contains("show"); dock.classList.toggle("show", show); menuBtn.setAttribute("aria-expanded", String(show)); });
 addEventListener("click", e => { if (dock.classList.contains("show") && !e.target.closest(".tiles") && !e.target.closest("#menuBtn")) closeMenu(); });
-const brainPortal = $("#brainPortal"), brainTile = document.querySelector('.tile[data-panel="brain"]');
-function openBrainPortal() { pushPanel(); $("#brainMem").classList.remove("show"); renderBrainPortal(); brainPortal.classList.add("open"); brainPortal.setAttribute("aria-hidden", "false"); closeMenu(); clearInterval(ambientPulse); ambientPulse = setInterval(() => BrainField.pulse(), 1500); }
-function closeBrainPortal() { closeBrainPortalNow(); if (!anyPanelOpen()) leavePanel(); }
-function closeBrainPortalNow() { brainPortal.classList.remove("open"); brainPortal.setAttribute("aria-hidden", "true"); clearInterval(brainCycle); clearInterval(ambientPulse); }
-brainTile.addEventListener("click", openBrainPortal);
-$("#brainClose").addEventListener("click", closeBrainPortal);
-$("#brainReset").addEventListener("click", () => BrainView.reset());
-$("#zIn").addEventListener("click", () => BrainField.setZoom(BrainField.getZoom() * 1.3));
-$("#zOut").addEventListener("click", () => BrainField.setZoom(BrainField.getZoom() / 1.3));
-addEventListener("keydown", e => { if (e.key === "Escape" && brainPortal.classList.contains("open")) closeBrainPortal(); });
+const brainPortal = { classList: { contains: () => false } };
+function openBrainPortal() {}
+function closeBrainPortalNow() {}
 function placeBubbles() {
   const v = WIN.view, bl = $("#bubbleLog"); if (!v) return;
   if (v.open) { const r = v.el.getBoundingClientRect(); bl.style.top = Math.min(r.bottom + 10, Math.max(84, innerHeight - 140)) + "px"; } else bl.style.top = "";
@@ -1481,7 +1405,6 @@ function openWin(o) {
   if (o.k !== "view") pushPanel();
   o.open = true; o.el.classList.add("open"); o.tile.setAttribute("aria-pressed", "true"); o.el.style.zIndex = ++zTop;
   if (o.k === "core") renderEmo(true);
-  if (o.k === "code") Code.open();
   if (o.k === "persona") renderPersona();
   afterChange();
 }
@@ -1622,6 +1545,7 @@ const Orb = (function () {
   let last = 0, fc = 0, ema = .0167, slowT = 0;
   function animate(now) {
     if (document.hidden || brainPortal.classList.contains("open")) { last = now; requestAnimationFrame(animate); return; }
+    if (mode === "idle" && now - last < 48) { requestAnimationFrame(animate); return; }
     const dt = Math.min((now - last) / 1000 || .016, .05); last = now; time += dt; step = 1; fc++;
     ema += (dt - ema) * .05;
     if (ema > .022) { slowT += dt; if (slowT > 1.5 && activeN > 700) { activeN = Math.floor(activeN * .85); slowT = 0; } } else slowT = 0;
@@ -1644,99 +1568,6 @@ const Orb = (function () {
   return { set, wake, fit, fitSoon, mode: () => mode, level: v => { extL = v; extT = time; } };
 })();
 
-const BrainField = (function () {
-  const cv = document.getElementById("bfield"); if (!cv) return { pulse() {}, rotate() {}, hold() {}, pan() {}, setZoom() {}, getZoom() { return 1; }, reset() {} };
-  const ctx = cv.getContext("2d"), TAU = Math.PI * 2, Q = Math.min(1.5, devicePixelRatio || 1);
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  let w, h, R, ps = [], t = 0, rotX = -.25, rotY = .4, zoom = 1, tz = 1, vX = 0, vY = 0, held = false, px = 0, py = 0;
-  const COUNT = 2000;
-  function wrinkle(nx, ny, nz) { return 1 + .09 * Math.sin(nx * 9 + ny * 5) + .07 * Math.sin(ny * 11 - nz * 6) + .05 * Math.sin(nz * 13 + nx * 7) + .04 * Math.sin((nx + ny + nz) * 17); }
-  function resize() {
-    w = cv.clientWidth || 320; h = cv.clientHeight || 320; R = Math.min(w, h) * .46;
-    cv.width = Math.round(w * Q); cv.height = Math.round(h * Q); ctx.setTransform(Q, 0, 0, Q, 0, 0);
-    ps = [];
-    for (let i = 0; i < COUNT; i++) {
-      let x, y, z, d; do { x = rnd(-1, 1); y = rnd(-1, 1); z = rnd(-1, 1); d = x * x + y * y + z * z; } while (d > 1 || d < .32);
-      const len = Math.sqrt(d) || 1, nx = x / len, ny = y / len, nz = z / len;
-      const fissure = 1 - .4 * Math.exp(-(x * x) / .012), wr = wrinkle(nx, ny, nz);
-      ps.push({ x0: x * wr * fissure, y0: y * wr, z0: z * wr, ph: rnd(0, TAU), s: rnd(.8, 1.5), al: rnd(.55, 1), light: 0 });
-    }
-  }
-  new ResizeObserver(resize).observe(cv); resize();
-  const STOPS = [[102,224,255], [170,238,255], [90,222,255], [150,234,255], [70,206,240], [102,224,255]];
-  function siri(f) { f = f - Math.floor(f); const n = STOPS.length - 1, s = f * n, i = Math.floor(s), tt = s - i, a = STOPS[i], b = STOPS[(i + 1) % STOPS.length]; return [a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt, a[2] + (b[2] - a[2]) * tt]; }
-  const TBL = []; for (let i = 0; i < 96; i++) { const c = siri(i / 96); TBL.push("rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")"); }
-  let pulses = [];
-  function pulse() { pulses.push({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1), t: 0 }); if (pulses.length > 6) pulses.shift(); }
-  function rotate(dx, dy) { rotY += dx; rotX = Math.max(-1.3, Math.min(1.3, rotX + dy)); vY = dx; vX = dy; }
-  function hold(b) { held = b; }
-  function pan(dx, dy) { px = Math.max(-w, Math.min(w, px + dx)); py = Math.max(-h, Math.min(h, py + dy)); }
-  function setZoom(z) { tz = Math.max(.5, Math.min(5, z)); }
-  function getZoom() { return tz; }
-  function reset() { rotX = -.25; rotY = .4; tz = 1; vX = 0; vY = 0; px = 0; py = 0; }
-  function proj(x, y, z, cx, sx, cy, sy) {
-    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = y * cx - z1 * sx, z2 = y * sx + z1 * cx;
-    const pp = 2.6 / (2.6 - z2);
-    return { sx: w / 2 + px + x1 * R * zoom * pp, sy: h / 2 + py + y1 * R * zoom * pp, z2 };
-  }
-  let bLast = 0;
-  const portal = document.getElementById("brainPortal");
-  function frame(now) {
-    if (document.hidden || !portal.classList.contains("open")) { bLast = 0; requestAnimationFrame(frame); return; }
-    const dt = Math.min((now - (bLast || now)) / 1000 || .016, .05); bLast = now;
-    t += dt; ctx.clearRect(0, 0, w, h);
-    zoom += (tz - zoom) * Math.min(1, dt * 9);
-    if (!held) { rotY += vY + .003; rotX = Math.max(-1.3, Math.min(1.3, rotX + vX)); vX *= .93; vY *= .93; }
-        const cx = Math.cos(rotX), sx = Math.sin(rotX), cy = Math.cos(rotY), sy = Math.sin(rotY);
-    const pp2 = pulses.map(pu => ({ P: proj(pu.x, pu.y, pu.z, cx, sx, cy, sy), k: Math.exp(-pu.t * 1.2) }));
-    for (const p of ps) {
-      const bx = p.x0 + Math.sin(t * .3 + p.ph) * .01, by = p.y0 + Math.cos(t * .26 + p.ph * 1.2) * .01;
-      const pr = proj(bx, by, p.z0, cx, sx, cy, sy);
-      let glow = 0;
-      for (const q of pp2) { const dx = pr.sx - q.P.sx, dy = pr.sy - q.P.sy, d2 = dx * dx + dy * dy; if (d2 < 9000) glow = Math.max(glow, Math.exp(-d2 / 2200) * q.k); }
-      p.light += (glow - p.light) * .15;
-      const depth = (pr.z2 + 1) / 2;
-      let hf = (p.x0 + p.y0 + p.z0) * .3 + t * .04; hf -= Math.floor(hf);
-      ctx.fillStyle = TBL[(hf * 96) | 0];
-      ctx.globalAlpha = Math.min(1, p.al * (.45 + depth * .55) + p.light * .9);
-      const r = p.s * (.5 + depth * .9) * (1 + p.light * .7);
-      if (r < 1.7) ctx.fillRect(pr.sx - r, pr.sy - r, r * 2, r * 2); else { ctx.beginPath(); ctx.arc(pr.sx, pr.sy, r, 0, TAU); ctx.fill(); }
-    }
-    ctx.globalAlpha = 1;
-    for (const pu of pulses) pu.t += dt; pulses = pulses.filter(pu => pu.t < 2.2);
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-  return { pulse, rotate, hold, pan, setZoom, getZoom, reset };
-})();
-
-const BrainView = (function () {
-  const stage = document.getElementById("bstage"); if (!stage) return { reset() {} };
-  let lx = 0, ly = 0, pts = new Map(), pinchD = 0, pinchZ = 1, mx = 0, my = 0, lastTap = 0, moved = 0;
-  const two = () => { const v = [...pts.values()]; return { d: Math.hypot(v[0].clientX - v[1].clientX, v[0].clientY - v[1].clientY), x: (v[0].clientX + v[1].clientX) / 2, y: (v[0].clientY + v[1].clientY) / 2 }; };
-  stage.addEventListener("pointerdown", e => {
-    pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); BrainField.hold(true);
-    if (pts.size === 1) { lx = e.clientX; ly = e.clientY; moved = 0; }
-    if (pts.size === 2) { const g = two(); pinchD = g.d; pinchZ = BrainField.getZoom(); mx = g.x; my = g.y; }
-  });
-  stage.addEventListener("pointermove", e => {
-    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
-    if (pts.size === 2) { const g = two(); if (pinchD) BrainField.setZoom(pinchZ * (g.d / pinchD)); BrainField.pan(g.x - mx, g.y - my); mx = g.x; my = g.y; return; }
-    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-    BrainField.rotate(dx * .008, dy * .008);
-  });
-  function up(e) {
-    if (pts.size === 1 && moved < 8) { const n = Date.now(); if (n - lastTap < 320) BrainField.reset(); lastTap = n; }
-    pts.delete(e.pointerId); pinchD = 0; if (!pts.size) BrainField.hold(false);
-  }
-  stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
-  stage.addEventListener("wheel", e => { e.preventDefault(); BrainField.setZoom(BrainField.getZoom() * (e.deltaY < 0 ? 1.12 : .89)); }, { passive: false });
-  return { reset: () => BrainField.reset() };
-})();
-
-/* =====================================================================
-   Rendering
-   ===================================================================== */
 const EXT = { html: "html", svg: "svg", json: "json", markdown: "md", md: "md", csv: "csv", text: "txt", txt: "txt" };
 function codeBlock(lang, code) {
   const c = el("div", "code"), bar = el("div", "bar"), pre = el("pre");
@@ -2148,8 +1979,7 @@ window.dummyHeard = function (text, ts) {
 };
 window.dummyNotifReply = async function (t) {
   await whenBooted();
-  viaNotif = true;
-  try { await send(String(t)); } catch (e) {} finally { setTimeout(() => { viaNotif = false; }, 1500); }
+  await send(String(t), "notif");
 };
 try { if (window.DummyApp && DummyApp.takeTurns) setTimeout(() => { for (const [q, a] of JSON.parse(DummyApp.takeTurns() || "[]")) state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); }, 3000); } catch (e) {}
 window.dummyNativeTurn = function (q, a) { try { state.history.push({ role: "user", content: q, t: Date.now() - 1 }, { role: "assistant", content: a, t: Date.now() }); Energy.add(1800, QUICK_MODEL); saveHist(); updateLearn(); } catch (e) {} };
@@ -2221,31 +2051,14 @@ function autoBackup() {
 window.dummyRestore = async function (text) { await importHer({ text: async () => text }); };
 function renderChat() {
   $("#bubbleLog").replaceChildren();
-  state.history.slice(-2).forEach(m => addBubble(m, false));
+  state.history.filter(m => !m.ch).slice(-2).forEach(m => addBubble(m, false));
   updateLearn();
 }
 function unlearned() { return state.history.filter(m => m.t > state.learnedAt); }
 function updateLearn() { const n = unlearned().length, b = $("#learnN"); b.hidden = n < 2; b.textContent = n; }
 
 function lastThought() { const w = state.history.filter(m => m.role === "assistant" && m.thought && !m.thought.error); if (w.length) return w[w.length - 1].thought; try { return JSON.parse(localStorage.getItem("dummy:thought") || "null"); } catch (e) { return null; } }
-function renderBrainPortal() {
-  renderVault();
-  const lt = lastThought(), sel = lt ? { thought: lt } : null;
-  $("#brainEyebrow").textContent = sel ? "Her latest thought" : "Nothing yet — talk to her and watch her think here.";
-  clearInterval(brainCycle); const pts = $("#bthoughtPts"); pts.replaceChildren();
-  if (sel && sel.thought && !sel.thought.error) {
-    const t = sel.thought, rows = [["READ", t.read], ["SENSE", t.sense], ["RECALL", t.recall], ["PLAN", t.plan], ["DOUBT", t.doubt], ["INNER", t.inner]].filter(r => r[1]);
-    if (rows.length) {
-      let i = 0;
-      const pop = () => {
-        pts.replaceChildren(); const [k, v] = rows[i % rows.length]; i++;
-        const chip = el("div", "bpop"); chip.style.left = (20 + Math.random() * 60) + "%"; chip.style.top = (18 + Math.random() * 64) + "%";
-        chip.append(el("b", null, k), el("span", null, String(v))); pts.append(chip); BrainField.pulse();
-      };
-      pop(); brainCycle = setInterval(pop, 3200);
-    }
-  }
-}
+function renderBrainPortal() {}
 function buildDials() {
   const box = $("#dials"); box.replaceChildren();
   for (const d of DIALS) {
@@ -2256,56 +2069,7 @@ function buildDials() {
     w.append(l, r); box.append(w);
   }
 }
-function renderVault() {
-  const box = $("#brainMem"); if (!box) return; box.replaceChildren();
-  const sec = n => { const x = document.createElement("section"); x.className = n; box.append(x); return x; };
-  // THINKING: her latest thought, step by step
-  const th = sec("think"), t = lastThought();
-  th.append(el("p", "eyebrow", "How she just thought"));
-  if (t) { const c = el("div", "card"); for (const [k, v] of [["Read", t.read], ["Why he said it", t.why], ["How he said it", t.how], ["Sense", t.sense], ["Recall", t.recall], ["Plan", t.plan], ["Doubt", t.doubt], ["Inside", t.inner]]) if (v) { const p = el("p", null, v); p.prepend(el("b", null, k + ": ")); c.append(p); } th.append(c); }
-  else th.append(el("p", "hint", "Nothing yet. Talk to her and watch her think here."));
-  // LIBRARY
-  const lib = sec("lib");
-  if (state.profile) { lib.append(el("p", "eyebrow", "Who he is, in her words")); const pc = el("div", "card"); pc.append(el("p", null, state.profile)); lib.append(pc); }
-  lib.append(el("p", "eyebrow", "Her library: what she keeps, when, and why"));
-  if (!state.facts.length) lib.append(el("p", "hint", "Empty. She files what matters as you talk."));
-  const shelves = {}; for (const f of state.facts) (shelves[f.topic || "Other"] = shelves[f.topic || "Other"] || []).push(f);
-  for (const name of Object.keys(shelves).sort()) {
-    const d = el("details", "shelf"), sm = el("summary", null, name + " (" + shelves[name].length + ")"); d.append(sm);
-    for (const f of shelves[name]) { const c = el("div", "card"), p = el("p", null, f.fact); p.append(el("small", null, [f.when || f.date || "", f.why ? "why: " + f.why : "", f.how ? "how: " + f.how : ""].filter(Boolean).join(" · "))); const b = el("button", null, "Forget"); b.type = "button"; b.onclick = () => forget(f.id); c.append(p, b); d.append(c); }
-    lib.append(d);
-  }
-  // DIARY
-  const di = sec("diary"); di.append(el("p", "eyebrow", "Her diary"));
-  if (!state.diary.length) di.append(el("p", "hint", "Empty. It writes itself as you talk."));
-  for (const d of state.diary.slice(0, 12)) { const c = el("div", "card"), p = el("p", null, d.text); p.append(el("small", null, fmt(d.ts) + (d.mins != null ? " · " + d.mins + " min" : ""))); c.append(p); di.append(c); }
-  // LESSONS: her own mistakes, kept so she grows
-  const ls = sec("lessons"); ls.append(el("p", "eyebrow", "What she learnt from her own mistakes"));
-  if (!state.lessons.length) ls.append(el("p", "hint", "Nothing yet. When you correct her, she notes it here and does better."));
-  state.lessons.forEach((l, i) => { const c = el("div", "card"), p = el("p", null, l), b = el("button", null, "Forget"); b.type = "button"; b.onclick = async () => { state.lessons.splice(i, 1); await saveCfg(); renderVault(); }; c.append(p, b); ls.append(c); });
-  // HOW SHE WORKS
-  const hw = sec("how"); hw.append(el("p", "eyebrow", "How her brain works"));
-  const steps = [
-    ["1. She hears", "Her ears write down every word you say. Nothing is skipped, even when you cut her off."],
-    ["2. She asks why, when, how", "Why you said it, when (and what came before), and how: a question, an order, a joke, a vent."],
-    ["3. She recalls", "She picks the notes from her library that matter for this moment, with when and why she saved them."],
-    ["4. She feels", "Her feelings move only for a real reason. A plain question never makes her angry."],
-    ["5. She answers and acts", "The phone does calls, reminders and apps first. She only says what really happened."],
-    ["6. She learns", "Every few chats she writes notes, a diary page, and private lessons about her own mistakes."]
-  ];
-  for (const [k, v] of steps) { const c = el("div", "card"), p = el("p", null, v); p.prepend(el("b", null, k + ": ")); c.append(p); hw.append(c); }
-  const st = el("div", "card"); st.append(el("p", null, state.facts.length + " notes · " + state.diary.length + " diary pages · " + state.lessons.length + " lessons · energy " + Energy.real() + "%")); hw.append(st);
-}
-const BRAIN_TABS = [["think", "Thinking"], ["lib", "Library"], ["diary", "Diary"], ["lessons", "Lessons"], ["how", "How"]];
-(function buildBrainTabs() {
-  const bar = $("#brainTabs"), sheet = $("#brainMem"); if (!bar || !sheet) return;
-  BRAIN_TABS.forEach(([k, label]) => {
-    const b = el("button", null, label); b.type = "button"; b.dataset.k = k;
-    b.onclick = () => { const same = sheet.classList.contains("show") && sheet.dataset.sec === k; if (same) { sheet.classList.remove("show"); b.classList.remove("on"); return; } sheet.dataset.sec = k; sheet.classList.add("show"); bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); sheet.scrollTop = 0; };
-    bar.append(b);
-  });
-  $("#bstage").addEventListener("click", () => { sheet.classList.remove("show"); bar.querySelectorAll("button").forEach(x => x.classList.remove("on")); });
-})();
+function renderVault() {}
 /* the Persona window: who she is and what she really does, never her instruction text */
 function renderPersona() {
   const sp = $("#pSpeak"); if (!sp) return; sp.replaceChildren();
@@ -2427,21 +2191,6 @@ async function demoSend(text) {
 }
 // a cut-off sentence ("tell me about") gets a quick question back, no thinking, no web, no guessing
 const HANG = /\b(about|the|a|an|and|or|but|to|of|in|on|at|for|with|from|by|which|who|whose|my|your|his|her|their|our|some|any|if|because|than|like|is|are|was|were|into|over|between|through)$/i;
-function isFragment(t) {
-  const s = String(t || "").trim().replace(/[.!…]+$/, "");
-  if (!s || /\?$/.test(s)) return false;
-  const n = s.split(/\s+/).length;
-  if (HANG.test(s)) return true;
-  if (n <= 3 && /^(tell|show|give|ask|help|remind|explain|what about|how about)( me)?$/i.test(s)) return true;
-  return false;
-}
-async function askBack() {
-  const reply = ["About what?", "Go on, about what?", "I'm listening. About what?"][Math.floor(Math.random() * 3)];
-  const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
-  const am = { role: "assistant", content: reply, t: Date.now() }; state.history.push(am);
-  rich(bubble, reply); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); replyOut(reply);
-  earDone(false); await saveHist();
-}
 /* =====================================================================
    Phone powers: reminders, calls, apps, torch, volume, brief, check-ins
    ===================================================================== */
@@ -2595,17 +2344,21 @@ const cap1 = s => { s = String(s || ""); return s ? s[0].toUpperCase() + s.slice
 function notifyOrSpeak(text) {
   const clean = String(text || "").replace(/\([^)]*\)|\{[^}]*\}|\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim(); if (!clean) return;
   // a call speaks; a voice talk in the last minute speaks; with the app open it is only a chat bubble (no notification, no voice); the notification is only for when he is away
-  if (window.__inCall || Date.now() - (window.__voiceTurn || 0) < 60000) { herSay(text); return "voice"; }
+  if (window.__inCall) { (window.__later = window.__later || []).push(String(text)); return "later"; }      // nothing from notifications reaches a live call
+  if (Date.now() - (window.__voiceTurn || 0) < 60000) { herSay(text); return "voice"; }
   if (!document.hidden && document.visibilityState === "visible") { herSay(text, { speak: false }); return "chat"; }
-  try { state.history.push({ role: "assistant", content: clean, t: Date.now() }); saveHist(); } catch (e) {}
+  try { state.history.push({ role: "assistant", content: clean, t: Date.now(), ch: "notif" }); saveHist(); } catch (e) {}
   try { if (window.DummyApp && DummyApp.chatNotify) DummyApp.chatNotify(clean.slice(0, 600)); } catch (e) {}
   return "text";
 }
+const chan = () => window.__inCall ? "call" : viaNotif ? "notif" : "";
+function offchat() { const l = $("#bubbleLog").lastElementChild; if (l) l.classList.add("offchat"); }
 function herSay(text, o) {
   o = o || {};
   const bubble = el("div", "msg static"); $("#bubbleLog").append(bubble); trimLog();
-  const am = { role: "assistant", content: text, t: Date.now() };
+  const am = { role: "assistant", content: text, t: Date.now(), ch: chan() };
   if (o.keep !== false) state.history.push(am);
+  if (am.ch) bubble.classList.add("offchat");
   if (o.speak === false) rich(bubble, text); else showSpoken(bubble, text);
   wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, text); pulseBar();
   if (o.speak === false) floatReply(text); else replyOut(text);
@@ -2797,8 +2550,8 @@ function scheduleBrief() {
 
 /* ---- calls from the phone side ---- */
 function phWhenFree(fn, tries) { if (!busy || (tries || 0) > 25) fn(); else setTimeout(() => phWhenFree(fn, (tries || 0) + 1), 1500); }
-window.dummyAlert = function (text) { Act.add("alert: " + String(text).slice(0, 80)); if (earWaiting) phWhenFree(() => herSay(String(text))); };   // resting: the notification is enough
-window.dummyNotif = function (line) { if (earWaiting) phWhenFree(() => herSay(String(line), { keep: false })); };
+window.dummyAlert = function (text) { Act.add("alert: " + String(text).slice(0, 80)); };   // the notification is enough: never spoken
+window.dummyNotif = function () {};
 window.dummyAnswered = async function (reason) {
   await whenBooted();
   try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
@@ -2971,7 +2724,7 @@ async function localCommand(raw) {
 }
 
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
-function noTags(s) { return String(s || "").replace(/^\s*\[\d{1,2}:\d{2}\]\s*/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
+function noTags(s) { return String(s || "").replace(/^\s*\[\d{1,2}:\d{2}[^\]]*\]\s*/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
 function takeActions(reply) {
   const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music|place|clearplaces|automate|stopauto|calendar)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 3) };
@@ -3091,7 +2844,7 @@ const Pulse = {
     this.timer = setTimeout(() => { if (Date.now() >= +phGet("dummy:pulseNext", "0")) { this.plan(); this.run().catch(() => {}); } this.start(); }, wait);
   },
   async run() {
-    if (!this.on() || busy) return;
+    if (!this.on() || busy || window.__inCall) return;
     const hr = new Date().getHours(); if (hr >= 23 || hr < 7) return;
     if (ordered(/(don'?t|do not|never|stop|no more|quit).*\b(bother\w*|disturb\w*|interrupt\w*|messag\w*|text\w*|notif\w*|reach\w* out|check\w* (in|on))\b/i)) return;       // he is asleep or should be
     const day = new Date().toISOString().slice(0, 10), [d, n] = phGet("dummy:pulseDay", "x:0").split(":");
@@ -3111,7 +2864,7 @@ const Pulse = {
     const todo = out && String(out.do || "none").toLowerCase(), say = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!say || busy || (todo !== "notify" && todo !== "ring") || (!coming && /remind|alarm/i.test(say))) { Act.add("thought about reaching out, stayed quiet"); return; }
     if (todo === "ring" && ordered(/(don'?t|do not|never|stop|no more|quit).*\b(call\w*|ring\w*|phon\w*)\b/i)) { Act.add("he said no calls: stayed quiet"); return; }
-    if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now() }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
+    if (todo === "ring") { state.history.push({ role: "assistant", content: say, t: Date.now(), ch: "call" }); saveHist(); DummyApp.ring(say); Act.add("surprise call: " + say.slice(0, 60)); }
     else { notifyOrSpeak(say); Act.add("surprise message: " + say.slice(0, 60)); }
   }
 };
@@ -3237,7 +2990,7 @@ window.addEventListener("focus", () => { try { renderPowers(); } catch (e) {} })
 
 const nWordsOf = m => turnText(m).trim().split(/\s+/).length;
 async function send(text) {
-  window.__textTurn = !window.__inCall && Date.now() - (window.__voiceTurn || 0) > 3000;   // typed = text answer; his voice = voice answer
+  window.__textTurn = !window.__inCall && (window.__turnVoice === undefined ? Date.now() - (window.__voiceTurn || 0) > 3000 : !window.__turnVoice);   // typed = text answer; his voice = voice answer
   Wait.start(); Hum.arm(text);
   noteOrder(text);
   if (busy || (!text.trim() && !picked)) return;
@@ -3253,8 +3006,8 @@ async function send(text) {
     else { images = f.blob; llm = shown + "\n(The image is attached.)"; }
   }
   if (replyTo) { llm = '(Replying to this earlier message: "' + replyTo + '")\n' + (llm || shown); clearReply(); }
-  const um = { role: "user", content: shown, t: Date.now() }; if (llm) um.llm = llm;
-  state.history.push(um); addBubble(um, true); updateLearn();
+  const um = { role: "user", content: shown, t: Date.now(), ch: chan() }; if (llm) um.llm = llm;
+  state.history.push(um); addBubble(um, true); if (um.ch) offchat(); updateLearn();
   if (!f && SLEEP.test(text)) { const ix = state.history.indexOf(um); if (ix >= 0) state.history.splice(ix, 1); earDone(true); await saveHist(); await endChat(); return; }
   if (!f) {
     let lc = null; try { lc = await localCommand(text); } catch (e) { lc = null; }
@@ -3268,7 +3021,7 @@ async function send(text) {
   }
   busy = true; busySince = Date.now(); $("#send").disabled = true; Orb.set("thinking");
   const bubble = el("div", "msg typing"), stageEl = el("span", null, "reading…");
-  bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog();
+  bubble.append(el("i"), el("i"), el("i"), stageEl); $("#bubbleLog").append(bubble); trimLog(); if (um.ch) bubble.classList.add("offchat");
   ctl = new AbortController();
   let th = null, reply = null, started = false, failMsg = "";
   try {
@@ -3286,7 +3039,7 @@ async function send(text) {
     }
     stageEl.textContent = "writing…";
     const brainNote = webNote + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
-    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + "] " : "") + turnText(m) }));
+    const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : "") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as Buddy, with just your next message.",
       turns, tier: (simple && state.tier !== "complex" && nWords <= 8) ? "quick" : state.tier, signal: ctl.signal, images, extra: (state.tier !== "complex" && nWords <= 20) ? { reasoning_effort: "low" } : undefined,
@@ -3314,8 +3067,9 @@ async function send(text) {
   }
   if (reply && reply.trim()) {
     if (th && !th.error) { try { localStorage.setItem("dummy:thought", JSON.stringify(th)); } catch (x) {} }
-    const am = { role: "assistant", content: reply, t: Date.now(), thought: th }; state.history.push(am); state.pick = null; try { if (window.__capsMark) { localStorage.setItem("dummy:capseen", String(window.__capsMark)); window.__capsMark = 0; } window.dummyAfterReply && window.dummyAfterReply(reply); } catch (e) {}
+    const am = { role: "assistant", content: reply, t: Date.now(), thought: th, ch: um.ch }; state.history.push(am); state.pick = null; try { if (window.__capsMark) { localStorage.setItem("dummy:capseen", String(window.__capsMark)); window.__capsMark = 0; } window.dummyAfterReply && window.dummyAfterReply(reply); } catch (e) {}
     if (Sub.on && Sub.bub === bubble) Sub.set(reply); else { bubble.className = "msg static"; rich(bubble, reply); }
+    if (am.ch) bubble.classList.add("offchat");
     thoughtBtn(bubble, am); wireBubble(bubble, am); swipeAway(bubble); autoVanish(bubble, reply); pulseBar(); floatReply(reply); Say.finish(reply);
   } else { try { Sub.on = false; Sub.stop(); } catch (e) {} bubble.remove(); if (Say.began) hush(); else if (failMsg) speakOut("Sorry. " + failMsg); }
   busy = false; ctl = null; $("#send").disabled = false; settle(); updateLearn(); earDone(false);
@@ -3383,10 +3137,6 @@ function herJson() {
     facts: state.facts.map(f => ({ fact: f.fact, date: f.date, topic: f.topic, drawer: f.drawer, keep: f.keep, why: f.why, how: f.how, when: f.when })), diary: state.diary.map(d => ({ text: d.text, ts: d.ts, mins: d.mins })), energy: Energy.snapshot() }, null, 1);
 }
 function vmsg(t) { const e = $("#vaultMsg"); if (e) e.textContent = t; else note(t); }
-async function exportHer() {
-  const data = herJson();
-  try { await saveFile("dummy-her.json", data); vmsg("Exported."); } catch (e) { vmsg(e && e.code === "declined" ? "Cancelled." : "Could not save the file here."); }
-}
 async function importHer(file) {
   try {
     const j = JSON.parse(await file.text()); if (!j || j.app !== "dummy" || !j.cfg) throw 0;
@@ -3496,160 +3246,7 @@ async function boot() {
 }
 boot().finally(() => { window.__booted = true; (window.__bootQ || []).splice(0).forEach(f => { try { f(); } catch (e) {} }); });
 </script>
-<script type="application/octet-stream" id="srcpack"></script>
-<script>
-/* =====================================================================
-   CODE ROOM. Her own code, judged. Red = proven or confirmed twice. Amber = the judge is not sure.
-   Green = checked, nothing found. Grey = not checked. Never paint unchecked code green.
-   ===================================================================== */
-const Code = (function () {
-  const KEY = "dummy:codecheck", CHUNK = 6500;
-  // strong models only: a weak judge invents faults
-  const JUDGES = { groq: "openai/gpt-oss-120b", nvidia: "openai/gpt-oss-120b", cloudflare: "@cf/openai/gpt-oss-120b", openrouter: "openai/gpt-oss-120b:free", zai: "glm-4.7-flash", gemini: "gemini-flash-lite-latest" };
-  let files = null, parts = [], cur = null, busyNow = false, facts = [];
-  const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } };
-  const save = (h, r) => { const a = saved(); a[h] = r; try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} };
-  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + "." + s.length; };
-  const crashes = () => { try { return JSON.parse(localStorage.getItem("dummy:errors") || "[]"); } catch (e) { return []; } };
 
-  async function read(name) {
-    try { const r = await fetch(name); if (r.ok || r.status === 0) return await r.text(); } catch (e) {}
-    return new Promise(res => { const x = new XMLHttpRequest(); x.open("GET", name); x.onload = () => res(x.responseText || ""); x.onerror = () => res(""); x.send(); });
-  }
-  async function unpack() {
-    const b64 = (document.getElementById("srcpack") || {}).textContent || "";
-    if (!b64 || typeof DecompressionStream === "undefined") return {};
-    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-    return JSON.parse(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
-  }
-  function split(file, text) {
-    const lines = text.split("\n"), out = []; let from = 0, size = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const n = lines[i].length + 1;
-      if (i > from && (size + n > CHUNK || (size > CHUNK * .75 && /^\S/.test(lines[i])))) { out.push({ file, from, lines: lines.slice(from, i) }); from = i; size = 0; }
-      size += n;
-    }
-    out.push({ file, from, lines: lines.slice(from) });
-    out.forEach(p => { p.h = hash(file + "\n" + p.lines.join("\n")); });
-    return out;
-  }
-  // facts a machine can prove, no AI involved
-  function prove(file, text) {
-    const found = [], lineAt = i => text.slice(0, i).split("\n").length, blank = s => s.replace(/[^\n]/g, "");
-    if (!/\.html$/.test(file)) return found;
-    for (const m of text.matchAll(/^<script>\n([\s\S]*?)^<\/script>/gm)) { try { new Function(m[1]); } catch (e) { if (e instanceof SyntaxError) found.push({ file, line: lineAt(m.index), what: "Broken script: " + e.message }); } }
-    for (const m of text.matchAll(/^<style>([\s\S]*?)<\/style>/gm)) {
-      const css = m[1].replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"\n]*"|'[^'\n]*'/g, "");
-      if (css.split("{").length !== css.split("}").length) found.push({ file, line: lineAt(m.index), what: "A { or } is missing in this style block, so styles after it are lost" });
-    }
-    const markup = text.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, blank), seen = new Set();
-    for (const m of markup.matchAll(/\sid="([^"]+)"/g)) { if (seen.has(m[1])) found.push({ file, line: markup.slice(0, m.index).split("\n").length, what: 'Two things share the id "' + m[1] + '"' }); seen.add(m[1]); }
-    return found;
-  }
-  async function load() {
-    if (files) return;
-    const page = (await read("index.html")).replace(/(id="srcpack">)[^<]*(<\/script>)/, "$1$2");
-    const all = { "index.html": page, "orb.html": await read("orb.html"), ...(await unpack()) };
-    for (const k of Object.keys(all)) if (!all[k]) delete all[k];
-    files = all; parts = []; facts = [];
-    for (const [f, t] of Object.entries(files)) { parts.push(...split(f, t)); facts.push(...prove(f, t)); }
-  }
-  // line number (in the whole file) -> {c: "red" | "amber", notes: []}
-  function marks(p) {
-    const m = {}, add = (line, c, note) => { if (line <= p.from || line > p.from + p.lines.length) return; const x = m[line] || (m[line] = { c, notes: [] }); if (c === "red") x.c = "red"; x.notes.push(note); };
-    for (const f of facts) if (f.file === p.file) add(f.line, "red", "Proven: " + f.what);
-    for (const e of crashes()) if (e.f === p.file) add(e.l, "red", "Crashed here on this device (build " + e.b + "): " + e.m);
-    const r = saved()[p.h];
-    if (r) { for (const x of r.red) add(p.from + x.i + 1, "red", x.why); for (const x of r.amber) add(p.from + x.i + 1, "amber", x.why); }
-    return m;
-  }
-  function state(p) {
-    const v = Object.values(marks(p));
-    if (v.some(x => x.c === "red")) return "red";
-    if (v.length) return "amber";
-    return saved()[p.h] ? "green" : "grey";
-  }
-
-  async function ask(system, user) {
-    const rows = GroqMind.rows(); if (!rows.length) throw { message: "Add a key in Settings first." };
-    const order = Object.keys(JUDGES); let last = null;
-    const list = rows.map((row, i) => ({ row, i })).sort((a, b) => order.indexOf(a.row.p) - order.indexOf(b.row.p));
-    for (const { row, i } of list) {
-      const model = JUDGES[row.p]; if (!model) continue;
-      try {
-        const out = await GroqMind.once(row, Energy.rid(row.p, model, i), model, [{ role: "system", content: system }, { role: "user", content: user }], "complex", null, null, { temperature: 0.1, reasoning_effort: "high", max_completion_tokens: 4000, max_tokens: 4000 });
-        const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
-        return { j, model };
-      } catch (e) { last = e; }
-    }
-    throw { message: last && last.code === "rate_limited" ? "The judges are out of free energy for now. Try again in a minute, or tomorrow." : "No judge could answer: " + String((last && (last.message || last.code)) || last).slice(0, 160) };
-  }
-  async function judge(p) {
-    const code = p.lines.map((l, i) => (i + 1) + "| " + l).join("\n");
-    const about = "This is one part of the file " + p.file + " from an Android assistant app (a WebView page plus Kotlin). Names you cannot see are defined in other parts: never report them as missing.";
-    const one = await ask("You are a very experienced, strict and fair code reviewer. " + about + " Report only real bugs that make the app behave wrongly. No style, no wishes, no guesses. An empty list is a good answer. Reply with JSON only: {\"problems\":[{\"line\":number,\"quote\":\"exact text copied from that line\",\"what\":\"what goes wrong, in simple English, with the concrete case\",\"fix\":\"how to fix it, one sentence\"}]}", code);
-    if (!Array.isArray(one.j.problems)) throw { message: "The judge's answer could not be read. Tap again." };
-    // proof step: the quoted text must really be on that line, or the claim is thrown away
-    const flat = s => String(s).replace(/\s+/g, "");
-    const claims = [];
-    for (const x of one.j.problems.slice(0, 12)) {
-      const q = flat(x.quote || ""), at = (+x.line || 0) - 1; if (q.length < 5) continue;
-      const i = [0, -1, 1, -2, 2, -3, 3].map(d => at + d).find(k => p.lines[k] !== undefined && flat(p.lines[k]).includes(q));
-      if (i !== undefined) claims.push({ i, why: String(x.what) + (x.fix ? " Fix: " + x.fix : "") });
-    }
-    const result = { m: one.model, red: [], amber: [], at: Date.now() };
-    if (claims.length) {
-      const two = await ask("You are a second reviewer. Another reviewer claims these bugs. Try hard to prove each claim wrong using the code. " + about + " Verdict \"real\" only if you are sure from the code shown, \"unsure\" if it depends on code you cannot see, \"false\" if wrong. Reply with JSON only: {\"verdicts\":[{\"n\":number,\"verdict\":\"real|unsure|false\"}]}", code + "\n\nCLAIMS:\n" + claims.map((c, n) => n + ". line " + (c.i + 1) + ": " + c.why).join("\n"));
-      claims.forEach((c, n) => { const v = (two.j.verdicts || []).find(x => +x.n === n); if (v && v.verdict === "real") result.red.push(c); else if (!v || v.verdict !== "false") result.amber.push(c); });
-    }
-    save(p.h, result);
-  }
-
-  function report() {
-    const out = [];
-    for (const p of parts) for (const [line, x] of Object.entries(marks(p))) for (const n of x.notes) out.push((x.c === "red" ? "RED " : "AMBER ") + p.file + ":" + line + " " + n);
-    return out.join("\n") || "No problems found in the parts checked so far.";
-  }
-  const say = t => { $("#codeMsg").textContent = t; };
-  function draw() {
-    const bar = $("#codeList"); bar.replaceChildren();
-    const count = { red: 0, amber: 0, green: 0, grey: 0 };
-    for (const f of Object.keys(files)) {
-      const mine = parts.filter(p => p.file === f), d = el("details", "cfile"), s = el("summary", null, f);
-      d.open = !!(cur && cur.file === f);
-      const row = el("div", "cparts");
-      mine.forEach(p => { const st = state(p); count[st]++; const b = el("button", "cpart " + st + (p === cur ? " on" : ""), (p.from + 1) + "–" + (p.from + p.lines.length)); b.type = "button"; b.onclick = () => { cur = p; draw(); }; row.append(b); });
-      const worst = ["red", "amber", "grey", "green"].find(c => mine.some(p => state(p) === c));
-      s.prepend(el("i", "cdot " + worst)); d.append(s, row); bar.append(d);
-    }
-    $("#codeSum").textContent = count.red + " red · " + count.amber + " amber · " + count.green + " green · " + count.grey + " not checked";
-    const view = $("#codeView"); view.replaceChildren(); $("#codeOne").hidden = !cur;
-    if (!cur) return;
-    const m = marks(cur), checked = !!saved()[cur.h];
-    cur.lines.forEach((l, i) => {
-      const n = cur.from + i + 1, x = m[n], row = el("div", "cl " + (x ? x.c : checked ? "green" : "grey"));
-      row.append(el("b", null, String(n)), el("code", null, l || " "));
-      if (x) { const why = el("div", "cwhy", x.notes.join("\n\n")); row.append(why); }
-      view.append(row);
-    });
-    if (checked) say("Judged by " + saved()[cur.h].m + ". Green means nothing was found, not a promise."); else say(cur.file + " lines " + (cur.from + 1) + "–" + (cur.from + cur.lines.length) + ": not checked yet.");
-  }
-  async function run(p) {
-    if (busyNow || !p) return; busyNow = true; cur = p; draw(); say("Judging… this can take a minute.");
-    try { await judge(p); draw(); } catch (e) { say((e && e.message) || "The check failed."); }
-    busyNow = false;
-  }
-  async function open() {
-    say("Reading her code…");
-    try { await load(); draw(); if (!cur) say("Tap a file, then a part. Code on the phone side (.kt) is the newest version, which can be newer than your installed app."); }
-    catch (e) { say("Could not read the code: " + (e && e.message || e)); }
-  }
-  $("#codeOne").onclick = () => run(cur);
-  $("#codeNext").onclick = () => run(parts.find(p => !saved()[p.h] && Object.keys(marks(p)).length) || parts.find(p => !saved()[p.h]));
-  $("#codeCopy").onclick = async () => { const t = report(); try { await navigator.clipboard.writeText(t); say("Copied. Paste it to Claude."); } catch (e) { const a = $("#codeOut"); a.hidden = false; a.value = t; a.select(); say("Hold the text below and copy it."); } };
-  return { open, judge, load, report, state, parts: () => parts };
-})();
-</script>
 <script>
 (function () {
   const label = document.getElementById("modeLabel"), bar = document.getElementById("proc"), steps = bar.children;
@@ -3702,9 +3299,6 @@ document.querySelectorAll(".win").forEach(w => {
   const p = Pager(b, bar => b.parentNode.insertBefore(bar, b.nextSibling)); pagers.push(p);
   new MutationObserver(() => { if (w.classList.contains("open")) { p.reset(); setTimeout(p.lay, 450); } }).observe(w, { attributes: true, attributeFilter: ["class"] });
 });
-const brainSheet = document.getElementById("brainMem"), bPortal = document.getElementById("brainPortal");
-const bPager = Pager(brainSheet, bar => bPortal.appendChild(bar));
-new MutationObserver(() => bPager.reset()).observe(brainSheet, { attributes: true, attributeFilter: ["data-sec", "class"] });
 
 /* ---------- stats she really keeps ---------- */
 const Stats = {
@@ -3736,9 +3330,6 @@ const Live = {
   }
 };
 window.Live = Live;
-const liveBox = document.createElement("div"); liveBox.id = "liveTh"; bPortal.insertBefore(liveBox, bPortal.firstChild);
-const cvs = document.createElement("canvas"); cvs.id = "b3d"; bPortal.insertBefore(cvs, bPortal.firstChild);
-
 /* hooks: the real things she does */
 const _think = window.think; if (_think) window.think = async function () { Stats.inc("thoughts"); Live.push("read", "thinking about what you said…"); const t = await _think.apply(this, arguments); try { if (t && typeof t === "object" && !t.error) Live.thought(t); } catch (e) {} return t; };
 const _send = window.send; if (_send) window.send = function (t) { try { if (t && String(t).trim()) Live.push("read", "hearing: " + String(t).slice(0, 90)); } catch (e) {} return _send.apply(this, arguments); };
@@ -3746,74 +3337,7 @@ const _feel = window.applyFeel; if (_feel) window.applyFeel = function (f) { try
 try { const _web = Mind.web; if (_web) Mind.web = function (q) { Stats.inc("searches"); Live.push("web", "looking it up: " + String(q || "").slice(-90)); return _web.apply(this, arguments); }; } catch (e) {}
 try { const _say = Say.say; if (_say) Say.say = function (c) { try { const s = cleanSpeech(c); if (s) Live.push("say", s); } catch (e) {} return _say.apply(this, arguments); }; } catch (e) {}
 
-/* ---------- the 3D brain ---------- */
-const Brain3D = (function () {
-  const ctx = cvs.getContext("2d"); let W = 0, H = 0, dpr = 1, running = false, idleT = 0;
-  const P = [], E = [], glow = [0, 0, 0, 0, 0], reg = ["PLANNING", "FEELING", "SENSES", "MEMORY", "VOICE"];
-  const HIT = { plan: 0, reason: 0, feel: 1, read: 2, web: 2, recall: 3, say: 4 };
-  let yaw = 0.6, pit = 0.15, zoom = 1, auto = true;
-  function add(x, y, z, r) { P.push({ x, y, z, r, sx: 0, sy: 0, d: 0, k: 1 }); }
-  function build() {
-    const N = 1300, ga = 2.39996;
-    for (const s of [-1, 1]) for (let i = 0; i < N; i++) {
-      const uy = 1 - 2 * (i + 0.5) / N, rad = Math.sqrt(1 - uy * uy), th = i * ga, ux = Math.cos(th) * rad, uz = Math.sin(th) * rad;
-      const f = 1 + 0.09 * Math.sin(11 * ux + 4 * uy) * Math.sin(9 * uz + 3 * ux) + 0.06 * Math.sin(17 * uy + 5 * uz) + 0.04 * Math.sin(23 * uz - 6 * ux) + 0.035 * Math.sin(37 * uy + 9 * ux) * Math.sin(31 * uz);
-      const out = Math.max(0, s * ux); let x = s * (0.04 + 0.43 * out * f), y = 0.5 * uy * f, z = 0.78 * uz * f;
-      if (uy < -0.3) y *= 0.78; if (s * ux < 0) x += s * ux * 0.03;
-      const r = uz > 0.35 ? 0 : uy > 0.45 ? 1 : uz < -0.4 ? 2 : 3; add(x, y, z, r);
-    }
-    for (let i = 0; i < 380; i++) { const uy = 1 - 2 * (i + 0.5) / 380, rad = Math.sqrt(1 - uy * uy), th = i * ga, f = 1 + 0.1 * Math.sin(26 * uy); add(0.34 * Math.cos(th) * rad * f, -0.42 + 0.18 * uy, -0.55 + 0.24 * Math.sin(th) * rad * f, 4); }
-    for (let i = 0; i < 90; i++) { const a = i * ga, h = (i % 12) / 12; add(0.08 * Math.cos(a), -0.45 - h * 0.5, -0.28 - h * 0.1 + 0.08 * Math.sin(a), 1); }
-    const group = P.map(p => p.r === 4 ? 4 : p.r === 1 && p.y < -0.5 ? 5 : p.x < 0 ? 6 : 7); const seen = new Set();
-    for (let i = 0; i < P.length; i++) {
-      const best = []; for (let j = 0; j < P.length; j++) { if (i === j || group[i] !== group[j]) continue; const d = (P[i].x - P[j].x) ** 2 + (P[i].y - P[j].y) ** 2 + (P[i].z - P[j].z) ** 2; best.push([d, j]); }
-      best.sort((a, b) => a[0] - b[0]); for (const [, j] of best.slice(0, 2)) { const k = i < j ? i + "-" + j : j + "-" + i; if (!seen.has(k)) { seen.add(k); E.push([i, j]); } }
-    }
-  }
-  build();
-  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = cvs.clientWidth * dpr; H = cvs.clientHeight * dpr; cvs.width = W; cvs.height = H; }
-  function frame() {
-    if (!running) return; requestAnimationFrame(frame);
-    if (cvs.width !== cvs.clientWidth * dpr) size();
-    if (auto) yaw += 0.0035; for (let i = 0; i < 5; i++) glow[i] *= 0.985;
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), s0 = Math.min(W, H) * 0.64 * zoom, f = 3.2;
-    for (const p of P) { const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp, k = f / (f - z2); p.sx = W / 2 + x1 * s0 * k; p.sy = H / 2 - y1 * s0 * k; p.d = z2; p.k = k; }
-    ctx.clearRect(0, 0, W, H); ctx.lineCap = "round";
-    const buckets = [[], [], []]; for (const e of E) { const a = P[e[0]], b = P[e[1]], d = (a.d + b.d) / 2; buckets[d > 0.25 ? 2 : d > -0.2 ? 1 : 0].push(e); }
-    [[0, 0.07], [1, 0.16], [2, 0.34]].forEach(([i, al]) => { ctx.beginPath(); ctx.strokeStyle = "rgba(110,215,245," + al + ")"; ctx.lineWidth = dpr; for (const [a, b] of buckets[i]) { ctx.moveTo(P[a].sx, P[a].sy); ctx.lineTo(P[b].sx, P[b].sy); } ctx.stroke(); });
-    for (let r = 0; r < 5; r++) if (glow[r] > 0.03) {
-      ctx.beginPath(); ctx.strokeStyle = "rgba(190,250,255," + Math.min(1, glow[r] * 0.9) + ")"; ctx.lineWidth = 1.7 * dpr; ctx.shadowColor = "#3fe0ff"; ctx.shadowBlur = 14 * dpr;
-      for (const [a, b] of E) if (P[a].r === r || (r === 1 && P[a].r === 1)) { ctx.moveTo(P[a].sx, P[a].sy); ctx.lineTo(P[b].sx, P[b].sy); } ctx.stroke(); ctx.shadowBlur = 0;
-    }
-    for (const p of P) { const g = glow[p.r] || 0, a = 0.25 + 0.45 * Math.max(0, p.d + 0.7) / 1.4 + g * 0.5, sz = (0.55 + 0.95 * p.k * 0.5 + g * 1.3) * dpr; ctx.fillStyle = g > 0.1 ? "rgba(220,252,255," + Math.min(1, a) + ")" : "rgba(130,225,250," + Math.min(0.9, a) + ")"; ctx.beginPath(); ctx.arc(p.sx, p.sy, sz, 0, 6.3); ctx.fill(); }
-    ctx.font = "600 " + (10 * dpr) + "px Orbitron, monospace"; ctx.textAlign = "center";
-    for (let r = 0; r < 5; r++) { const ps = P.filter(p => p.r === r); if (!ps.length) continue; let x = 0, y = 0, d = 0; for (const p of ps) { x += p.sx; y += p.sy; d += p.d; } x /= ps.length; y /= ps.length; d /= ps.length; if (d < -0.05) continue; ctx.fillStyle = "rgba(210,250,255," + (0.3 + 0.7 * Math.min(1, glow[r] + 0.1)) + ")"; ctx.shadowColor = "#2fc6e8"; ctx.shadowBlur = glow[r] * 12 * dpr; ctx.fillText(reg[r], x, y); ctx.shadowBlur = 0; }
-  }
-  /* touch: one finger turns it, two fingers zoom, no box to hit */
-  const ptr = new Map(); let d0 = 0, z0 = 1;
-  cvs.addEventListener("pointerdown", e => { cvs.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); auto = false; clearTimeout(idleT); if (ptr.size === 2) { const [a, b] = [...ptr.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = zoom; } });
-  cvs.addEventListener("pointermove", e => { const o = ptr.get(e.pointerId); if (!o) return; if (ptr.size === 2) { ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()]; zoom = Math.max(0.4, Math.min(9, z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1))); return; } yaw += (e.clientX - o[0]) * 0.008; pit = Math.max(-1.3, Math.min(1.3, pit + (e.clientY - o[1]) * 0.008)); ptr.set(e.pointerId, [e.clientX, e.clientY]); });
-  const up = e => { ptr.delete(e.pointerId); idleT = setTimeout(() => { auto = true; }, 4000); };
-  cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up);
-  cvs.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(0.4, Math.min(9, zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
-  cvs.addEventListener("dblclick", () => { zoom = 1; yaw = 0.6; pit = 0.15; });
-  const swap = (id, fn) => { const o = document.getElementById(id); if (!o) return; const n = o.cloneNode(true); o.replaceWith(n); n.addEventListener("click", fn); };
-  swap("zIn", () => { zoom = Math.min(9, zoom * 1.3); }); swap("zOut", () => { zoom = Math.max(0.4, zoom / 1.3); }); swap("brainReset", () => { zoom = 1; yaw = 0.6; pit = 0.15; });
-  let iv = 0;
-  new MutationObserver(() => {
-    const on = bPortal.classList.contains("open");
-    if (on && !running) { running = true; size(); Live.draw(); Live.idle(); clearInterval(iv); iv = setInterval(() => Live.idle(), 5000); requestAnimationFrame(frame); }
-    if (!on && running) { running = false; clearInterval(iv); }
-  }).observe(bPortal, { attributes: true, attributeFilter: ["class"] });
-  window.Brain3D = { hit(kind) { const r = HIT[kind]; if (r != null) glow[r] = 1; },
-    ctl(c) {                                                           // she can turn, zoom and stop her own 3D brain
-      c = String(c || "").toLowerCase();
-      if (/stop|pause|freeze|still/.test(c)) auto = false; else if (/spin|turn|rotate|start|resume/.test(c) && !/left|right/.test(c)) auto = true;
-      if (/zoom in|closer|bigger|enlarge/.test(c)) zoom = Math.min(2.6, zoom * 1.3); if (/zoom out|farther|further|smaller|away/.test(c)) zoom = Math.max(0.6, zoom / 1.3);
-      if (/\bleft\b/.test(c)) yaw -= 0.7; if (/\bright\b/.test(c)) yaw += 0.7; if (/\bup\b/.test(c)) pit = Math.max(-1.2, pit - 0.3); if (/\bdown\b/.test(c)) pit = Math.min(1.2, pit + 0.3);
-      if (/reset|home|default/.test(c)) { yaw = 0.6; pit = 0.15; zoom = 1; auto = true; } return true;
-    } }; return window.Brain3D;
-})();
+const Brain3D = { hit() {}, ctl() {} }; window.Brain3D = Brain3D;
 
 /* ---------- the Hub ---------- */
 const hub = document.getElementById("hubPortal"), grid = document.getElementById("hubGrid"), det = document.getElementById("hubDetail"), body = document.getElementById("hubBody");
@@ -3828,6 +3352,34 @@ function place() {
   } catch (e) { return null; }
 }
 const MV = { z: 1, cx: MW / 2, cy: MH / 2 }; window.MV = MV; window.drawMap = () => drawMap();                                  // the view: zoom and the centre, in half-degree squares
+const t0 = () => document.getElementById("hubMapTxt");
+const Tiles = {                                   // OpenStreetMap street tiles: needs data; offline she falls back to the dots
+  cache: new Map(), on: false, lat: 0,
+  get(z, i, j) {
+    const k = z + "/" + i + "/" + j; let im = this.cache.get(k); if (im) return im;
+    im = new Image(); im.referrerPolicy = "strict-origin-when-cross-origin"; im.onload = () => window.drawMap(); im.onerror = () => { im.bad = Date.now(); setTimeout(() => this.cache.delete(k), 15000); };
+    im.src = "https://tile.openstreetmap.org/" + k + ".png"; this.cache.set(k, im);
+    if (this.cache.size > 160) this.cache.delete(this.cache.keys().next().value);
+    return im;
+  },
+  draw(x, W, H, dpr, px, label) {
+    const world = 720 * px, n = Math.log2(world / (256 * dpr)); this.on = false; if (n < 5) return false;
+    const merc = lat => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * world; };
+    const lat = 90 - MV.cy / 2, mx = MV.cx / 720 * world, my = merc(lat), z = Math.min(19, Math.floor(n)), N = 2 ** z, size = world / N, got = [];
+    for (let i = Math.floor((mx - W / 2) / size); i <= Math.floor((mx + W / 2) / size); i++) for (let j = Math.max(0, Math.floor((my - H / 2) / size)); j <= Math.min(N - 1, Math.floor((my + H / 2) / size)); j++) {
+      const im = this.get(z, ((i % N) + N) % N, j); if (im.complete && im.naturalWidth) got.push([im, W / 2 + i * size - mx, H / 2 + j * size - my]);
+    }
+    if (!got.length) return false;
+    this.on = true; this.lat = lat; x.clearRect(0, 0, W, H); for (const [im, a, b] of got) x.drawImage(im, a, b, size + 1, size + 1);
+    const X = col => W / 2 + (col - MV.cx) * px, Y = row => H / 2 + merc(90 - row / 2) - my;
+    try { window.Places && Places.draw(x, X, Y, dpr); } catch (e) {}
+    const p = place(); if (p && isFinite(p.lat)) { x.fillStyle = "#e5232b"; x.strokeStyle = "#fff"; x.lineWidth = 3 * dpr; x.beginPath(); x.arc(X((p.lon + 180) * 2), Y((90 - p.lat) * 2), 7 * dpr, 0, 6.3); x.fill(); x.stroke(); }
+    x.font = 10 * dpr + "px sans-serif"; x.textBaseline = "bottom"; const c = "© OpenStreetMap contributors", w = x.measureText(c).width; x.fillStyle = "rgba(255,255,255,.85)"; x.fillRect(W - w - 8 * dpr, H - 16 * dpr, w + 8 * dpr, 16 * dpr); x.fillStyle = "#222"; x.fillText(c, W - w - 4 * dpr, H - 2 * dpr);
+    if (label) label.textContent = "STREET VIEW · ZOOM " + z;
+    return true;
+  },
+  max(W, H, dpr) { return 256 * dpr * 2 ** 19 / (720 * Math.min(W / MW, H / MH) * 0.97); }
+};
 function drawMap() {
   const c = document.getElementById("hubMap"), box = c.parentNode, dpr = Math.min(2, devicePixelRatio || 1);
   if (c.width !== Math.round(box.clientWidth * dpr) || c.height !== Math.round(box.clientHeight * dpr)) { c.width = box.clientWidth * dpr; c.height = box.clientHeight * dpr; }
@@ -3839,6 +3391,7 @@ function drawMap() {
   const doy = (n - new Date(n.getFullYear(), 0, 0)) / 864e5, dec = -23.44 * Math.cos(2 * Math.PI * (doy + 10) / 365) * Math.PI / 180, sd = Math.sin(dec), cd = Math.cos(dec);
   const sub = -((n.getUTCHours() + n.getUTCMinutes() / 60) - 12) * 15, rad = Math.PI / 180, r0 = Math.max(0, Math.floor(MV.cy - H / 2 / px) - step), r1 = Math.min(MH - 1, Math.ceil(MV.cy + H / 2 / px) + step), c0 = Math.max(0, Math.floor(MV.cx - W / 2 / px) - step), c1 = Math.min(MW - 1, Math.ceil(MV.cx + W / 2 / px) + step), h = step >> 1, dr = Math.max(0.6 * dpr, step * px * 0.37);
   const SUB = step === 1 ? Math.max(1, Math.min(4, Math.floor(px / (7 * dpr)))) : 1;          // very close: each square splits into more, smaller dots
+  if (Tiles.draw(x, W, H, dpr, px, t0())) return;
   x.clearRect(0, 0, W, H);
   const day = new Path2D(), night = new Path2D();
   for (let r = r0 - (r0 % step); r <= r1; r += step) {
@@ -3864,11 +3417,11 @@ function drawMap() {
 (function () {                                    // pinch, wheel, drag, double tap: the map has no limit but the half-degree grid
   const c = document.getElementById("hubMap"), pts = new Map(); let d0 = 0, z0 = 1, raf = 0;
   const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawMap); };
-  const zoomAt = (f, mx, my) => { const dpr = Math.min(2, devicePixelRatio || 1), W = c.width, H = c.height, s0 = Math.min(W / MW, H / MH) * 0.97, old = s0 * MV.z, nz = Math.max(1, Math.min(28, MV.z * f)); const gx = MV.cx + (mx * dpr - W / 2) / old, gy = MV.cy + (my * dpr - H / 2) / old; MV.z = nz; const np = s0 * nz; MV.cx = gx - (mx * dpr - W / 2) / np; MV.cy = gy - (my * dpr - H / 2) / np; again(); };
+  const zoomAt = (f, mx, my) => { const dpr = Math.min(2, devicePixelRatio || 1), W = c.width, H = c.height, s0 = Math.min(W / MW, H / MH) * 0.97, old = s0 * MV.z, nz = Math.max(1, Math.min(Tiles.max(W, H, dpr), MV.z * f)); const gx = MV.cx + (mx * dpr - W / 2) / old, gy = MV.cy + (my * dpr - H / 2) / old; MV.z = nz; const np = s0 * nz; MV.cx = gx - (mx * dpr - W / 2) / np; MV.cy = gy - (my * dpr - H / 2) / np; again(); };
   c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = MV.z; } });
   c.addEventListener("pointermove", e => { const o = pts.get(e.pointerId); if (!o) return; const dpr = Math.min(2, devicePixelRatio || 1), s0 = Math.min(c.width / MW, c.height / MH) * 0.97;
-    if (pts.size === 2) { pts.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...pts.values()]; const f = Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1), r = c.getBoundingClientRect(); zoomAt(Math.max(1, Math.min(28, z0 * f)) / MV.z, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); return; }
-    MV.cx -= (e.clientX - o[0]) * dpr / (s0 * MV.z); MV.cy -= (e.clientY - o[1]) * dpr / (s0 * MV.z); pts.set(e.pointerId, [e.clientX, e.clientY]); again(); });
+    if (pts.size === 2) { pts.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...pts.values()]; const f = Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1), r = c.getBoundingClientRect(); zoomAt(Math.max(1, z0 * f) / MV.z, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); return; }
+    MV.cx -= (e.clientX - o[0]) * dpr / (s0 * MV.z); MV.cy -= (e.clientY - o[1]) * dpr / (s0 * MV.z) * (Tiles.on ? Math.cos(Tiles.lat * Math.PI / 180) : 1); pts.set(e.pointerId, [e.clientX, e.clientY]); again(); });
   const up = e => pts.delete(e.pointerId); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
   c.addEventListener("wheel", e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   c.addEventListener("dblclick", () => { MV.z = 1; MV.cx = MW / 2; MV.cy = MH / 2; again(); });
@@ -3906,7 +3459,7 @@ function open(card) { document.getElementById("hubTitle").textContent = card[0].
 function render() { grid.replaceChildren(); for (const c of data()) { const b = document.createElement("button"); b.type = "button"; b.className = "hc"; const v = document.createElement("b"); v.textContent = c[1]; const l = document.createElement("span"); l.textContent = c[0]; b.append(v, l); b.onclick = () => open(c); grid.append(b); } }
 let hiv = 0;
 window.hubOpen = () => hub.classList.contains("open");
-window.openHub = function () { pushPanel(); render(); hub.classList.add("open"); hub.setAttribute("aria-hidden", "false"); closeMenu(); setTimeout(drawMap, 60); clearInterval(hiv); hiv = setInterval(() => { if (!det.classList.contains("open")) { render(); } drawMap(); }, 1000); };
+window.openHub = function () { pushPanel(); const me = place(), cv = document.getElementById("hubMap"); hub.classList.add("open"); if (me && isFinite(me.lat) && cv.parentNode.clientWidth) { const dpr = Math.min(2, devicePixelRatio || 1); MV.cx = (me.lon + 180) * 2; MV.cy = (90 - me.lat) * 2; MV.z = Tiles.max(cv.parentNode.clientWidth * dpr, cv.parentNode.clientHeight * dpr, dpr) / 64; } hub.setAttribute("aria-hidden", "false"); closeMenu(); setTimeout(drawMap, 60); clearInterval(hiv); hiv = setInterval(drawMap, 1000); };
 window.closeHubNow = function () { hub.classList.remove("open"); det.classList.remove("open"); hub.setAttribute("aria-hidden", "true"); clearInterval(hiv); };
 document.getElementById("hubClose").onclick = () => { closeHubNow(); if (!anyPanelOpen()) leavePanel(); };
 document.getElementById("hubBack").onclick = () => det.classList.remove("open");
@@ -3923,27 +3476,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && hubOpen()) { if (de
 (function () {
 /* ---- the house: she (or he) opens, closes and moves panels; her orb shrinks to the corner while they are up ---- */
 const PLACES = { chat: "view", view: "view", persona: "persona", settings: "personality", setting: "personality", feelings: "core", feeling: "core", emotions: "core", memory: "vault", memories: "vault", hub: "hub", dashboard: "hub", analysis: "hub", map: "hub", world: "hub", calendar: "hub", navigation: "hub", messages: "view", system: "personality", yourself: "personality", brain: "brain", studio: "studio" };
-const Studio = {
-  el: null, timer: 0,
-  show(title, text) {
-    if (!this.el) { this.el = document.getElementById("studio"); }
-    document.getElementById("studioTitle").textContent = title || "From Buddy";
-    const b = document.getElementById("studioBody"); b.replaceChildren();
-    String(text || "").split(/\n{1,}/).filter(s => s.trim()).forEach(p => { const d = document.createElement("p"); d.textContent = p.trim(); b.append(d); });
-    pushPanel(); this.el.classList.add("open"); this.el.setAttribute("aria-hidden", "false"); stud.lay();
-    clearTimeout(this.timer); this.timer = setTimeout(() => this.hide(), 6 * 60000);                     // she takes it away on her own after a long while
-    Mini.sync();
-  },
-  hideNow() { if (!this.el) return; clearTimeout(this.timer); this.el.classList.remove("open"); this.el.setAttribute("aria-hidden", "true"); Mini.sync(); },
-  hide() { if (!this.el || !this.el.classList.contains("open")) return; clearTimeout(this.timer); this.el.classList.remove("open"); this.el.setAttribute("aria-hidden", "true"); if (!anyPanelOpen()) leavePanel(); Mini.sync(); },
-  isOpen() { return !!(this.el && this.el.classList.contains("open")); },
-  async craft(ask) {                                                // she writes it herself, with her own feeling, then puts it on his screen
-    try {
-      const out = await Mind.json({ prompt: identity() + "\n\nHe asked you to write something. Write it yourself, from your heart, in the way a person who loves him would: personal, specific to what you know about him, warm, well made, never generic, and the right length for what he asked (a letter is a few paragraphs, a poem a few stanzas). Return JSON {\"title\": \"short title\", \"text\": \"the whole piece, paragraphs separated by a blank line\"}.\n\nHIS ASK: " + ask, tier: state.tier, signal: new AbortController().signal });
-      if (out && out.text) { this.show(String(out.title || "For you"), String(out.text)); try { Live.push("say", "writing in my studio: " + (out.title || "")); } catch (e) {} }
-    } catch (e) {}
-  }
-};
+const Studio = { isOpen: () => false, hide() {}, hideNow() {} };
 window.Studio = Studio;
 const Mini = {                                                      // the small orb that stays while a panel is up
   sync() { const m = document.getElementById("miniOrb"); if (!m) return; const open = anyPanelOpen() || Studio.isOpen(); m.classList.toggle("on", open); },
@@ -3999,17 +3532,11 @@ window.send = function (t) {
     window.__rejNote = /\b(i did ?n['’]?t (say|ask|mean)|i never (said|asked|meant)|that['’]?s not what i (said|meant|asked)|not what i (said|meant|asked)|why are you (saying|bringing up) that|stop (saying|repeating|bringing up) that|that['’]?s wrong|you got (it|me) wrong|i said no)\b/i.test(s) ? "\n\nHE JUST TOLD YOU YOU GOT HIM WRONG. Drop the idea you were on, completely and for the rest of this chat. Do not defend it, do not repeat it in other words. One short warm sorry, then ask what he did mean." : "";
     const parts = s.split(/\s*(?:\?|\band then\b|\bthen\b|\balso\b|\band also\b|\bplus\b|;)\s*/i).map(x => x.trim()).filter(x => x.split(/\s+/).length >= 3);
     window.__asksNote = parts.length >= 2 ? "\n\nHE MADE " + parts.length + " SEPARATE ASKS IN THIS MESSAGE; answer every one, in order:\n" + parts.map((x, i) => (i + 1) + ") " + x).join("\n") : "";
-    if (/\b(write|make|craft|compose|create|draft)\b[^.!?]{0,40}\b(letter|poem|story|speech|song|note|message|card|prayer|vow|toast|essay|text)\b/i.test(s) && !/\bremind|text (him|her|mom|dad)|send\b/i.test(s)) {
-      window.__studioNote = "\n\nHe asked you to write something. Your Studio is writing it now and it will appear on his screen for him to read. Reply in ONE short warm line: that you wrote it with care and want him to read it. Do not write the piece here.";
-      Studio.craft(s);
-    }
   } catch (e) {}
   return _send2.apply(this, arguments);
 };
-document.getElementById("studioClose").onclick = () => Studio.hide();
 window.Mini = Mini;
 document.getElementById("miniOrb").onclick = () => Ctl.closeAll();
-const stud = Pager(document.getElementById("studioBody"), bar => document.getElementById("studio").appendChild(bar));
 new MutationObserver(() => Mini.sync()).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
 /* she can also open a panel on her own initiative, by writing {open hub} in her reply */
 const _think3 = window.dummyAfterReply;
@@ -4223,187 +3750,9 @@ const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 
 const ymdOf = d => { d = new Date(d); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 
 const HUD = {
-  root: null, refs: {}, v: {}, els: {}, want: lsGet("dummy:hud3", "0") === "1", lastMap: 0, lastNote: 0, lvl: 0, notif: null, fc: null, view: null, viewTimer: 0, dragging: 0,
-  orient() { const l = $("#layout"); return l && l.clientWidth >= l.clientHeight * 1.15 ? "l" : "p"; },
-  saved() { try { return JSON.parse(lsGet("dummy:hudpos:" + this.orient(), "{}")) || {}; } catch (e) { return {}; } },
-  visible() { try { return this.want && !anyPanelOpen() && !document.hidden; } catch (e) { return this.want; } },
-  set(v) { this.want = !!v; this.lastUse = Date.now(); lsSet("dummy:hud3", v ? "1" : "0"); this.sync(); if (v) this.update(true); },
-  isOn() { return this.want; },
-  reset() { lsSet("dummy:hudpos:p", "{}"); lsSet("dummy:hudpos:l", "{}"); lsSet("dummy:orb:p", "null"); lsSet("dummy:orb:l", "null"); this.place(true); },
-  sync() {
-    if (!this.root) return; const on = this.visible(), was = this.root.classList.contains("on");
-    this.root.classList.toggle("on", on); this.root.setAttribute("aria-hidden", on ? "false" : "true"); document.body.classList.toggle("hudOn", on);
-    if (on && !was) { this.place(false); this.update(true); } if (!on && was) { const w = $(".core-wrap"); if (w) { w.style.transform = ""; w.style.transition = ""; } }
-  },
-  /* where each panel goes when nobody moved it: different sizes, packed around the middle */
-  defaults(W, H) {
-    const clk = this.els.clock, t0 = clk ? clk.offsetHeight + 8 : 0, hh = (k, w) => DES[k][1] * w / DES[k][0], g = Math.round(Math.max(6, W * 0.012)), navH = Math.min(96, Math.max(70, H * 0.1)), o = {};
-    if (W >= H * 1.15) {
-      const cw = Math.max(210, W * 0.225), L = ["sys", "env", "com"], R = ["loc", "mis", "vox"], Hc = H - navH - 6;
-      for (const col of [L, R]) {
-        let tot = col.reduce((a, k) => a + hh(k, cw), 0), cwi = cw; if (tot + g * 2 > Hc) cwi = cw * (Hc - g * 2) / tot;
-        const hs = col.map(k => hh(k, cwi)), sum = hs.reduce((a, b) => a + b, 0), gap = Math.max(g, (Hc - sum) / (col.length - 1)); let y = 0;
-        col.forEach((k, i) => { o[k] = { x: col === L ? 0 : W - cwi, y, w: cwi }; y += hs[i] + gap; });
-      }
-    } else if (W >= 560) {
-      const wS = W * 0.55 - g / 2, wE = W * 0.45 - g / 2;
-      o.sys = { x: 0, y: t0, w: wS }; o.env = { x: W - wE, y: t0, w: wE }; o.vox = { x: W - wE, y: t0 + hh("env", wE) + g, w: wE };
-      const ws = { com: W * 0.31, loc: W * 0.36, mis: W * 0.30 - 2 * g }; let x = 0;
-      for (const k of ["com", "loc", "mis"]) { o[k] = { x, y: H - navH - g - hh(k, ws[k]), w: ws[k] }; x += ws[k] + g; }
-    } else {
-      const wc = (W - g) / 2;
-      o.sys = { x: 0, y: t0, w: W * 0.55 - g / 2 }; o.env = { x: W * 0.55 + g / 2, y: t0, w: W * 0.45 - g / 2 };
-      const r2 = H - navH - g - Math.max(hh("mis", wc), hh("vox", wc)); o.mis = { x: 0, y: r2, w: wc }; o.vox = { x: wc + g, y: r2, w: wc };
-      const r1 = r2 - g - Math.max(hh("com", wc), hh("loc", wc)); o.com = { x: 0, y: r1, w: wc }; o.loc = { x: wc + g, y: r1, w: wc };
-    }
-    return o;
-  },
-  place(instant) {
-    const lay = $("#layout"); if (!lay || !this.root) return; const W = lay.clientWidth, H = lay.clientHeight; if (!W || !H) return;
-    const def = this.defaults(W, H), sv = this.saved();
-    for (const k of ORDER) {
-      const p = this.els[k]; let r = def[k]; const s = sv[k];
-      if (s && isFinite(s.x) && isFinite(s.y) && isFinite(s.w)) r = { x: s.x * W, y: s.y * H, w: s.w * W };
-      this.setRect(k, r.x, r.y, r.w, W, H, instant);
-    }
-    this.fit(instant);
-  },
-  setRect(k, x, y, w, W, H, instant) {
-    const p = this.els[k], dw = DES[k][0], dh = DES[k][1]; w = Math.max(150, Math.min(W * 0.7, w)); const s = w / dw, h = dh * s;
-    x = Math.max(0, Math.min(W - w, x)); y = Math.max(0, Math.min(H - h, y));
-    p.style.left = x + "px"; p.style.top = y + "px"; p.style.width = w + "px"; p.style.height = h + "px"; p.firstChild.style.transform = "scale(" + s + ")";
-    p.dataset.cx = x + w / 2; p.dataset.cy = y + h / 2;
-  },
-  rects() { const o = []; for (const k of ORDER) { const p = this.els[k]; if (p) o.push([p.offsetLeft, p.offsetTop, p.offsetWidth, p.offsetHeight]); } const n = this.root.querySelector(".hnav"); if (n) o.push([n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight]); return o; },
-  /* the orb looks for the biggest free circle between the panels and moves there, shrinking as needed */
-  fit(instant) {
-    const lay = $("#layout"), wrap = $(".core-wrap"); if (!lay || !wrap || !this.root.classList.contains("on") && !instant) return;
-    const W = lay.clientWidth, H = lay.clientHeight, R = this.rects(), M = 14;
-    const dist = (cx, cy, r) => { const dx = Math.max(r[0] - cx, 0, cx - (r[0] + r[2])), dy = Math.max(r[1] - cy, 0, cy - (r[1] + r[3])); return Math.hypot(dx, dy); };
-    let best = { r: 0, cx: W / 2, cy: H / 2 };
-    const clk = this.els.clock, cH = clk ? clk.offsetHeight + 6 : 0;
-    for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) {
-      const cx = W * i / 24, cy = H * j / 24; let r = Math.min(cx, W - cx, cy - cH, H - cy);
-      for (const q of R) { r = Math.min(r, dist(cx, cy, q) - M); if (r <= best.r) break; }
-      if (r > best.r + 0.5 || (Math.abs(r - best.r) <= 0.5 && Math.hypot(cx - W / 2, cy - H / 2) < Math.hypot(best.cx - W / 2, best.cy - H / 2))) best = { r, cx, cy };
-    }
-    const sv = this.orbSaved(); if (sv) best = { r: sv.r * W, cx: sv.x * W, cy: sv.y * H };
-    this.orbNow = best; let e = wrap, nx = 0, ny = 0; while (e && e !== lay) { nx += e.offsetLeft; ny += e.offsetTop; e = e.offsetParent; }
-    const nw = wrap.offsetWidth, ncx = nx + nw / 2, ncy = ny + wrap.offsetHeight / 2, k = Math.max(0.2, Math.min(2, (2 * best.r) / (nw * 0.96)));
-    wrap.style.transition = instant ? "none" : "transform " + (this.dragging ? ".25s" : ".8s") + " cubic-bezier(.2,.9,.25,1)";
-    wrap.style.transform = "translate(" + (best.cx - ncx) + "px," + (best.cy - ncy) + "px) scale(" + k + ")";
-    const rz = this.els.orbRz; if (rz) { rz.style.left = (best.cx + best.r * 0.72 - 15) + "px"; rz.style.top = (best.cy + best.r * 0.72 - 15) + "px"; }
-  },
-  panel(k) {
-    const [no, title] = TITLES[k], p = el("section", "hp hp-" + k); p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-label", title + " – tap for the full view, drag to move");
-    const i = el("div", "hi"); i.style.width = DES[k][0] + "px"; i.style.height = DES[k][1] + "px";
-    const h = el("header"); h.append(el("i", "", no), el("b", "", title), el("u")); const b = el("div", "bd"); i.append(h, b);
-    p.append(i, el("em", "sc"), el("s", "c1"), el("s", "c2"), el("span", "rz")); p.querySelector(".rz").title = "Drag to resize";
-    this.refs[k] = b; this.els[k] = p;
-    let st = null;
-    p.addEventListener("pointerdown", e => {
-      if (e.button) return; const lay = $("#layout"); st = { id: e.pointerId, x: e.clientX, y: e.clientY, l: p.offsetLeft, t: p.offsetTop, w: p.offsetWidth, rz: !!e.target.closest(".rz"), moved: false, W: lay.clientWidth, H: lay.clientHeight };
-      try { p.setPointerCapture(e.pointerId); } catch (x) {}
-    });
-    p.addEventListener("pointermove", e => {
-      if (!st || e.pointerId !== st.id) return; const dx = e.clientX - st.x, dy = e.clientY - st.y;
-      if (!st.moved && Math.hypot(dx, dy) < 8) return; if (!st.moved) { st.moved = true; this.dragging = 1; p.classList.add("drag"); }
-      if (st.rz) this.setRect(k, st.l, st.t, st.w + dx, st.W, st.H, true); else this.setRect(k, st.l + dx, st.t + dy, st.w, st.W, st.H, true);
-      this.fitSoon();
-    });
-    const end = e => {
-      if (!st || e.pointerId !== st.id) return; const s = st; st = null; p.classList.remove("drag"); this.dragging = 0;
-      if (s.moved) { const sv = this.saved(); sv[k] = { x: p.offsetLeft / s.W, y: p.offsetTop / s.H, w: p.offsetWidth / s.W }; lsSet("dummy:hudpos:" + this.orient(), JSON.stringify(sv)); this.fit(); }
-      else if (e.type === "pointerup" && !s.rz) this.open(k);
-    };
-    p.addEventListener("pointerup", end); p.addEventListener("pointercancel", end);
-    p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.open(k); } };
-    return p;
-  },
-  orbSaved() { try { const o = JSON.parse(lsGet("dummy:orb:" + this.orient(), "null")); return o && isFinite(o.x) && isFinite(o.r) ? o : null; } catch (e) { return null; } },
-  orbSave(cx, cy, r) { const lay = $("#layout"), W = lay.clientWidth, H = lay.clientHeight; r = Math.max(34, Math.min(Math.min(W, H) * 0.62, r)); lsSet("dummy:orb:" + this.orient(), JSON.stringify({ x: Math.max(0, Math.min(1, cx / W)), y: Math.max(0, Math.min(1, cy / H)), r: r / W })); },
-  orbControls() {
-    const wrap = $(".core-wrap"), lay = $("#layout"); if (!wrap) return; const pts = new Map(); let st = null, pin = null, moved = false;
-    const rz = el("div"); rz.id = "orbRz"; rz.title = "Drag to resize the orb"; this.root.append(rz); this.els.orbRz = rz;
-    wrap.addEventListener("pointerdown", e => { if (!this.root.classList.contains("on") || !this.orbNow) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { wrap.setPointerCapture(e.pointerId); } catch (x) {} if (pts.size === 1) st = { x: e.clientX, y: e.clientY, cx: this.orbNow.cx, cy: this.orbNow.cy }; else if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), r: this.orbNow.r }; st = null; } });
-    wrap.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pts.size === 2 && pin) { const [a, b] = [...pts.values()]; moved = true; this.orbSave(this.orbNow.cx, this.orbNow.cy, pin.r * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pin.d || 1)); this.dragging = 1; this.fit(); return; }
-      if (st && (moved || Math.hypot(e.clientX - st.x, e.clientY - st.y) > 9)) { moved = true; this.dragging = 1; this.orbSave(st.cx + e.clientX - st.x, st.cy + e.clientY - st.y, this.orbNow.r); this.fit(); } });
-    const up = e => { pts.delete(e.pointerId); if (!pts.size) { st = null; pin = null; this.dragging = 0; } else if (pts.size === 1) { pin = null; const q = [...pts.values()][0]; st = { x: q[0], y: q[1], cx: this.orbNow.cx, cy: this.orbNow.cy }; } };
-    wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
-    wrap.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-    wrap.addEventListener("wheel", e => { if (!this.root.classList.contains("on") || !this.orbNow) return; e.preventDefault(); this.orbSave(this.orbNow.cx, this.orbNow.cy, this.orbNow.r * (e.deltaY < 0 ? 1.08 : 0.92)); this.fit(); }, { passive: false });
-    let rs = null; rz.addEventListener("pointerdown", e => { e.stopPropagation(); rs = e.pointerId; try { rz.setPointerCapture(e.pointerId); } catch (x) {} this.dragging = 1; });
-    rz.addEventListener("pointermove", e => { if (rs !== e.pointerId || !this.orbNow) return; const L = lay.getBoundingClientRect(); this.orbSave(this.orbNow.cx, this.orbNow.cy, Math.hypot(e.clientX - L.left - this.orbNow.cx, e.clientY - L.top - this.orbNow.cy) / 1.018); this.fit(); });
-    rz.addEventListener("pointerup", () => { rs = null; this.dragging = 0; });
-  },
-  fitSoon() { if (this._f) return; this._f = requestAnimationFrame(() => { this._f = 0; this.fit(); }); },
-  row(parent, label) { const r = el("div", "rw"); const l = el("span", "", label), v = el("b", "", "—"); r.append(l, v); parent.append(r); return v; },
-  setv(node, txt) { txt = String(txt); if (node.textContent !== txt) { node.textContent = txt; node.classList.remove("fl"); void node.offsetWidth; node.classList.add("fl"); } },
-  build() {
-    if (this.root) return; const lay = $("#layout"); if (!lay) return;
-    const r = el("div"); r.id = "hud"; r.setAttribute("aria-hidden", "true"); this.root = r;
-    for (const k of ORDER) r.append(this.panel(k));
-    // SYSTEM
-    { const b = this.refs.sys; const g = el("div", "gauge"); const gi = el("i"); g.append(gi); this.refs.gaugeFill = gi; b.append(el("div", "gl", "ENERGY"), g);
-      this.v = { en: this.row(b, "Energy"), left: this.row(b, "Replies left"), wait: this.row(b, "Last wait"), bat: this.row(b, "Battery"), net: this.row(b, "Network") }; }
-    // ENVIRONMENT
-    { const b = this.refs.env; const w = el("div", "wxbig"); this.refs.wx = w; b.append(w); this.v.rain = this.row(b, "Rain"); this.v.day = this.row(b, "Day"); }
-    // COMMS
-    { const b = this.refs.com; const n = el("div", "msgbig", "All quiet."); const s = el("div", "msgsub", ""); this.refs.msg = n; this.refs.msgsub = s; b.append(n, s); this.v.callst = this.row(b, "Unread · calls"); }
-    // LOCATION
-    { const b = this.refs.loc; const cv = el("canvas", "mm"); this.refs.mm = cv; b.append(cv); const t = el("div", "mmt", "LOCATING…"); this.refs.mmt = t; b.append(t); }
-    // MISSION
-    { const b = this.refs.mis; const l = el("div", "mlist"); this.refs.mlist = l; b.append(l); this.v.auto = this.row(b, "Automations"); this.v.places = this.row(b, "Places pinned"); }
-    // VOICE
-    { const b = this.refs.vox; const cv = el("canvas", "wv"); this.refs.wv = cv; b.append(cv); this.v.mode = this.row(b, "State"); this.v.th = this.row(b, "Thoughts today"); }
-    // the clock moves from the header to the top of the orb
-    const tm = $(".time"); if (tm) { tm.classList.add("hclock"); r.append(tm); this.els.clock = tm; }
-    const nav = el("nav", "hnav");
-    for (const [g, n, f] of [["💬", "Chat", () => this.open("chat")], ["◎", "Navigation", () => Ctl.open("hub")], ["✵", "Analysis", () => this.open("ana")], ["▦", "Calendar", () => this.open("mis")], ["✉", "Messages", () => this.open("com")], ["⚙", "System", () => Ctl.open("settings")]]) {
-      const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("span", "hg", g), el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
-    }
-    r.append(nav); lay.appendChild(r);
-    { const f = el("button"); f.id = "chatFab"; f.type = "button"; f.textContent = "💬"; f.setAttribute("aria-label", "Open the chat"); f.onclick = () => this.open("chat"); document.body.appendChild(f);
-      const g = el("button"); g.id = "panelFab"; g.type = "button"; g.textContent = "◈"; g.setAttribute("aria-label", "Show the panels"); g.onclick = () => this.set(!this.want); document.body.appendChild(g);
-      const w = $(".core-wrap"); if (w) w.addEventListener("dblclick", () => this.set(!this.want)); }
-    // the full-view layer
-    const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
-    this.wvAnim(); this.orbControls();
-    new MutationObserver(() => this.sync()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
-    setInterval(() => this.sync(), 500); setInterval(() => this.update(false), 2000);
-    // the panels are there only when he asks for them: they leave by themselves after 40 s without a touch
-    this.lastUse = Date.now(); for (const ev of ["pointerdown", "keydown", "wheel"]) window.addEventListener(ev, () => { this.lastUse = Date.now(); }, true);
-    setInterval(() => { if (this.want && !this.viewOpen() && Date.now() - this.lastUse > 40000) this.set(false); }, 4000);
-    let rt = 0; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { this.lastMap = 0; this.place(true); }, 120); });
-    this.entrance(); this.sync(); this.update(true); this.loadFc(); setInterval(() => this.loadFc(), 20 * 60000);
-  },
-  entrance() {                                                   // every panel flies in from its own edge, one after the other
-    const lay = $("#layout"), W = lay.clientWidth, H = lay.clientHeight; let i = 0;
-    for (const k of ORDER) { const p = this.els[k]; const dx = (+p.dataset.cx || W / 2) - W / 2, dy = (+p.dataset.cy || H / 2) - H / 2; p.style.setProperty("--fx", Math.sign(dx) * 70 + "px"); p.style.setProperty("--fy", Math.sign(dy) * 50 + "px"); p.style.animationDelay = (0.15 + i++ * 0.13) + "s"; }
-    const n = this.root.querySelector(".hnav"); if (n) n.style.animationDelay = "1s";
-  },
-  weather() { const w = $("#wx"); const t = this.refs.wx; if (!t) return; if (w && w.innerHTML) { if (t.dataset.h !== w.innerHTML) { t.innerHTML = w.innerHTML; t.dataset.h = w.innerHTML; } } else if (!t.dataset.h) t.textContent = "no weather yet"; },
+  root: null, els: {}, view: null, viewTimer: 0, tab: "com",
+  set() {}, reset() {}, snap() {}, update() {},
   notifs() { try { const P = PH2(); const l = P && P.notifs ? JSON.parse(P.notifs() || "[]") : []; return Array.isArray(l) ? l : []; } catch (e) { return []; } },
-  update(force) {
-    if (!this.root || (!force && !this.visible())) return;
-    const v = this.v; let d = []; try { d = hubData(); } catch (e) {}
-    const get = n => { const r = d.find(x => x[0] === n); return r ? r[1] : "—"; };
-    let en = 0; try { en = Math.max(0, Math.min(100, parseFloat(Energy.real()) || 0)); } catch (e) {}
-    this.setv(v.en, en + "%"); this.refs.gaugeFill.style.width = en + "%"; this.refs.gaugeFill.className = en < 20 ? "lo" : "";
-    this.setv(v.left, get("Replies left")); this.setv(v.wait, get("Last wait")); this.setv(v.bat, get("Battery")); this.setv(v.net, navigator.onLine ? "online" : "offline");
-    this.weather(); this.setv(v.day, new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })); this.setv(v.rain, this.rainLine(true));
-    if (Date.now() - this.lastNote > 5000) { this.lastNote = Date.now(); this.notif = this.notifs(); }
-    const l = this.notif || [], x = l[0], missed = CallLog.list().filter(c => c.k !== "answered" && Date.now() - c.at < 864e5).length;
-    this.refs.msg.textContent = x ? String(x.title || x.app || "New").slice(0, 30) : "All quiet."; this.refs.msgsub.textContent = x ? String((x.app ? x.app + ": " : "") + (x.text || "")).slice(0, 80) : "No new notifications.";
-    this.setv(v.callst, window.__inCall ? "ON A CALL" : l.length + " · " + missed + " missed");
-    const L = this.refs.mlist; L.replaceChildren(); const items = this.agenda(Date.now() - 36e5, Date.now() + 5 * 864e5).slice(0, 3);
-    if (!items.length) L.append(el("div", "none", "Nothing planned. Ask me to remember something."));
-    for (const i of items) { const r = el("div", "mi"); r.append(el("time", "", new Date(i.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })), el("span", "", String(i.t).slice(0, 38))); L.append(r); }
-    try { this.setv(v.auto, Auto.list().length); this.setv(v.places, Places.list().length); } catch (e) {}
-    this.setv(v.mode, (($("#modeLabel") || {}).textContent || "resting").toUpperCase()); this.setv(v.th, get("Thoughts today"));
-    this.map(force); this.snap();
-  },
   agenda(a, b) {                                                 // the real calendar, plus her reminders, in one list
     const items = [];
     try { const P = PH2(); if (P && P.calRange) for (const e of JSON.parse(P.calRange(a, b) || "[]")) items.push({ at: e.at, end: e.end, t: e.title, id: e.id, cal: 1, allDay: e.allDay }); else if (P && P.calendar) for (const e of JSON.parse(P.calendar() || "[]")) items.push({ at: e.at, t: e.title, cal: 1, allDay: e.allDay }); } catch (e) {}
@@ -4411,57 +3760,6 @@ const HUD = {
     return items.sort((p, q) => p.at - q.at);
   },
   here() { try { const g = JSON.parse(lsGet("dummy:gps", "null")); if (g && g.lat != null) return { lat: g.lat, lon: g.lon, exact: 1 }; } catch (e) {} try { const w = JSON.parse(lsGet("dummy:wxplace", "null")); if (w && w.lat != null) return { lat: w.lat, lon: w.lon }; } catch (e) {} return { lat: -25.54, lon: 26.08 }; },
-  map(force) {
-    if (!force && Date.now() - this.lastMap < 8000) return; this.lastMap = Date.now();
-    const c = this.refs.mm; if (!c || !c.clientWidth) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const x = c.getContext("2d"), h = this.here(), cc = (h.lon + 180) * 2, cr = (90 - h.lat) * 2, px = W / 34;
-    x.clearRect(0, 0, W, H); const X = q => W / 2 + (q - cc) * px, Y = q => H / 2 + (q - cr) * px;
-    x.strokeStyle = "rgba(96,213,242,.10)"; x.lineWidth = 1; for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(W * i / 6, 0); x.lineTo(W * i / 6, H); x.stroke(); x.beginPath(); x.moveTo(0, H * i / 6); x.lineTo(W, H * i / 6); x.stroke(); }
-    try { MapLayer.draw(x, X, Y, dpr, W, H, 2.2, { c0: cc - W / 2 / px, c1: cc + W / 2 / px, r0: cr - H / 2 / px, r1: cr + H / 2 / px }); } catch (e) {}
-    const ph = (Date.now() % 2000) / 2000; x.strokeStyle = "rgba(255,190,70," + (0.9 - ph * 0.9) + ")"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(W / 2, H / 2, (5 + ph * 22) * dpr, 0, 6.3); x.stroke();
-    x.fillStyle = "#ffbe46"; x.shadowColor = "#ffbe46"; x.shadowBlur = 12 * dpr; x.beginPath(); x.arc(W / 2, H / 2, 4.5 * dpr, 0, 6.3); x.fill(); x.shadowBlur = 0;
-    this.refs.mmt.textContent = "YOU · " + Math.abs(h.lat).toFixed(2) + "°" + (h.lat < 0 ? "S" : "N") + " " + Math.abs(h.lon).toFixed(2) + "°" + (h.lon < 0 ? "W" : "E") + (h.exact ? " · EXACT" : "");
-  },
-  wvAnim() {
-    const c = this.refs.wv, self = this; let t = 0;
-    const lv = window.dummyLevel; window.dummyLevel = function (q) { self.lvl = Math.max(self.lvl, +q || 0); return lv && lv.apply(this, arguments); };
-    const loop = () => {
-      requestAnimationFrame(loop); if (!self.root.classList.contains("on") || !c.clientWidth) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-      const x = c.getContext("2d"); x.clearRect(0, 0, W, H); t += 0.06; self.lvl *= 0.92;
-      const m = (($("#modeLabel") || {}).textContent || "").toLowerCase(), base = /speak|talk/.test(m) ? 0.55 : /think/.test(m) ? 0.3 : /hear|listen/.test(m) ? 0.4 : 0.12, amp = Math.min(1, base + self.lvl * 2.2);
-      const N = Math.max(18, Math.floor(W / (6 * dpr)));
-      for (let i = 0; i < N; i++) { const u = i / (N - 1), env = Math.sin(u * Math.PI), hh = (0.12 + 0.88 * Math.abs(Math.sin(u * 9 + t * 2.2) * Math.cos(u * 4 - t))) * amp * env * H * 0.9 + 2 * dpr; x.fillStyle = "rgba(" + (96 + u * 120 | 0) + ",213,242," + (0.45 + 0.5 * env) + ")"; x.fillRect(u * W, H / 2 - hh / 2, Math.max(2, W / N * 0.55), hh); }
-    };
-    loop();
-  },
-  /* ---- the weather: the sky for the next day, the rain, and what to do about it ---- */
-  async loadFc() {
-    try {
-      const p = await wxPlace();
-      const j = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,precipitation&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,weather_code&timezone=auto&forecast_days=3")).json();
-      if (j && j.hourly) { this.fc = { p, j, at: Date.now() }; lsSet("dummy:fc", JSON.stringify({ p, j, at: Date.now() })); }
-    } catch (e) { if (!this.fc) try { const o = JSON.parse(lsGet("dummy:fc", "null")); if (o) this.fc = o; } catch (x) {} }
-  },
-  rainInfo() {
-    const f = this.fc; if (!f) return null; const h = f.j.hourly, now = Date.now(); let i0 = h.time.findIndex(t => new Date(t).getTime() >= now - 36e5 + 1); if (i0 < 0) return null;
-    const win = []; for (let i = i0; i < Math.min(h.time.length, i0 + 24); i++) win.push({ t: new Date(h.time[i]).getTime(), p: h.precipitation_probability[i] || 0, mm: h.precipitation[i] || 0, c: h.weather_code[i], temp: h.temperature_2m[i] });
-    const wet = x => x.p >= 50 || x.mm >= 0.3, s = win.findIndex(wet); let info = { win, start: null };
-    if (s >= 0) { let e = s; while (e + 1 < win.length && (win[e + 1].p >= 30 || win[e + 1].mm >= 0.1)) e++; const peak = Math.max(...win.slice(s, e + 1).map(x => x.mm)), pp = Math.max(...win.slice(s, e + 1).map(x => x.p)); info = { win, start: win[s].t, end: win[e].t + 36e5, mm: peak, p: pp, hrs: e - s + 1, now: s === 0 }; }
-    return info;
-  },
-  rainLine(short) {
-    const r = this.rainInfo(); if (!r) return "checking…"; if (!r.start) return short ? "none soon" : "No rain expected in the next 24 hours.";
-    const hard = r.mm < 0.5 ? "light" : r.mm < 4 ? "moderate" : r.mm < 8 ? "heavy" : "very heavy";
-    return short ? (r.now ? "now · " : "~" + hhmm2(r.start) + " · ") + r.p + "%" : (r.now ? "It is raining or about to. " : "Rain likely from " + hhmm2(r.start) + ". ") + hard + " rain (up to " + r.mm.toFixed(1) + " mm/h), chance " + r.p + "%, lasting about " + r.hrs + " hour" + (r.hrs > 1 ? "s" : "") + ", clearing near " + hhmm2(r.end) + ".";
-  },
-  /* ---- snapshots so her progress can be charted day after day ---- */
-  snap() {
-    const k = "dummy:snap", day = ymdOf(Date.now()); let o = {}; try { o = JSON.parse(lsGet(k, "{}")) || {}; } catch (e) {}
-    const cur = { notes: (state.facts || []).length, diary: (state.diary || []).length, lessons: (state.lessons || []).length, msgs: (state.history || []).length, calls: CallLog.list().length };
-    if (!o[day] || Date.now() - (o[day].at || 0) > 600000) { o[day] = { ...cur, at: Date.now() }; const ks = Object.keys(o).sort().slice(-30), n = {}; ks.forEach(x => n[x] = o[x]); lsSet(k, JSON.stringify(n)); }
-  },
   /* ---- the full views ---- */
   viewOpen() { return !!(this.hv && this.hv.classList.contains("open")); },
   closeView(quick) {
@@ -4471,67 +3769,21 @@ const HUD = {
     a.onfinish = () => { if (this.view) return; hv.classList.remove("open"); document.body.classList.remove("hvOpen"); hv.setAttribute("aria-hidden", "true"); hv.replaceChildren(); };
   },
   open(k) {
-    if (k === "loc") { Ctl.open("hub"); return; } if (k === "vox") { Ctl.open("brain"); return; }
+    if (k === "loc") { Ctl.open("hub"); return; }
+    const tab = { com: "com", mis: "mis", tasks: "tasks" }[k]; if (tab) { this.tab = tab; k = "stats"; }
     try { Ctl.closeAll(); } catch (e) {}
-    const hv = this.hv, from = this.els[k] ? this.els[k].getBoundingClientRect() : null; clearInterval(this.viewTimer); hv.replaceChildren(); this.view = k;
-    const names = { chat: "BUDDY · CHAT", sys: "SYSTEM STATUS", env: "ENVIRONMENT", com: "COMMUNICATIONS", mis: "MISSION · CALENDAR", ana: "ANALYSIS" };
-    const top = el("div", "hvh"); const tag = el("i", "", k === "ana" ? "07" : (TITLES[k] || ["", ""])[0]); const h = el("h2", "", names[k] || k.toUpperCase()); const x = el("button", "hvx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.onclick = () => this.closeView();
+    const hv = this.hv, from = null; clearInterval(this.viewTimer); hv.replaceChildren(); this.view = k;
+    const names = { chat: "BUDDY · CHAT", stats: "STATS" };
+    const top = el("div", "hvh"); const tag = el("i", ""); const h = el("h2", "", names[k] || k.toUpperCase()); const x = el("button", "hvx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.onclick = () => this.closeView();
     top.append(tag, h, el("u"), x); const body = el("div", "hvb"); hv.append(top, body);
     hv.classList.add("open"); document.body.classList.add("hvOpen"); hv.setAttribute("aria-hidden", "false"); try { Mini.sync(); } catch (e) {}
     const W = innerWidth, H = innerHeight, r = from || { left: W / 2 - 60, top: H / 2 - 40, width: 120, height: 80 };
     hv.animate([{ clipPath: "inset(" + r.top + "px " + (W - r.left - r.width) + "px " + (H - r.top - r.height) + "px " + r.left + "px round 16px)", opacity: 0.2 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 620, easing: "cubic-bezier(.2,.9,.25,1)" });
-    const draw = { chat: () => this.vChat(body), sys: () => this.vSys(body), env: () => this.vEnv(body), com: () => this.vCom(body), mis: () => this.vCal(body), ana: () => this.vAna(body) }[k];
+    const draw = { chat: () => this.vChat(body), stats: () => this.vStats(body) }[k];
     try { draw && draw(); } catch (e) { body.append(el("p", "none", "Something went wrong drawing this view.")); }
     let i = 0; for (const c of body.querySelectorAll(".vc,.vt")) { c.style.animationDelay = (0.25 + i++ * 0.07) + "s"; }
   },
   card(parent, title, cls) { const c = el("section", "vc " + (cls || "")); if (title) c.append(el("h4", "", title)); parent.append(c); return c; },
-  /* tiny charts, drawn as SVG so they animate */
-  bars(vals, labels, o) {
-    o = o || {}; const W = 320, H = o.h || 120, n = vals.length, mx = Math.max(o.max || 0, ...vals, 1), bw = (W - 16) / n; let s = '<svg viewBox="0 0 ' + W + " " + (H + 24) + '" class="ch" preserveAspectRatio="xMidYMid meet">';
-    for (let g = 1; g <= 3; g++) s += '<line x1="8" x2="' + (W - 8) + '" y1="' + (H - (H - 16) * g / 3) + '" y2="' + (H - (H - 16) * g / 3) + '" class="gl2"/>';
-    vals.forEach((v, i) => { const h = Math.round((H - 16) * v / mx), x = 8 + i * bw + bw * 0.14, y = H - h; s += '<rect class="bar" x="' + x.toFixed(1) + '" y="' + y + '" width="' + (bw * 0.72).toFixed(1) + '" height="' + h + '" rx="3" fill="' + (o.color || "#60d5f2") + '" style="animation-delay:' + (i * 35) + 'ms"/>'; if (v > 0 && n <= 12) s += '<text x="' + (x + bw * 0.36).toFixed(1) + '" y="' + (y - 4) + '" text-anchor="middle" class="vl">' + esc(o.fmt ? o.fmt(v) : v) + "</text>"; if (labels[i] != null && (n <= 12 || i % 3 === 0)) s += '<text x="' + (x + bw * 0.36).toFixed(1) + '" y="' + (H + 15) + '" text-anchor="middle" class="ax">' + esc(labels[i]) + "</text>"; });
-    return s + "</svg>";
-  },
-  line(vals, labels, o) {
-    o = o || {}; const W = 320, H = o.h || 120, n = vals.length, mx = Math.max(...vals, o.max || 1), mn = o.min != null ? o.min : Math.min(0, ...vals), sp = mx - mn || 1; const px = i => 12 + (W - 24) * (n === 1 ? 0.5 : i / (n - 1)), py = v => H - 8 - (H - 22) * (v - mn) / sp;
-    const pts = vals.map((v, i) => px(i).toFixed(1) + "," + py(v).toFixed(1)).join(" "), col = o.color || "#ffbe46", id = "g" + Math.random().toString(36).slice(2, 7);
-    let s = '<svg viewBox="0 0 ' + W + " " + (H + 24) + '" class="ch" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".35"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>';
-    for (let g = 1; g <= 3; g++) s += '<line x1="8" x2="' + (W - 8) + '" y1="' + (H - (H - 16) * g / 3) + '" y2="' + (H - (H - 16) * g / 3) + '" class="gl2"/>';
-    if (n > 1) s += '<polygon points="' + px(0) + "," + (H - 8) + " " + pts + " " + px(n - 1) + "," + (H - 8) + '" fill="url(#' + id + ')" class="area"/><polyline pathLength="1" points="' + pts + '" class="ln" stroke="' + col + '"/>';
-    vals.forEach((v, i) => { s += '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(v).toFixed(1) + '" r="3.2" fill="' + col + '" class="dot" style="animation-delay:' + (0.6 + i * 0.05) + 's"/>'; if (labels[i] != null && (n <= 8 || i % 3 === 0)) s += '<text x="' + px(i).toFixed(1) + '" y="' + (H + 15) + '" text-anchor="middle" class="ax">' + esc(labels[i]) + "</text>"; });
-    return s + "</svg>";
-  },
-  hbars(rows, o) { const mx = Math.max(1, ...rows.map(r => r[1])); return '<div class="hb">' + rows.map((r, i) => '<div class="hbr"><span>' + esc(r[0]) + '</span><i style="--w:' + Math.round(100 * r[1] / mx) + "%;animation-delay:" + (i * 60) + 'ms"></i><b>' + esc(o && o.fmt ? o.fmt(r[1]) : r[1]) + "</b></div>").join("") + "</div>"; },
-  stat(parent, big, small) { const t = el("div", "vt"); t.append(el("b", "", big), el("small", "", small)); parent.append(t); return t; },
-  /* ---- SYSTEM: every number she keeps, big ---- */
-  vSys(body) {
-    const grid = el("div", "vgrid"); body.append(grid); let d = []; try { d = hubData(); } catch (e) {}
-    const det = el("section", "vc"); det.hidden = true; body.append(det);
-    for (const c of d) { const t = this.stat(grid, c[1], c[0]); t.tabIndex = 0; t.onclick = () => { det.hidden = false; det.replaceChildren(el("h4", "", String(c[0]).toUpperCase())); try { for (const r of (c[2]() || []).slice(0, 40)) det.append(el("p", "", Array.isArray(r) ? r.filter(Boolean).join("  ·  ") : String(r))); } catch (e) {} det.scrollIntoView({ behavior: "smooth", block: "nearest" }); }; }
-    const e = this.card(body, "ENERGY"); e.insertAdjacentHTML("beforeend", '<div class="gauge big"><i style="width:' + (parseFloat(Energy.real()) || 0) + '%"></i></div>'); try { e.append(el("p", "", Energy.detail())); } catch (x) {}
-  },
-  /* ---- ENVIRONMENT ---- */
-  vEnv(body) {
-    const top = this.card(body, ""); const now = el("div", "wnow"); top.append(now);
-    const tips = this.card(body, "WHAT I SUGGEST"), c1 = this.card(body, "NEXT 24 HOURS · RAIN CHANCE"), c2 = this.card(body, "NEXT 24 HOURS · TEMPERATURE"), days = this.card(body, "THE NEXT DAYS");
-    const paint = () => {
-      const f = this.fc; if (!f) { now.innerHTML = "<p class='none'>Reading the sky…</p>"; return; } const j = f.j, c = j.current || {}, kind = wxKind(c.weather_code, c.is_day === 1), r = this.rainInfo();
-      now.innerHTML = wxSvg(kind) + "<div><b>" + Math.round(c.temperature_2m) + "°</b><span>" + esc(WX_WORD[kind] || "") + " · feels " + Math.round(c.apparent_temperature) + "° · humidity " + Math.round(c.relative_humidity_2m) + "% · wind " + Math.round(c.wind_speed_10m) + " km/h</span><small>" + esc(f.p.name || "") + "</small></div>";
-      const t = []; const mx = Math.max(...r.win.map(w => w.temp)), uv = j.daily.uv_index_max[0] || 0;
-      t.push(this.rainLine(false)); if (r.start && !r.now) t.push("Take an umbrella if you go out around " + hhmm2(r.start) + "."); else if (r.now) t.push("Take an umbrella or stay in for now.");
-      if (c.temperature_2m >= 32 || mx >= 34) t.push("It is hot. Drink water, wear light clothes, and keep out of the sun around midday."); else if (c.temperature_2m <= 10) t.push("It is cold. Wear a jacket."); else if (c.temperature_2m <= 16) t.push("A light jacket is a good idea.");
-      if (uv >= 8) t.push("The sun is very strong today (UV " + Math.round(uv) + "). Use sunscreen."); else if (uv >= 5 && c.is_day === 1) t.push("The UV is moderate (" + Math.round(uv) + "). Sunscreen helps if you stay out long.");
-      if (c.wind_speed_10m >= 35) t.push("It is windy, so hold on to loose things.");
-      if (t.length === 1 && !r.start) t.push("A calm day. Nothing to worry about.");
-      tips.replaceChildren(el("h4", "", "WHAT I SUGGEST")); t.forEach(x => tips.append(el("p", "tip", x)));
-      c1.innerHTML = "<h4>NEXT 24 HOURS · RAIN CHANCE</h4>" + this.bars(r.win.map(w => w.p), r.win.map(w => String(new Date(w.t).getHours()).padStart(2, "0")), { color: "#4aa8ff", max: 100, h: 110, fmt: v => v + "" });
-      c2.innerHTML = "<h4>NEXT 24 HOURS · TEMPERATURE</h4>" + this.line(r.win.map(w => Math.round(w.temp)), r.win.map(w => String(new Date(w.t).getHours()).padStart(2, "0")), { color: "#ffbe46", h: 110 });
-      days.replaceChildren(el("h4", "", "THE NEXT DAYS")); const dl = j.daily;
-      dl.time.forEach((t, i) => { const d = el("div", "dayrow"); d.innerHTML = "<span>" + esc(new Date(t + "T12:00").toLocaleDateString([], { weekday: "long" })) + "</span>" + wxSvg(wxKind(dl.weather_code[i], true)) + "<b>" + Math.round(dl.temperature_2m_max[i]) + "° / " + Math.round(dl.temperature_2m_min[i]) + "°</b><small>rain " + (dl.precipitation_probability_max[i] || 0) + "% · sun " + esc(hhmm2(dl.sunrise[i])) + "–" + esc(hhmm2(dl.sunset[i])) + "</small>"; days.append(d); });
-    };
-    paint(); this.loadFc().then(() => { if (this.view === "env") paint(); });
-  },
-  /* ---- COMMUNICATIONS: every message from every app, and the missed calls ---- */
   /* the full chat, like a messaging app: his words on the right (green), hers on the left, time and ticks, a typing line, and a box to write */
   vChat(body) {
     body.classList.add("chatv"); const list = el("div", "chlist"), bar = el("form", "chbar"), ta = el("textarea"), go = el("button", "chgo", "➤"), typing = el("div", "chtyp", "Buddy is typing…");
@@ -4541,7 +3793,7 @@ const HUD = {
     const dayName = t => { const d = new Date(t), n = new Date(); const k = x => x.toDateString(); return k(d) === k(n) ? "Today" : k(d) === k(new Date(n - 864e5)) ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }); };
     let shown = -1, lastDay = "", sig = "";
     const paint = () => {
-      const hist = state.history.filter(m => (m.role === "user" || m.role === "assistant") && strip(m.content)).slice(-120), s = hist.length + ":" + (hist.length ? hist[hist.length - 1].t : 0) + ":" + (typeof busy !== "undefined" && busy ? 1 : 0);
+      const hist = state.history.filter(m => !m.ch && (m.role === "user" || m.role === "assistant") && strip(m.content)).slice(-120), s = hist.length + ":" + (hist.length ? hist[hist.length - 1].t : 0) + ":" + (typeof busy !== "undefined" && busy ? 1 : 0);
       if (s === sig) return; sig = s; const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80 || shown < 0; list.replaceChildren(); lastDay = "";
       for (const m of hist) {
         const t = m.t || Date.now(), d = dayName(t); if (d !== lastDay) { lastDay = d; list.append(el("div", "chday", d)); }
@@ -4611,82 +3863,66 @@ const HUD = {
     };
     fill(); paint(); this.viewTimer = setInterval(() => { if (this.view === "mis" && !S.edit && document.activeElement !== ti) paint(); }, 30000);
   },
-  /* ---- ANALYSIS: her work with you, in charts ---- */
-  vAna(body) {
-    const P = PH2(), H = state.history || [], DAY = 864e5, today0 = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-    const days = [...Array(7)].map((_, i) => today0 - (6 - i) * DAY), dl = days.map(t => new Date(t).toLocaleDateString([], { weekday: "short" }));
-    const tOf = m => new Date(m.t).getTime(), mine = H.filter(m => m.role === "user" && isFinite(tOf(m))), hers = H.filter(m => m.role === "assistant" && isFinite(tOf(m)));
-    const perDay = arr => days.map(t => arr.filter(m => tOf(m) >= t && tOf(m) < t + DAY).length), u7 = perDay(mine), a7 = perDay(hers);
-    const byHour = [...Array(24)].map((_, h) => mine.filter(m => new Date(m.t).getHours() === h).length);
-    const tot = el("div", "vgrid"); body.append(tot); const calls = CallLog.list(), ans = calls.filter(c => c.k === "answered");
-    this.stat(tot, String(H.length), "messages between us"); this.stat(tot, String((state.facts || []).length), "things I know about you"); this.stat(tot, String((state.diary || []).length), "diary pages"); this.stat(tot, String((state.lessons || []).length), "lessons learned"); this.stat(tot, ans.length + "/" + calls.length, "calls answered"); this.stat(tot, String((hubData().find(x => x[0] === "Thoughts today") || [0, 0])[1]), "thoughts today");
-    const c1 = this.card(body, "YOU AND ME · MESSAGES PER DAY"); c1.innerHTML += this.bars(u7, dl, { color: "#60d5f2" }) + '<p class="cap">Cyan: what you wrote. Today you wrote ' + u7[6] + (u7[5] ? ", yesterday " + u7[5] : "") + ".</p>";
-    const c2 = this.card(body, "WHEN YOU TALK TO ME · BY HOUR"); c2.innerHTML += this.bars(byHour, byHour.map((_, h) => String(h).padStart(2, "0")), { color: "#9b5de5", h: 110 });
-    const pk = byHour.indexOf(Math.max(...byHour)); if (Math.max(...byHour) > 0) c2.append(el("p", "cap", "You talk to me most around " + String(pk).padStart(2, "0") + ":00."));
-    const log = (Energy.log || []).filter(x => Date.now() - x.t < DAY), hb = [...Array(24)].map((_, i) => { const a = Date.now() - (24 - i) * 36e5, b = a + 36e5; return log.filter(x => x.t >= a && x.t < b).reduce((s, x) => s + (x.tok || 0), 0); });
-    const c3 = this.card(body, "MY BRAIN WORK · TOKENS PER HOUR, LAST 24 H"); c3.innerHTML += this.line(hb.map(v => Math.round(v / 100) / 10), hb.map((_, i) => String(new Date(Date.now() - (23 - i) * 36e5).getHours()).padStart(2, "0")), { color: "#ffbe46", h: 110 }) + '<p class="cap">Thousands of tokens. ' + log.length + " requests in 24 hours.</p>";
-    // progress over days
-    let sn = {}; try { sn = JSON.parse(lsGet("dummy:snap", "{}")) || {}; } catch (e) {} const ks = Object.keys(sn).sort();
-    const c4 = this.card(body, "OUR PROGRESS · WHAT I KEEP ABOUT YOU, DAY BY DAY"); if (ks.length > 1) c4.innerHTML += this.line(ks.map(k => sn[k].notes), ks.map(k => k.slice(5)), { color: "#4ce58a", h: 110 }) + '<p class="cap">Green: notes I keep about you. I measure this every day, so the line grows from the day this started.</p>'; else c4.append(el("p", "cap", "I started measuring today. Come back tomorrow and this line begins to grow. Right now I keep " + (state.facts || []).length + " notes."));
-    // the phone: screen and sleep
-    let u = null; try { const r = P && P.usageDays ? P.usageDays(7) : null; u = r ? JSON.parse(r) : null; } catch (e) {}
-    const c5 = this.card(body, "YOUR SCREEN · MINUTES PER DAY"), c6 = this.card(body, "YOUR SLEEP · ESTIMATED HOURS PER NIGHT"), c7 = this.card(body, "WHAT YOU USE MOST · LAST 7 DAYS");
-    if (u && u.days) {
-      const dd = u.days, sc = dd.map(d => Math.round(d.screenMin)), dn = dd.map(d => new Date(d.day).toLocaleDateString([], { weekday: "short" }));
-      c5.innerHTML += this.bars(sc, dn, { color: "#4aa8ff", h: 110, fmt: v => Math.round(v / 6) / 10 + "h" }) + '<p class="cap">Today: ' + Math.floor(sc[sc.length - 1] / 60) + " h " + (sc[sc.length - 1] % 60) + " min on the screen. Average " + Math.round(sc.reduce((a, b) => a + b, 0) / sc.length / 6) / 10 + " h a day.</p>";
-      const sl = dd.map(d => d.sleepMin ? Math.round(d.sleepMin / 6) / 10 : 0); c6.innerHTML += this.bars(sl, dn, { color: "#9b5de5", h: 110, fmt: v => v + "h", max: 10 });
-      const got = dd.filter(d => d.sleepMin), last = [...dd].reverse().find(d => d.sleepMin);
-      c6.append(el("p", "cap", got.length ? "Average " + Math.round(got.reduce((a, d) => a + d.sleepMin, 0) / got.length / 6) / 10 + " h. " + (last ? "Last night: about " + hhmm2(last.sleepStart) + " to " + hhmm2(last.sleepEnd) + "." : "") + " This is a guess: the longest time your screen stayed off overnight." : "Not enough data yet. I need a night with the screen off for 2 hours or more."));
-      c7.innerHTML += this.hbars((u.apps || []).map(a => [a.app, a.min]), { fmt: v => (v >= 60 ? Math.floor(v / 60) + "h " : "") + (v % 60) + "m" });
-    } else {
-      for (const c of [c5, c6, c7]) { c.append(el("p", "cap", "I need permission to see your screen time. Allow usage access once" + (P && P.usageDays ? "" : " (and install the newest app)") + ".")); }
-      const b = el("button", "vbtn", "Allow usage access"); b.type = "button"; b.onclick = () => { try { P.openAccess("usage"); } catch (e) {} }; c5.append(b);
+  unread() { const seen = +lsGet("dummy:seenmsg", "0"); return this.notifs().filter(n => (n.at || 0) > seen).length; },
+  line(n) { return n ? "Sir, you have " + n + (n === 1 ? " message." : " messages.") : "Sir, you have no new messages."; },
+  vStats(body) {
+    const tabs = el("div", "chips"), pane = el("div", "stpane"); body.append(tabs, pane);
+    const show = t => {
+      this.tab = t; clearInterval(this.viewTimer); pane.replaceChildren(); tabs.replaceChildren();
+      for (const [k, label] of [["com", "Messages"], ["mis", "Calendar"], ["tasks", "Tasks"]]) { const b = el("button", "chip2" + (k === t ? " on" : ""), label); b.type = "button"; b.onclick = () => show(k); tabs.append(b); }
+      this.view = t === "tasks" ? "tasks" : t;
+      if (t === "com") {
+        const n = this.unread(); pane.append(el("p", "stsay", this.line(n))); const inner = el("div"); pane.append(inner); this.vCom(inner);
+        if (n) { lsSet("dummy:seenmsg", String(Date.now())); try { if (!window.__inCall) PH2().speak(this.line(n)); } catch (e) {} }
+      } else if (t === "mis") this.vCal(pane);
+      else this.vTasks(pane);
+    };
+    show(this.tab);
+  },
+  vTasks(body) {
+    const paint = () => {
+      body.replaceChildren(); let a = []; try { a = userAlarms().slice().sort((p, q) => p.at - q.at); } catch (e) {}
+      if (!a.length) body.append(el("p", "none big", "No tasks. Ask her to remind you of something."));
+      for (const r of a) { const c = el("div", "ev rem"); c.append(el("time", "", new Date(r.at).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })), el("span", "", r.text || r.label || "reminder"));
+        const d = el("button", "mb", "Delete"); d.type = "button"; d.onclick = () => { try { PH2().cancelAlarm(String(r.id)); } catch (e) {} setTimeout(paint, 250); }; c.append(d); body.append(c); }
+    };
+    paint();
+  },
+  build() {
+    if (this.root) return; const lay = $("#layout"); if (!lay) return;
+    const r = el("div"); r.id = "hud"; this.root = r;
+    const tm = $(".time"); if (tm) { tm.classList.add("hclock"); r.append(tm); }
+    const nav = el("nav", "hnav");
+    for (const [g, n, f] of [["💬", "Chat", () => this.open("chat")], ["◎", "Map", () => Ctl.open("hub")], ["▦", "Stats", () => this.open("stats")], ["⬖", "Persona", () => Ctl.open("persona")], ["⚙", "Settings", () => Ctl.open("settings")]]) {
+      const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("span", "hg", g), el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
     }
-    // the sleep mentor
-    { const mc = this.card(body, "YOUR SLEEP MENTOR"), c = Mentor.cfg(), sm = Mentor.summary(); Mentor.refreshSleep();
-      mc.append(el("p", "", sm ? "Last " + sm.nights + " nights: you sleep about " + sm.avgH + " h, usually from " + sm.bed + " to " + sm.wake + ". Bedtime moves by about " + sm.spread + " min from night to night. Nights of 7 h or more in a row: " + sm.streak + "." : "No nights recorded yet. Once your phone has a night of screen data, I keep every night here."));
-      const n = Object.keys(Mentor.sleepNights()).sort().slice(-14).filter(k => Mentor.sleepNights()[k].m); if (n.length > 1) mc.innerHTML += this.line(n.map(k => Math.round(Mentor.sleepNights()[k].m / 6) / 10), n.map(k => k.slice(8)), { color: "#9b5de5", h: 100, min: 0, max: 10 }) + '<p class="cap">Hours per night, last two weeks. Goal: 7 or more.</p>';
-      const row = el("div", "frow"), bi = el("input", "vin"), wi = el("input", "vin"), sv = el("button", "vbtn", "Save"), tg = el("button", "vbtn", c.on ? "Mentor: ON" : "Mentor: OFF"); bi.type = wi.type = "time"; bi.value = c.bed; wi.value = c.wake; sv.type = tg.type = "button";
-      row.append(el("span", "", "bed"), bi, el("span", "", "up"), wi, sv, tg); mc.append(row);
-      sv.onclick = () => { Mentor.setCfg({ bed: bi.value || "23:00", wake: wi.value || "07:00" }); sv.textContent = "Saved"; }; tg.onclick = () => { const o = !Mentor.cfg().on; Mentor.setCfg({ on: o }); tg.textContent = o ? "Mentor: ON" : "Mentor: OFF"; };
-      mc.append(el("p", "cap", "How it works: I see when your screen turns on and off. After your bedtime I nag, then I call you to get you to bed. In the day I tell you to put the phone down after long use. Sleep is a guess from the longest time the screen stays off overnight.")); }
-    // what I notice
-    const ins = this.card(body, "WHAT I NOTICE"); const sum = a => a.reduce((x, y) => x + y, 0), avg = Math.round(sum(u7) / 7 * 10) / 10;
-    const t = []; t.push("You write me about " + avg + " messages a day. Today: " + u7[6] + "."); if (u7[5] > 0) t.push(u7[6] > u7[5] ? "That is more than yesterday (" + u7[5] + ")." : u7[6] < u7[5] ? "That is less than yesterday (" + u7[5] + ")." : "Same as yesterday.");
-    if (u && u.apps && u.apps[0]) t.push("Your most used app this week is " + u.apps[0].app + " (" + Math.round(u.apps[0].min / 6) / 10 + " h)."); if (calls.length) t.push("I called you " + calls.length + " time" + (calls.length > 1 ? "s" : "") + " and you answered " + ans.length + ".");
-    t.forEach(x => ins.append(el("p", "tip", x)));
-  }
+    r.append(nav); lay.appendChild(r);
+    const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
+  },
 };
 window.HUD = HUD;
 
 /* ---------- old wall is gone: "open the panels" now means the HUD ---------- */
-window.Wall = { isOpen() { return HUD.viewOpen(); }, show() { Ctl.openAll(); }, hide() { HUD.closeView(); }, hideNow() { HUD.closeView(true); } };
-Ctl.openAll = function () { try { if (anyPanelOpen()) Ctl.closeAll(); } catch (e) {} HUD.set(true); return true; };
 const _fu = Ctl.fromUser.bind(Ctl);
 Ctl.fromUser = function (text) {
-  { const s = String(text || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
-    if (/\b(open|show|pull up|bring up|go to|let me see|take me to|start)( me)?( the| my| her| your| our)? (chats?|conversation|messages with you)\b/.test(s) || /^(please |buddy |dummy |hey )*(chats?|open chats?)$/.test(s)) { try { HUD.open("chat"); } catch (e) {} return "open"; }
-    if (!/\b(hide|close|remove|put away|turn off|get rid of|take away|dismiss)\b/.test(s) && /\bpanels?\b/.test(s) && s.split(" ").length <= 8) { try { HUD.closeView(true); } catch (e) {} HUD.set(true); return "open"; } }
-  const s = String(text || "").toLowerCase().trim();
-  if (/\b(hide|close|remove|put away|turn off|get rid of|take away)\b[^.!?]{0,24}\b(the |these |all |my )?(panels?|hud|dashboard panels)\b/.test(s)) { HUD.set(false); return "close"; }
-  if (/\b(reset|fix|tidy|rearrange|reorganize|put back)\b[^.!?]{0,24}\b(the |these |all |my )?panels?\b/.test(s)) { HUD.set(true); HUD.reset(); return "open"; }
-  if (/\b(let'?s see how you work|how do you work|open yourself|show yourself|your settings|open settings|show settings|open your settings|see your settings|enter yourself|your system)\b/.test(s)) { this.open("settings"); return "open"; }
-  if (/^(please |buddy |dummy |hey )*(open|show|pull up|bring up|go to|let me see|take me to)( me)?( the| my| her| your)? (map|world map|navigation)( panel)?$/.test(s)) { this.open("hub"); return "open"; }
-  if (/\b(open|show|pull up|bring up|go to|let me see|take me to|start)( me)?( the| my| her| your)? (studio|workshop|3d studio)\b/.test(s)) { this.openStudio(); return "open"; }
-  const v = s.match(/^(please |buddy |dummy |hey )*(open|show|pull up|bring up|go to|let me see|take me to)( me)?( the| my| her| your)? (analysis|analytics|calendar|messages|my messages|notifications|stats|statistics|weather|environment|system status)( panel| view)?$/);
-  if (v) { const m = { analysis: "ana", analytics: "ana", calendar: "mis", messages: "com", "my messages": "com", notifications: "com", stats: "sys", statistics: "sys", weather: "env", environment: "env", "system status": "sys" }[v[5]]; HUD.open(m); return "open"; }
+  const q = String(text || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
+  const v = q.match(/^(please |buddy |dummy |hey )*(open|show|pull up|bring up|go to|let me see|take me to)( me)?( the| my| her| your| our)? (chats?|conversation|map|world map|navigation|stats|statistics|calendar|messages|notifications|tasks|reminders|settings)( please)?$/);
+  if (v) { const w = v[5];
+    if (/map|navigation/.test(w)) this.open("hub"); else if (/settings/.test(w)) this.open("settings");
+    else { this.closeAll(); HUD.open(/chat|conversation/.test(w) ? "chat" : /calendar/.test(w) ? "mis" : /messages|notif/.test(w) ? "com" : /task|remind/.test(w) ? "tasks" : "stats"); }
+    return "open"; }
   return _fu(text);
 };
-Ctl.openStudio = function () {
-  try { HUD.closeView(true); } catch (e) {} let last = null; try { last = JSON.parse(lsGet("dummy:studio:last", "null")); } catch (e) {}
-  if (!last) last = { t: "Buddy's workshop", d: DEMO_BOT }; S3.show(last.t, last.d, true); return true;
-};
-// the panel opener also reaches the cards behind the hex buttons
-const _open = Ctl.open.bind(Ctl); Ctl.open = function (n) { const q = String(n || "").toLowerCase().trim(); try { HUD.closeView(true); } catch (e) {} if (q === "studio") return Ctl.openStudio(); if (q === "navigation") return _open("hub"); return _open(q); };
+const _open = Ctl.open.bind(Ctl); Ctl.open = function (n) { try { HUD.closeView(true); } catch (e) {} return _open(n); };
 
 /* ---------- the style ---------- */
 const css = document.createElement("style");
 css.textContent = `
+.offchat{display:none!important}
+#hubGrid,#hubDetail,#hubBody .pg,#hubBody>.pg{display:none!important}
+#hubMapBox{height:calc(100dvh - 140px)!important;max-height:none!important;aspect-ratio:auto!important}
+#hud#hud .hnav{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+.stsay{font-size:18px;margin:8px 4px}.stpane{min-height:0}
 .tile,.tiles,#menuBtn,#wx{display:none!important}
 .hclock{position:absolute!important;z-index:5;left:50%;top:2px;transform:translateX(-50%);text-align:center;pointer-events:none;display:block!important;white-space:nowrap}
 body.hudOn .core-wrap{touch-action:none}
@@ -4793,96 +4029,18 @@ body.hvOpen #miniOrb,body.hudOn #miniOrb,body.hudOn #modeLabel,body.hudOn #proc{
 `;
 document.head.appendChild(css);
 
-/* ---------- the 3D studio: she writes parts, the page draws and spins them ---------- */
-const NAMED = { red: "#e5484d", green: "#3fb950", blue: "#3b82f6", yellow: "#ffd23f", orange: "#ff8a3d", purple: "#9b5de5", pink: "#ff7eb6", white: "#f2f6f8", black: "#20262b", gray: "#8b98a3", grey: "#8b98a3", brown: "#8a5a3c", gold: "#e6b422", cyan: "#3ed6f0", teal: "#2aa6a0", silver: "#c3ccd3", sand: "#d9c28b", sky: "#7cc4f5" };
-const DEMO_BOT = "cylinder 0 0.95 0 0.55 1.5 0.55 silver; sphere 0 2.1 0 0.62 0.62 0.62 white; sphere -0.22 2.18 0.52 0.12 0.12 0.12 cyan; sphere 0.22 2.18 0.52 0.12 0.12 0.12 cyan; box -0.95 1.15 0 0.25 1.1 0.25 silver; box 0.95 1.15 0 0.25 1.1 0.25 silver; box -0.3 0.22 0 0.3 0.5 0.3 gray; box 0.3 0.22 0 0.3 0.5 0.3 gray; cone 0 2.9 0 0.1 0.5 0.1 gold; torus 0 1.5 0 0.62 0.14 0.62 cyan";
-const S3 = {
-  parts: [], yaw: 0.7, pitch: 0.38, zoom: 1, spin: true, drag: null, raf: 0, cv: null, title: "",
-  hex(c) { c = String(c || "").toLowerCase().trim(); if (NAMED[c]) c = NAMED[c]; if (/^#[0-9a-f]{3}$/.test(c)) c = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; return /^#[0-9a-f]{6}$/.test(c) ? c : "#9bd8e8"; },
-  parse(dsl) {
-    const out = [];
-    for (const raw of String(dsl || "").split(/[;\n]+/)) {
-      const t = raw.trim().split(/[\s,]+/).filter(Boolean); if (t.length < 2) continue;
-      const kind = t[0].toLowerCase().replace(/s$/, ""); if (!/^(box|cube|sphere|ball|cylinder|cone|torus|ring|pyramid|plane)$/.test(kind)) continue;
-      const nums = [], rest = []; for (const w of t.slice(1)) (isNaN(+w) || /^#/.test(w) ? rest : nums).push(w);
-      const n = i => (isFinite(nums[i]) ? +nums[i] : 0); const col = this.hex(rest[0] || "");
-      let sx = n(3) || 1, sy = nums.length > 4 ? n(4) || sx : sx, sz = nums.length > 5 ? n(5) || sx : sx;
-      out.push({ k: kind === "cube" ? "box" : kind === "ball" ? "sphere" : kind === "ring" ? "torus" : kind, x: n(0), y: n(1), z: n(2), sx, sy, sz, col, rx: n(6), ry: n(7), rz: n(8) });
-      if (out.length >= 70) break;
-    }
-    return out;
-  },
-  faces(p) {                                                       // each face is a list of points, centred on the part
-    const F = [], sx = p.sx, sy = p.sy, sz = p.sz, N = 14;
-    const quad = (a, b, c, d) => F.push([a, b, c, d]);
-    if (p.k === "box") { const x = sx / 2, y = sy / 2, z = sz / 2, v = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
-      for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]]) quad(v[f[0]], v[f[1]], v[f[2]], v[f[3]]); }
-    else if (p.k === "plane") { const x = sx / 2, z = sz / 2; quad([-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z]); }
-    else if (p.k === "sphere") { const La = 9, Lo = N, P = (i, j) => { const a = Math.PI * i / La - Math.PI / 2, b = 2 * Math.PI * j / Lo; return [Math.cos(a) * Math.cos(b) * sx, Math.sin(a) * sy, Math.cos(a) * Math.sin(b) * sz]; };
-      for (let i = 0; i < La; i++) for (let j = 0; j < Lo; j++) quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); }
-    else if (p.k === "cylinder" || p.k === "cone") { const top = p.k === "cone" ? 0 : 1, h = sy / 2, P = (j, y, r) => [Math.cos(2 * Math.PI * j / N) * sx * r, y, Math.sin(2 * Math.PI * j / N) * sz * r];
-      for (let j = 0; j < N; j++) quad(P(j, -h, 1), P(j + 1, -h, 1), P(j + 1, h, top), P(j, h, top));
-      F.push(Array.from({ length: N }, (_, j) => P(j, -h, 1))); if (top) F.push(Array.from({ length: N }, (_, j) => P(j, h, 1))); }
-    else if (p.k === "torus") { const R = sx, r = Math.min(sy, R * 0.9) * 0.5 + 0.0001, A = 16, B = 9, P = (i, j) => { const u = 2 * Math.PI * i / A, v = 2 * Math.PI * j / B; return [(R + r * Math.cos(v)) * Math.cos(u), r * Math.sin(v), (R + r * Math.cos(v)) * Math.sin(u)]; };
-      for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); }
-    else if (p.k === "pyramid") { const x = sx / 2, z = sz / 2, h = sy / 2, a = [-x, -h, -z], b = [x, -h, -z], c = [x, -h, z], d = [-x, -h, z], t = [0, h, 0]; quad(a, b, c, d); F.push([a, b, t], [b, c, t], [c, d, t], [d, a, t]); }
-    const cx = Math.cos(p.rx * Math.PI / 180), sxn = Math.sin(p.rx * Math.PI / 180), cy = Math.cos(p.ry * Math.PI / 180), syn = Math.sin(p.ry * Math.PI / 180), cz = Math.cos(p.rz * Math.PI / 180), szn = Math.sin(p.rz * Math.PI / 180);
-    return F.map(f => f.map(([x, y, z]) => { let a = x * cz - y * szn, b = x * szn + y * cz; x = a; y = b; b = y * cx - z * sxn; a = y * sxn + z * cx; y = b; z = a; a = x * cy + z * syn; b = -x * syn + z * cy; return [a + p.x, y + p.y, b + p.z]; }));
-  },
-  build(dsl) { this.parts = this.parse(dsl); this.mesh = []; let r = 0.01; for (const p of this.parts) { for (const f of this.faces(p)) { for (const q of f) r = Math.max(r, Math.hypot(q[0], q[1], q[2])); this.mesh.push({ f, c: p.col }); } } this.rad = r; const out = []; for (const m of this.mesh) { if (m.f.length !== 4) { out.push(m); continue; } const f = m.f, e = Math.max(Math.hypot(f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]), Math.hypot(f[3][0] - f[0][0], f[3][1] - f[0][1], f[3][2] - f[0][2])), n = Math.max(1, Math.min(6, Math.ceil(e / (r * 0.3)))); if (n === 1) { out.push(m); continue; } const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], P = (i, j) => L(L(f[0], f[1], i / n), L(f[3], f[2], i / n), j / n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push({ f: [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], c: m.c }); } this.mesh = out; return this.parts.length; },
-  shade(hex, l) { const n = parseInt(hex.slice(1), 16), k = 0.28 + 0.72 * l; return "rgb(" + Math.min(255, (n >> 16) * k + 14 | 0) + "," + Math.min(255, (n >> 8 & 255) * k + 14 | 0) + "," + Math.min(255, (n & 255) * k + 18 | 0) + ")"; },
-  draw() {
-    const c = this.cv; if (!c || !c.clientWidth) return; const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
-    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext("2d"); x.clearRect(0, 0, W, H);
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sc = Math.min(W, H) * 0.36 / this.rad * this.zoom, cam = 4 * this.rad;
-    const T = ([a, b, z]) => { const x1 = a * cy + z * sy, z1 = -a * sy + z * cy, y2 = b * cp + z1 * sp, z2 = -b * sp + z1 * cp, k = cam / (cam + z2); return [W / 2 + x1 * sc * k, H * 0.52 - y2 * sc * k, z2]; };
-    // floor ring and grid
-    x.strokeStyle = "rgba(96,213,242,.18)"; x.lineWidth = dpr; const gy = -this.rad * 0.0; for (let i = -4; i <= 4; i++) { const a = T([i * this.rad / 2, this.floor(), -2 * this.rad]), b = T([i * this.rad / 2, this.floor(), 2 * this.rad]); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); const c1 = T([-2 * this.rad, this.floor(), i * this.rad / 2]), d1 = T([2 * this.rad, this.floor(), i * this.rad / 2]); x.beginPath(); x.moveTo(c1[0], c1[1]); x.lineTo(d1[0], d1[1]); x.stroke(); }
-    const L = [0.45, 0.8, 0.4], ln = Math.hypot(...L), polys = [];
-    for (const m of this.mesh) {
-      const pts = m.f.map(T); let z = 0; for (const q of pts) z += q[2]; z /= pts.length;
-      const a = m.f[0], b = m.f[1], d = m.f[m.f.length - 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-      let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-      const rx = nx * cy + nz * sy, rz0 = -nx * sy + nz * cy, ry = ny * cp + rz0 * sp, rz = -ny * sp + rz0 * cp;       // normal in camera space
-      polys.push({ pts, z, l: Math.abs(rx * L[0] / ln + ry * L[1] / ln - rz * L[2] / ln), c: m.c });
-    }
-    polys.sort((p, q) => q.z - p.z);
-    for (const p of polys) { x.beginPath(); p.pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); const col = this.shade(p.c, Math.min(1, p.l)); x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 1 * dpr; x.fill(); x.stroke(); }
-  },
-  floor() { let m = 1e9; for (const f of this.mesh) for (const q of f.f) m = Math.min(m, q[1]); return isFinite(m) ? m : 0; },
-  loop() { cancelAnimationFrame(this.raf); const go = () => { this.raf = requestAnimationFrame(go); if (!Studio.isOpen() || !$("#studio").classList.contains("m3d")) return; if (this.spin && !this.drag) this.yaw += 0.008; this.draw(); }; go(); },
-  mount() {
-    if (this.cv) return; const s = $("#studio"), w = el("div"); w.id = "studio3d"; const cv = el("canvas"); const bar = el("div", "sb"); const b1 = el("button", "", "SPIN"), b2 = el("button", "", "RESET"), info = el("span", "", ""); b1.type = b2.type = "button"; bar.append(b1, b2, info); w.append(cv, bar); s.append(w); this.cv = cv; this.info = info;
-    b1.onclick = () => { this.spin = !this.spin; b1.textContent = this.spin ? "SPIN" : "SPIN OFF"; }; b2.onclick = () => { this.yaw = 0.7; this.pitch = 0.38; this.zoom = 1; };
-    const pts = new Map(); let last = 0;
-    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); this.drag = 1; });
-    cv.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); if (pts.size === 2) { const ks = [...pts.keys()], a = pts.get(ks[0]), b = pts.get(ks[1]), d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const a2 = pts.get(ks[0]), b2_ = pts.get(ks[1]), d1 = Math.hypot(a2[0] - b2_[0], a2[1] - b2_[1]); if (d0) this.zoom = Math.max(0.3, Math.min(4, this.zoom * d1 / d0)); return; } this.yaw += (e.clientX - o[0]) * 0.01; this.pitch = Math.max(-1.2, Math.min(1.3, this.pitch + (e.clientY - o[1]) * 0.01)); pts.set(e.pointerId, [e.clientX, e.clientY]); });
-    const up = e => { pts.delete(e.pointerId); if (!pts.size) this.drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
-    cv.addEventListener("wheel", e => { e.preventDefault(); this.zoom = Math.max(0.3, Math.min(4, this.zoom * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: false });
-    this.loop();
-  },
-  show(title, dsl, quiet) {
-    const n = this.build(dsl); if (!n) return 0; this.mount(); this.title = title; this.yaw = 0.7; this.pitch = 0.38; this.zoom = 1; this.spin = true;
-    const s = $("#studio"); Studio.show(title || "Built by Buddy", " "); s.classList.add("m3d"); this.info.textContent = n + " PARTS · DRAG TO TURN · PINCH TO ZOOM"; if (!quiet) lsSet("dummy:studio:last", JSON.stringify({ t: title || "Built by Buddy", d: dsl })); return n;
-  }
-};
-const _sShow = Studio.show.bind(Studio); Studio.show = function (t, x) { if (x !== " ") { const s = $("#studio"); s && s.classList.remove("m3d"); } return _sShow(t, x); };
-Studio.model = (t, d) => S3.show(t, d); window.S3 = S3;
-
 /* ---------- her tags: [[build: title | parts]] and [[endcall]] ---------- */
 const _take = window.takeActions;
 window.takeActions = function (reply) {
   let s = String(reply || ""), extra = [];
-  s = s.replace(/\[\[\s*build\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["build", v]); return ""; });
-  s = s.replace(/\[\[\s*private\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["private", v]); return ""; });
+    s = s.replace(/\[\[\s*private\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["private", v]); return ""; });
   s = s.replace(/\[\[\s*(bedtime|mentor)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { extra.push([k.toLowerCase(), v]); return ""; });
   s = s.replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, (_, v) => { extra.push(["data", v]); return ""; });
   s = s.replace(/\[\[\s*endcall\s*\]\]/gi, () => { extra.push(["endcall", ""]); return ""; });
   s = s.replace(/\[\[\s*(caldel|caledit)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { extra.push([k.toLowerCase(), v]); return ""; });
   for (const [k, v] of extra) {
     try {
-      if (k === "build") { const q = v.split("|"); const title = q.length > 1 ? q.shift().trim() : "Built by Buddy"; const n = S3.show(title, q.join("|")); try { Act.add("built " + title + " (" + n + " parts)"); Live.push("say", "building " + title + " in my studio"); } catch (e) {} }
-      else if (k === "caldel" || k === "caledit") {
+      if (k === "caldel" || k === "caledit") {
         const q = v.split("|").map(x => x.trim()), day = q[0], title = (q[1] || "").toLowerCase(), P = PH2(), a = new Date(day + "T00:00").getTime();
         if (isFinite(a) && P && P.calRange) {
           const it = HUD.agenda(a, a + 864e5).find(i => i.cal && i.id != null && (!title || String(i.t).toLowerCase().includes(title) || title.includes(String(i.t).toLowerCase())));
@@ -4904,10 +4062,10 @@ window.takeActions = function (reply) {
 /* ---------- she knows her own app, and she knows when she is on a call ---------- */
 window.roundFNote = function () {
   const ask = (() => { const m = [...state.history].reverse().find(x => x.role === "user"); return m ? String(m.content) : ""; })();
-  let o = "\n\nYOUR OWN APP (know it by heart; he may ask about any part of it): The main screen is YOU: your orb sits in the middle, the time sits above it, and six live glass panels stand around you. The orb shrinks and slides away so it never touches them. He can drag a panel to move it and drag its corner to resize it; saying \"reset the panels\" puts them back. They stay up until he asks you to hide them; \"open the panels\" or \"show the panels\" brings them back. Tapping a panel opens its full view: SYSTEM STATUS (all your stats), ENVIRONMENT (the real weather, when rain comes and how hard, and what to wear or do), COMMUNICATIONS (every notification from WhatsApp, mail and every app, plus missed calls), LOCATION (the Hub with the big zoomable world map), MISSION (his calendar: the real one plus your reminders, he can add, edit and delete events), VOICE and MIND (your 3D brain). Five hex buttons at the bottom: Navigation (the world map), Analysis (charts of your work together: messages, brain use, progress, his screen time and sleep), Calendar, Messages, System (your own room: keys, voice, powers, persona). \"Open the map\" means the Hub map: {open hub}. \"Settings\", \"your settings\", \"let's see how you work\", \"open yourself\" mean your System room: {open settings}. \"Open studio\" opens your 3D Studio. To remove or change a calendar event you add one tag: [[caldel: YYYY-MM-DD | part of the title]] or [[caledit: YYYY-MM-DD | part of the title | new HH:MM | new title]]. You never search for an app when he says a panel name, and you never say you cannot find a panel.";
+  let o = "\n\nYOUR APP: your orb is the main screen with the time above it. Below are Chat, Map, Stats (messages, calendar, tasks), Persona and Settings. When he wakes you by name and messages are waiting, say \"Sir, you have N messages.\"" + (HUD.unread() ? " Waiting now: " + HUD.unread() + "." : " None are waiting now.");
   if (/\b(data|wi-?fi|internet|online|connection)\b/i.test(ask)) o += "\n\nMOBILE DATA AND WI-FI: when he asks you to turn data, internet or Wi-Fi on or off, add [[data: on]], [[data: off]], [[data: wifi on]] or [[data: wifi off]] and say one short line. Android only lets you do it through the phone's Internet panel, so you open it and tap the switch yourself; if the result says you could not, tell him honestly. When data is off you cannot think, but your offline ears still hear \"buddy, turn on the data\" and the phone does it without your brain.";
-  if (/\b(build|design|model|3d|studio|draw|make me|house|car|tree|robot|rocket|chair|castle|workshop)\b/i.test(ask)) o += "\n\nYOUR 3D STUDIO: when he asks you to build, design, model or make a thing you can draw in 3D (a house, a car, a tree, a robot, a rocket, a chair, a castle), build it yourself with ONE tag: [[build: Title | part; part; part]]. Each part is: shape x y z width height depth color rotX rotY rotZ. Shapes: box, sphere, cylinder, cone, torus, pyramid, plane. y is up, one unit is about a metre; for a sphere the sizes are the radii; for a cylinder and cone, width and depth are radii and height is the length; for a torus, width is the big radius and height the tube thickness. Colors are names or #hex. Rotations are degrees and optional. Use 8 to 40 parts, sit things on the floor (y = half the height), keep it neat, and make it look good. Example: [[build: Little house | box 0 1 0 4 2 3 sand; pyramid 0 2.9 0 4.6 1.6 3.6 red; box 0 0.7 1.51 0.8 1.4 0.1 brown; cylinder 1.6 3 0 0.2 1.2 0.2 gray]]. After the tag say one short line about what you made. Never read the tag out.";
-  try { const c = JSON.parse(lsGet("dummy:lastcall", "null")); if (c && Date.now() - c.at < 3 * 3600000) o += "\n\nTHE LAST CALL BETWEEN YOU (you remember it exactly; if he asks why you did or said something on it, answer from this honestly, in your own words, and never invent another reason): you rang because: " + c.why + ". When he picked up you said: \"" + (c.opening || "(your fallback line)") + "\"." + (c.openWhy ? " Your real reason for opening that way: " + c.openWhy : ""); } catch (e) {}
+  try { const c = JSON.parse(lsGet("dummy:lastcall", "null")); if (c && Date.now() - c.at < 7 * 86400000) o += "\n\nTHE LAST CALL BETWEEN YOU (you remember it exactly; if he asks why you did or said something on it, answer from this honestly, in your own words, and never invent another reason): you rang because: " + c.why + ". When he picked up you said: \"" + (c.opening || "(your fallback line)") + "\"." + (c.openWhy ? " Your real reason for opening that way: " + c.openWhy : ""); } catch (e) {}
+  { const cl = CallLog.list().slice(-3); if (cl.length) o += "\n\nYOUR CALLS ARE YOURS. You placed them. Never deny one, never act as if someone else said your words, and if a detail is not written here say you do not remember it.\n" + cl.map(c => "- " + new Date(c.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + ": you called him" + (c.why ? " because " + c.why : "") + "; " + (c.k === "answered" ? "he answered" + (c.sum ? ". " + c.sum : (c.lines || []).slice(0, 4).map(l => " | " + (l.r === "her" ? "you" : "he") + ": " + l.c.slice(0, 100)).join("")) : "he " + (c.k === "declined" ? "declined" : "missed it"))).join("\n"); }
   if (Date.now() - (window.__voiceTurn || 0) < 120000) o += "\n\nSMART LISTENING (his words came by voice and may be misheard): if ONE close-sounding word clearly fits the context, read it so silently; if two readings fit or it makes no sense, ask ONE short warm check ('Did you say X or Y?'); never invent words, never act on a call/send/delete/pay from a doubtful reading." + (Date.now() - (window.__unsure || 0) < 20000 ? " The ears reported LOW CONFIDENCE: lean to checking." : "");
   if (/\b(sleep|bed|tired|phone|screen|night|insomnia|nag|mentor|wake|morning|late)\b/i.test(ask) || new Date().getHours() >= 21 || new Date().getHours() < 6) o += Mentor.note();
   if (window.__inCall) o += "\n\nYOU ARE ON A LIVE PHONE CALL WITH HIM RIGHT NOW. He answered, so you are talking, not texting. Speak naturally and warmly like a person on the phone. Never say you will call again, never say you are calling, never mention notifications, messages, tags or the app. Do not say goodbye until he does or he asks to end it. When the call is over (he says bye, hang up, or he is done), say a short goodbye and add [[endcall]] at the end.";
@@ -5003,11 +4161,11 @@ const Mentor = {
   },
   deliver(text, call) {
     if (!call) { notifyOrSpeak(text); return; }
-    try { state.history.push({ role: "assistant", content: text, t: Date.now() }); saveHist(); } catch (e) {}
+    try { state.history.push({ role: "assistant", content: text, t: Date.now(), ch: "call" }); saveHist(); } catch (e) {}
     const P = PH2(); try { P.ring(text); } catch (e) {}
   },
   async tick() {
-    const c = this.cfg(); if (!c.on || !PH2() || document.hidden && false) return;
+    const c = this.cfg(); if (!c.on || !PH2() || window.__inCall) return;
     if (ordered(/(don'?t|do not|never|stop|no more|quit).*\b(nag\w*|mentor\w*|bother\w*|tell\w* me to (sleep|put))/i)) return;
     if (Energy.pct() < 15 || !Mind.ready) return;
     const sc = this.screen(); const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), bed = this.mins(c.bed), wake = this.mins(c.wake), s = this.st(), day = ymdOf(now);
@@ -5043,6 +4201,7 @@ const Mentor = {
   start() { setInterval(() => this.tick().catch(() => {}), 60000); setTimeout(() => { this.refreshSleep(); }, 8000); }
 };
 window.Mentor = Mentor;
+window.HUD_unread = () => HUD.unread(); window.HUD_line = n => HUD.line(n);
 
 { const dt = window.dummyTalk; window.dummyTalk = function (on) { if (!on) window.__spokeEnd = Date.now(); return dt && dt.apply(this, arguments); }; }
 window.__privRefresh = () => { const b = document.getElementById("privBtn"), p = document.getElementById("privHint"); if (!b) return; const on = privateOn(); b.textContent = on ? "Private mode: ON (Groq only)" : "Private mode: OFF (all providers)"; if (p) p.textContent = on ? "Your words go only to Groq (and your voice to Groq Whisper). Other providers get nothing, even if their keys are saved. Turn Groq's own Zero Data Retention on at console.groq.com > Data Controls." : "Other providers (Gemini, OpenRouter, NVIDIA, Z.ai, Cloudflare) can also see your words and may keep them."; };
@@ -5052,4 +4211,30 @@ Mentor.start();
 })();
 </script>
 
+<script>
+/* ---- one turn at a time: his words wait in line, and each keeps its own channel (typed, voice, call, notification) ---- */
+(function () {
+  const inner = window.send; let chain = Promise.resolve(), waiting = 0, gen = 0;
+  const until = (ok, ms) => new Promise(res => { const end = Date.now() + ms; const look = () => ok() || Date.now() > end ? res() : setTimeout(look, 150); look(); });
+  window.send = function (text, from) {
+    const t = String(text || "");
+    const job = { notif: from === "notif", call: !!window.__inCall, voice: from !== "notif" && Date.now() - (window.__voiceTurn || 0) < 1500, name: nameCall, g: gen };
+    if (waiting && SLEEP.test(t)) { job.g = ++gen; try { if (ctl) ctl.abort(); hush(); } catch (e) {} }      // "rest" never waits in line
+    const queued = waiting > 0 || busy; waiting++;
+    chain = chain.then(async () => {
+      if (job.g !== gen) return;
+      await until(() => !busy, 110000);
+      if (queued && !job.notif) await until(() => !speaking, 30000);                    // never cut herself off with the next one
+      viaNotif = job.notif; window.__textTurn = !job.voice; nameCall = job.name; window.__turnVoice = job.voice; if (job.voice) window.__voiceTurn = Date.now();
+      if (!job.notif && /^(hey |ok )?(buddy |dummy )?(do i have |have i got |check )?(any |how many )(new )?messages?( (do i have|for me|today))?[?.! ]*$/i.test(t.trim())) {
+        const n = window.HUD_unread ? HUD_unread() : 0; state.history.push({ role: "user", content: t, t: Date.now(), ch: chan() }); herSay(window.HUD_line(n)); await saveHist(); return;
+      }
+      await inner(t);
+    }).catch(() => {}).then(() => { waiting--; viaNotif = false; window.__turnVoice = undefined; });
+    return chain;
+  };
+  const ce = window.dummyCallEnded;
+  window.dummyCallEnded = function () { const r = ce && ce.apply(this, arguments); window.__inCall = false; const l = window.__later || []; window.__later = []; for (const x of l) { const c = String(noDir(x)).replace(/\s+/g, " ").trim().slice(0, 600); state.history.push({ role: "assistant", content: c, t: Date.now(), ch: "notif" }); try { DummyApp.chatNotify(c); } catch (e) {} } saveHist(); return r; };
+})();
+</script>
 </body></html>
