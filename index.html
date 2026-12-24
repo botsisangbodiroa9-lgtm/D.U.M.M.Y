@@ -1766,8 +1766,20 @@ async function pester() {
   pestering = false;
 }
 function hush() { try { if (window.DummyApp && DummyApp.stopSpeak) DummyApp.stopSpeak(); } catch (e) {} }
+// whatever way a model writes an action or a label, it is either acted or dropped, never read out
+const ACTION = /\b(laugh|chuckl|giggl|snicker|cackl|sigh|cough|scream|shout|yell|gasp|whisper|groan|snort|smil|smirk|grin|paus|yawn|hum|clears? (her )?throat|softly|quietly|loudly|dramatically|sarcastic|deadpan|teasing|excited|annoyed|angry|irritated|mock|wink|roll(s|ing)? (her )?eyes|leans?|nods?|shrugs?)/i;
+function tidy(t) {
+  const act = a => a.trim().split(/\s+/).length <= 6 && /^[A-Za-z ,'\-]+$/.test(a.trim()) ? "(" + a.trim() + ")" : " ";
+  return String(t == null ? "" : t)
+    .replace(/^\s*(buddy|dummy|assistant)\s*:\s*/i, "")
+    .replace(/\[\[[^\]]*\]\]|(\[)?\[([^\[\]\n]{0,80})\](?!\()/g, (m, dbl, a) => a === undefined || dbl ? m : /^\d{1,3}$/.test(a.trim()) ? m : /spoken aloud|typed in chat|by notification|phone call/i.test(a) ? " " : ACTION.test(a) ? act(a) : " ")
+    .replace(/<\/?[A-Za-z][^<>\n]{0,40}>/g, m => ACTION.test(m) ? act(m.replace(/[<>\/]/g, "")) : m)
+    .replace(/(?<![*\w])\*([^*\n]{2,60})\*(?![*\w])/g, (m, a) => ACTION.test(a) ? act(a) : m)
+    .replace(/\(([^()\n]{0,160})\)/g, (m, a) => ACTION.test(a) && (a.trim().split(/\s+/).length > 6 || /[^A-Za-z ,'\-]/.test(a)) && !/\d/.test(a) ? " " : m)
+    .replace(/[ \t]{2,}/g, " ");
+}
 function cleanSpeech(text) {
-  return String(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
+  return tidy(text).replace(/\[file:[^\]]*\]/g, " ").replace(/```[\s\S]*?```/g, " code. ").replace(/https?:\/\/\S+/g, " link ")
     .replace(/\be\.g\./gi, "for example").replace(/\bi\.e\./gi, "that is").replace(/\bvs\.?(?=\s)/gi, "versus").replace(/\bw\//gi, "with ").replace(/\s&\s/g, " and ").replace(/(\d)\s?%/g, "$1 percent").replace(/(\d)\s?\+(?=\s|$)/g, "$1 plus")
     .replace(/[*_`#>~|]/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim();
 }
@@ -1928,7 +1940,7 @@ const Say = {
     }
     if (cut <= 0) return;
     const head = rest.slice(0, cut);
-    if (head.lastIndexOf("(") > head.lastIndexOf(")") || head.lastIndexOf("{") > head.lastIndexOf("}")) return;
+    if (head.lastIndexOf("(") > head.lastIndexOf(")") || head.lastIndexOf("{") > head.lastIndexOf("}") || head.lastIndexOf("[") > head.lastIndexOf("]") || (head.split("*").length % 2) === 0) return;
     if (this.began && cut < 45) return;           // short pieces wait, so she does not sound choppy
     this.say(rest.slice(0, cut)); this.done += cut;
   },
@@ -2760,7 +2772,7 @@ async function localCommand(raw) {
 }
 
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
-function noTags(s) { return String(s || "").replace(/\[\s*\d{1,2}:\d{2}[^\]\n]{0,40}\]\s*/g, "").replace(/^\s*\[\s*(\d[^\]\n]{0,40})?$/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, ""); }
+function noTags(s) { return tidy(String(s || "").replace(/\[\s*\d{1,2}:\d{2}[^\]\n]{0,40}\]\s*/g, "").replace(/^\s*\[\s*(\d[^\]\n]{0,40})?$/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, "")); }
 function takeActions(reply) {
   const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music|place|clearplaces|automate|stopauto|calendar)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 3) };
