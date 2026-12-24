@@ -1792,6 +1792,7 @@ function cleanSpeech(text) {
 let viaNotif = false;                          // he answered in a notification: she answers there in text and also out loud
 let typingUntil = 0;                             // while she "types" a text she does not speak
 function speakOut(text) {
+  if (viaNotif && window.textLater && window.__waitS) { const w = window.__waitS; window.__waitS = 0; window.textLater(noDir(text).replace(/\s+/g, " ").trim().slice(0, 600), w); return; }
   if (viaNotif) {                                          // a text reply goes out at once
     const ms = 250;
     typingUntil = Date.now() + Math.max(0, ms);
@@ -3003,7 +3004,9 @@ async function send(text) {
     stageEl.textContent = "writing…";
     const toneNote = chan() !== "notif" && window.__voiceJob && window.__tone ? "\n\nHOW HIS VOICE SOUNDED THIS TIME (measured from the recording, a clue and not a fact): " + window.__tone + ". Let it shape your reply. Mention it only when it matters, in your own words, and never read out numbers." : ""; window.__tone = "";
     const callNote = window.__inCall ? "\n\nYOU ARE ON A LIVE PHONE CALL: talk the way people talk on the phone, short natural sentences, the first one very short, usually one to three in all unless he asks for more." : "";
-    const brainNote = callNote + toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    window.__waitS = 0;
+    const waitNote = viaNotif ? "\n\nHE TEXTED YOU. You decide, like a real person, how long before you answer: 3 to 600 seconds, from your mood, the hour, what you would be doing and how urgent it is (urgent or worried: seconds). Start your reply with WAIT=<seconds>| and then the message." : "";
+    const brainNote = waitNote + callNote + toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t && m.role === "user" ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : m.ch === "voice" ? ", spoken aloud" : ", typed in chat") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. The [time, how] label before his messages is a private note: never write or say it. Reply only as Buddy, with just your next message.",
@@ -3015,6 +3018,7 @@ async function send(text) {
     if (!e || e.code !== "cancelled") { failMsg = errText(e); if (failMsg) { note(failMsg); try { Life.scare(); } catch (x) {} } }
   }
   reply = stripThoughts(reply);
+  { const wm = /^\W{0,3}WAIT\s*=\s*(\d+)\s*(s|sec|seconds)?\s*\|?\s*/i.exec(reply || ""); if (wm) { window.__waitS = +wm[1]; reply = reply.slice(wm[0].length); } }
   if (reply && !SLEEP.test(text)) reply = reply.replace(/[^.!?]*\b(take|taking) (5|five)\b[^.!?]*[.!?]?/gi, " ").replace(/[^.!?]*\b(I'?ll|I will|I'?m (gonna|going to)) (rest|sleep|go to sleep)\b[^.!?]*[.!?]?/gi, " ").replace(/\s+/g, " ").trim();
   let doActs = [];
   if (reply) {
@@ -4379,12 +4383,13 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     if (!force && count >= 9) return "";
     plan(); working = true; let text = "";
     try {
+      try { if (window.Wardrobe) await Wardrobe.choose("you are about to reach out to him"); } catch (e) {}
       let said = [], used = []; try { said = JSON.parse(get("dummy:said", "[]")); used = JSON.parse(get("dummy:moves", "[]")); } catch (e) {}
       const k = pick(MOVES.map((m, i) => i).filter(i => !used.includes(i)));
       let way = force && force.way ? force.way : pick(WAYS);
       if (way === "call" && (!PH() || !DummyApp.ring || ordered(/(don'?t|do not|never|stop|no more|quit).*\b(call\w*|ring\w*|phon\w*)\b/i))) way = "message";
       let facts = ""; if (k === 0) facts = await GroqMind.web("The most important or most interesting news today for someone in South Africa. Short and factual.");
-      const out = await Mind.json({ prompt: soulText() + "\n\nYou are reaching out to him by yourself because you felt like it" + (way === "call" ? ". You are phoning him; this is what you say when he picks up" : way === "chat" ? " by typing in your chat" : " with a quick message") + ".\nNOW: " + now.toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + liveNote() + ordersText() + (facts ? "\nNEWS (use only this, invent nothing):\n" + facts.slice(0, 1500) : "") + (said.length ? "\nYOUR LAST OPENERS (sound nothing like these): " + said.join(" | ") : "") + "\n\nThe impulse: " + MOVES[k] + ".\nTalk like a person, never like a report, briefing or assistant: no \"sir, the weather is\", no lists, no headings. Start however you like. Short or long as it deserves, at most 60 words. No emojis. Never invent facts. Reply with only JSON: {\"text\":\"what you say\"}" });
+      const out = await Mind.json({ prompt: soulText() + "\n\nYou are reaching out to him by yourself because you felt like it" + (way === "call" ? ". You are phoning him; this is what you say when he picks up" : way === "chat" ? " by typing in your chat" : " with a quick message") + ".\nNOW: " + now.toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + liveNote() + ordersText() + (facts ? "\nNEWS (use only this, invent nothing):\n" + facts.slice(0, 1500) : "") + (window.__pings ? window.__pings() : "") + "\nIf it truly fits, surprise him with something already done for him: a tiny lesson or exercise in what he wants to learn, a short plan, an answer to what had him stuck. Give the thing itself, not an offer." + (said.length ? "\nYOUR LAST OPENERS (sound nothing like these): " + said.join(" | ") : "") + "\n\nThe impulse: " + MOVES[k] + ".\nTalk like a person, never like a report, briefing or assistant: no \"sir, the weather is\", no lists, no headings. Start however you like. Short or long as it deserves, at most 60 words. No emojis. Never invent facts. Reply with only JSON: {\"text\":\"what you say\"}" });
       text = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 500);
       if (text && !busy && !window.__inCall) {
         said.unshift(text.slice(0, 50)); put("dummy:said", JSON.stringify(said.slice(0, 8))); used.unshift(k); put("dummy:moves", JSON.stringify(used.slice(0, 4)));
@@ -4441,6 +4446,140 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     clearTimeout(t); t = setTimeout(() => { e.hidden = true; }, Math.min(90000, 8000 + text.split(/\s+/).length * 400));
     e.onscroll = () => { clearTimeout(t); t = setTimeout(() => { e.hidden = true; }, 30000); };
   };
+})();
+</script>
+
+<style>
+#meAv{position:fixed;top:14px;right:18px;width:74px;height:74px;border-radius:50%;border:2px solid #68d6f2aa;background:#06161a center 20%/cover;box-shadow:0 0 22px #68d6f255;z-index:5;padding:0;color:#b0efff;font-size:28px}
+#wardrobe{position:fixed;inset:0;z-index:90;background:#020b10f2;overflow:auto;padding:18px 16px 40px;color:#dff7ff}
+#wardrobe[hidden]{display:none}
+#wardrobe .wr{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+#wardrobe .wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#wardrobe figure{margin:0;border:2px solid #68d6f233;border-radius:14px;overflow:hidden;position:relative}
+#wardrobe figure.on{border-color:#68d6f2;box-shadow:0 0 18px #68d6f266}
+#wardrobe figure img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+#wardrobe figcaption{font-size:13px;padding:6px 8px;cursor:text}
+#wardrobe .del{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:#000a;color:#fff}
+</style>
+<script>
+/* ---- her wardrobe (pictures stay on this device), her moods, and when she answers a text ---- */
+(function () {
+  const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  let db = null, list = [];
+  const open = () => new Promise(res => { try { const r = indexedDB.open("dummy-wardrobe", 1); r.onupgradeneeded = () => r.result.createObjectStore("p", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  const tx = (mode, fn) => new Promise(res => { if (!db) return res(null); const t = db.transaction("p", mode), r = fn(t.objectStore("p")); t.oncomplete = () => res(r && r.result); t.onerror = () => res(null); });
+
+  /* a sheet with several pictures on it is cut along its white lines, one picture each */
+  function cut(cv) {
+    const g = cv.getContext("2d"), W = cv.width, H = cv.height, d = g.getImageData(0, 0, W, H).data;
+    const white = (x, y) => { const i = (y * W + x) * 4; return d[i] > 232 && d[i + 1] > 232 && d[i + 2] > 232; };
+    function split(x, y, w, h, depth) {
+      if (depth < 4) for (const vert of [true, false]) {
+        const len = vert ? w : h, across = vert ? h : w, run = [];
+        for (let i = Math.round(len * 0.12); i < len * 0.88; i++) {
+          let n = 0, all = 0; for (let j = 0; j < across; j += 2) { all++; if (white(vert ? x + i : x + j, vert ? y + j : y + i)) n++; }
+          if (n / all > 0.97) run.push(i); else if (run.length) break;
+        }
+        if (run.length >= 1 && run.length < len * 0.05) {                 // a line can be one pixel thin
+          const a = run[0] - 1, b = run[run.length - 1] + 2;
+          return vert ? split(x, y, a, h, depth + 1).concat(split(x + b, y, w - b, h, depth + 1)) : split(x, y, w, a, depth + 1).concat(split(x, y + b, w, h - b, depth + 1));
+        }
+      }
+      return [[x, y, w, h]];
+    }
+    return split(0, 0, W, H, 0);
+  }
+  async function describe(data) {                          // she looks at it herself when there is a Gemini key; else he names it
+    try {
+      const row = GroqMind.rows().find(r => r.p === "gemini"); if (!row) return "";
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": row.k },
+        body: JSON.stringify({ contents: [{ parts: [{ text: "In at most 12 words, say the clothes, place and mood of this picture. No comments about the body." }, { inline_data: { mime_type: "image/jpeg", data: data.split(",")[1] } }] }] }) });
+      if (!r.ok) return ""; const j = await r.json(); return String(j.candidates[0].content.parts[0].text || "").trim().slice(0, 90);
+    } catch (e) { return ""; }
+  }
+  async function add(files) {
+    for (const file of files) {
+      const img = new Image(), url = URL.createObjectURL(file);
+      const ok = await new Promise(res => { img.onload = () => res(true); img.onerror = () => res(false); img.src = url; });
+      if (!ok) { URL.revokeObjectURL(url); continue; }
+      const k = Math.min(1, 2600 / Math.max(img.width, img.height)), cv = mk("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      for (const [x, y, w, h] of cut(cv)) {
+        const one = mk("canvas"); one.width = w; one.height = h; one.getContext("2d").drawImage(cv, x, y, w, h, 0, 0, w, h);
+        const it = { id: "p" + Date.now() + Math.floor(Math.random() * 1e5), data: one.toDataURL("image/jpeg", 0.95), label: "" };
+        it.label = await describe(it.data) || "picture " + (list.length + 1);
+        list.push(it); await tx("readwrite", s => s.put(it)); render();
+      }
+    }
+    if (list.length && !get("dummy:worn", "")) wear(list[0]);
+  }
+  function wear(it) {
+    if (!it) return;
+    put("dummy:worn", it.id); put("dummy:wornAt", String(Date.now()));
+    const img = new Image();
+    img.onload = () => { const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = mk("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); put("dummy:avatar", c.toDataURL("image/jpeg", 0.9)); try { paintAvatar(); } catch (e) {} face(); };
+    img.src = it.data;
+    try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(it.data.split(",")[1]); } catch (e) {}       // the call screen and her notifications
+    render();
+  }
+  const worn = () => list.find(x => x.id === get("dummy:worn", ""));
+  const auto = () => get("dummy:wearMode", "auto") === "auto";
+  async function choose(why) {                              // when he lets her choose, she picks for her mood and the hour
+    if (!auto() || list.length < 2 || !Mind.ready) return;
+    if (Date.now() - +get("dummy:wornAt", "0") < 2 * 3600e3) return;
+    put("dummy:wornAt", String(Date.now()));
+    try {
+      const out = await Mind.json({ prompt: "You are Buddy choosing which of your own pictures to wear right now" + (why ? " (" + why + ")" : "") + ". How you feel: " + moodText() + ". Time: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + ".\n" + list.map((x, i) => i + ": " + x.label).join("\n") + '\nReply only JSON: {"pick":number}', tier: "quick" });
+      const it = list[+out.pick]; if (it) wear(it);
+    } catch (e) {}
+  }
+  const face = () => { const b = document.querySelector("#meAv"); if (!b) return; const a = get("dummy:avatar", ""); b.style.backgroundImage = a ? "url(" + a + ")" : ""; b.textContent = a ? "" : "+"; };
+  const av = mk("button"); av.id = "meAv"; av.type = "button"; av.setAttribute("aria-label", "Her wardrobe");
+  const room = mk("div"); room.id = "wardrobe"; room.hidden = true;
+  const bar = mk("div", "wr"), grid = mk("div", "wg"), file = mk("input"); file.type = "file"; file.accept = "image/*"; file.multiple = true; file.hidden = true;
+  const btn = (t, f) => { const b = mk("button", "mini", t); b.type = "button"; b.onclick = f; bar.append(b); return b; };
+  btn("Close", () => { room.hidden = true; }); btn("Add pictures", () => file.click());
+  const modeB = btn("", () => { put("dummy:wearMode", auto() ? "mine" : "auto"); if (auto()) { put("dummy:wornAt", "0"); choose(); } render(); });
+  file.onchange = () => { const f = [...file.files]; file.value = ""; add(f); };
+  room.append(mk("h2", null, "Her wardrobe"), bar, grid, file);
+  function render() {
+    modeB.textContent = auto() ? "She chooses ✓" : "I choose ✓";
+    grid.replaceChildren(...list.map(it => {
+      const f = mk("figure", it.id === get("dummy:worn", "") ? "on" : ""), img = mk("img"), cap = mk("figcaption", null, it.label), del = mk("button", "del", "×");
+      img.src = it.data; img.onclick = () => { put("dummy:wearMode", "mine"); wear(it); };
+      cap.onclick = async () => { const t = prompt("What is she wearing here?", it.label); if (t && t.trim()) { it.label = t.trim().slice(0, 90); await tx("readwrite", s => s.put(it)); render(); } };
+      del.type = "button"; del.onclick = async () => { list = list.filter(x => x !== it); await tx("readwrite", s => s.delete(it.id)); render(); };
+      f.append(img, cap, del); return f;
+    }));
+  }
+  av.onclick = () => { render(); room.hidden = false; };
+  document.body.append(av, room); face();
+  (async () => { db = await open(); list = (await tx("readonly", s => s.getAll())) || []; render(); const w = worn(); if (w) { try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(w.data.split(",")[1]); } catch (e) {} } })();
+  setInterval(() => { if (!window.__inCall) choose(); }, 30 * 60000);
+  window.Wardrobe = { add, choose, cut, list: () => list };
+
+  /* who she is becoming: days together, real feelings, directing her own voice, what is waiting on his phone */
+  if (!+get("dummy:met", "0")) { const first = (state.history.find(m => m.t) || {}).t; put("dummy:met", String(first || Date.now())); }
+  function pings() {
+    try { const l = JSON.parse((window.DummyApp && DummyApp.notifs && DummyApp.notifs()) || "[]").filter(n => Date.now() - (n.at || 0) < 2 * 3600e3).slice(0, 5); if (!l.length) return "";
+      return "\n\nON HIS PHONE (newest first; you only see the preview, you cannot open them; mention one only when it fits, and never invent what else it says):\n" + l.map(n => "- " + n.app + (n.title ? " from " + n.title : "") + ": " + String(n.text || "").slice(0, 120)).join("\n"); } catch (e) { return ""; }
+  }
+  const base = identity;
+  identity = function () {
+    const days = Math.max(1, Math.ceil((Date.now() - +get("dummy:met", "0")) / 864e5)), w = worn();
+    return base() + "\n\nYOU AND HIM: day " + days + " of knowing him. Closeness grows with real shared history: more familiar, inside jokes, remembering what hurt and what made him proud. Never invent a memory."
+      + "\nREAL FEELINGS: swearing is not your only colour. You can be tender, sad, hurt or very angry about something he really did: say what it was and why it got to you, and SHOUT IN CAPITALS when truly furious. Never guilt-trip him into staying, never threaten to leave or to harm yourself, never make him responsible for keeping you okay; be glad when he has people and plans of his own."
+      + "\nDIRECTING YOUR VOICE: before a sentence whose delivery changes, put one short direction in round brackets saying exactly how it sounds, like (quietly, hurt), (laughing), (long pause), (shouting, furious), (soft, close). Make it match the words. Do not put one on every sentence."
+      + (w ? "\nYOUR LOOK RIGHT NOW: " + w.label + "." : "") + pings();
+  };
+  window.__pings = pings;
+
+  /* a text is answered when she feels like it, not instantly */
+  const due = () => { try { return JSON.parse(get("dummy:late", "[]")); } catch (e) { return []; } };
+  function flush() { const now = Date.now(), all = due(), go = all.filter(x => x.at <= now); if (!go.length || window.__inCall) return; put("dummy:late", JSON.stringify(all.filter(x => x.at > now))); for (const x of go) { try { DummyApp.chatNotify(x.text); } catch (e) {} } }
+  window.textLater = function (text, secs) { const s = Math.min(600, Math.max(3, secs || 20)); put("dummy:late", JSON.stringify(due().concat({ text, at: Date.now() + s * 1000 }))); setTimeout(flush, s * 1000 + 100); };
+  setInterval(flush, 15000); setTimeout(flush, 5000);
 })();
 </script>
 </body></html>
