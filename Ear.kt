@@ -581,22 +581,6 @@ class Ear(
         if (has("^(?:(?:hey|ok|okay|please|dummy|buddy|can you|could you|would you|just|now) )*(leave|exit|quit|close|minimi[sz]e|hide) (the |this |your )?(app|dummy|window)( now| please)?$") || has("^(?:(?:please|dummy|buddy) )*(go (to )?(the )?home( screen)?|go home)$")) {
             MainActivity.instance?.leave(); return "Okay, I am on your home screen."
         }
-        if (has("\\b(music|song|track|playlist)\\b") || has("^(skip|next song|previous song)\\b")) {
-            if (has("\\b(pause|stop|hold)\\b")) return if (Music.control(ctx, "pause")) "Paused." else "I could not reach your music."
-            if (has("\\b(next|skip)\\b")) return if (Music.control(ctx, "next")) "Next one." else "I could not reach your music."
-            if (has("\\b(previous|back|last)\\b")) return if (Music.control(ctx, "previous")) "Going back." else "I could not reach your music."
-        }
-        val pl = Regex("^(?:(?:hey|ok|okay|please|dummy|buddy|can you|could you|would you|just|now) )*play (.{2,40}?)(?: for me| please| now)?$").find(t)
-        if (pl != null && !has("\\b(game|games|video|videos)\\b")) {
-            val q = pl.groupValues[1].replace(Regex("^((a|an|any|one|some|the|my|random) )+"), "").replace(Regex(" ?(music|songs?|tracks?)$"), "").trim()
-            val r = Music.play(ctx, q)
-            return when { r == "needs_access" -> "I need your okay to see the songs on your phone. Ask me again after you allow it."; r.isEmpty() -> "I could not find that song on your phone."; else -> "Playing $r." }
-        }
-        val m = Regex("^(?:(?:hey|ok|okay|please|dummy|can you|could you|would you|just|now) )*(?:open|launch|start) (?:the |my )?(.{2,30}?)(?: app| please| now| for me)?$").find(t)
-        if (m != null && m.groupValues[1].split(" ").size <= 3 && !Regex("^(it|that|this|up|something|a new)\\b").containsMatchIn(m.groupValues[1])) {
-            val label = Powers.openApp(ctx, m.groupValues[1])
-            return if (label.isNotEmpty()) "Opening $label." else "I could not find an app called ${m.groupValues[1]}."
-        }
         return null
     }
 

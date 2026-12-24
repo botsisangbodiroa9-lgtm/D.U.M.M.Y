@@ -214,76 +214,13 @@ object Powers {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ring(ctx, reason, 0, next) }, REDIAL_MS[attempt])
     }
 
-    // mobile data / Wi-Fi: Android does not let any normal app flip these switches, so she opens the phone's own Internet panel and
-    // (only when her screen control is on) taps the one switch herself. She tells him the real result.
+    // mobile data / Wi-Fi: Android does not let a normal app flip these switches, so she opens the phone's own Internet panel.
     fun setData(ctx: Context, kind: String, on: Boolean, done: (String) -> Unit) {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
         val name = if (kind == "wifi") "Wi-Fi" else "mobile data"
         try {
             val i = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
-            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) { done("I could not open the internet panel."); return }
-        if (!ScreenService.enabled()) { done("I opened the internet panel. Tap the $name switch. If you switch on my screen control, I can tap it myself."); return }
-        var tries = 0
-        val step = object : Runnable { override fun run() {
-            tries++
-            when (ScreenService.setSwitch(kind, on)) {
-                "done" -> { h.postDelayed({ ScreenService.back(); done(if (on) "$name is on." else "$name is off.") }, 700) }
-                "already" -> { ScreenService.back(); done(if (on) "$name was already on." else "$name was already off.") }
-                else -> if (tries < 6) h.postDelayed(this, 700) else done("I opened the panel but could not find the $name switch. Please tap it.")
-            }
-        } }
-        h.postDelayed(step, 1400)
-    }
-
-    // ---- opening apps ------------------------------------------------------------------
-
-    private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
-    private val ALIAS = mapOf("yt" to "youtube", "insta" to "instagram", "ig" to "instagram", "fb" to "facebook", "store" to "playstore",
-        "maps" to "maps", "texts" to "messages", "sms" to "messages", "browser" to "chrome", "contacts" to "contacts", "recorder" to "soundrecorder",
-        "tiktok" to "tiktok", "whatsapp" to "whatsapp", "music" to "musicplayer", "camera" to "camera", "clock" to "clock", "calculator" to "calculator")
-
-    private fun lev(a: String, b: String): Int {
-        val d = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) { var prev = d[0]; d[0] = i
-            for (j in 1..b.length) { val t = d[j]; d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1); prev = t } }
-        return d[b.length]
-    }
-
-    fun openApp(ctx: Context, name: String): String {
-        val pm = ctx.packageManager
-        val q0 = norm(name)
-        val q = ALIAS[q0] ?: q0
-        if (q.isEmpty()) return ""
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        var best: String? = null; var bestLabel = ""; var bestScore = 0
-        for (ri in pm.queryIntentActivities(i, 0)) {
-            val label = ri.loadLabel(pm).toString(); val l = norm(label)
-            val score = when {
-                l == q -> 4
-                l.startsWith(q) -> 3
-                l.contains(q) -> 2
-                q.length >= 4 && q.contains(l) && l.length >= 3 -> 1
-                else -> 0
-            }
-            if (score > bestScore || (score == bestScore && score > 0 && label.length < bestLabel.length)) {
-                bestScore = score; best = ri.activityInfo.packageName; bestLabel = label
-            }
-        }
-        if (best == null) {                                        // a loose or mis-heard name: closest app label (one or two letters off), or a word in the package name
-            var bd = 99
-            for (ri in pm.queryIntentActivities(i, 0)) {
-                val l = norm(ri.loadLabel(pm).toString()); val pk = norm(ri.activityInfo.packageName)
-                val d = minOf(lev(q, l), if (l.length > q.length) lev(q, l.substring(0, q.length)) else 99)
-                val limit = if (q.length >= 8) 2 else if (q.length >= 5) 1 else 0
-                if (d <= limit && d < bd) { bd = d; best = ri.activityInfo.packageName; bestLabel = ri.loadLabel(pm).toString() }
-                else if (bd == 99 && q.length >= 4 && pk.contains(q)) { best = ri.activityInfo.packageName; bestLabel = ri.loadLabel(pm).toString() }
-            }
-        }
-        val pkg = best ?: return ""
-        val launch = pm.getLaunchIntentForPackage(pkg) ?: return ""
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try { ctx.startActivity(launch); bestLabel } catch (e: Exception) { "" }
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); done("I opened the internet panel. Tap the $name switch.")
+        } catch (e: Exception) { done("I could not open the internet panel.") }
     }
 
     // ---- torch, volume, do not disturb, battery ------------------------------------------

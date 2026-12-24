@@ -91,25 +91,12 @@ class MainActivity : Activity() {
         // exchanges that happened in notifications while the page was closed
         @JavascriptInterface fun takeTurns(): String { val p = getSharedPreferences("dummy", MODE_PRIVATE); val t = p.getString("nturns", "[]") ?: "[]"; p.edit().putString("nturns", "[]").apply(); return t }
         // her eyes and hands (only in apps you allowed; the phone checks every action itself)
-        @JavascriptInterface fun screenOn(): Boolean = ScreenService.enabled()
-        @JavascriptInterface fun openScreenAccess() { runOnUiThread { try { startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } } }
-        @JavascriptInterface fun screenApps(): String = getSharedPreferences("dummy", MODE_PRIVATE).getString("screenApps", "[]") ?: "[]"
-        @JavascriptInterface fun setScreenApps(json: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("screenApps", json).apply() }
-        @JavascriptInterface fun screenDump(): String = ScreenService.dump(applicationContext)
-        @JavascriptInterface fun screenDo(spec: String): String = ScreenService.act(applicationContext, spec)
-        @JavascriptInterface fun launchables(): String {
-            val pm = packageManager; val arr = org.json.JSONArray()
-            val i = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-            for (ri in pm.queryIntentActivities(i, 0)) arr.put(org.json.JSONObject().put("n", ri.loadLabel(pm).toString()).put("p", ri.activityInfo.packageName))
-            return arr.toString()
-        }
         @JavascriptInterface fun beat() { lastBeat = System.currentTimeMillis() }
         @JavascriptInterface fun hasPin(): Boolean = PinGate.has(applicationContext)
         @JavascriptInterface fun setPin(old: String, new: String): String = PinGate.set(applicationContext, old, new)
         @JavascriptInterface fun askPin(why: String) { runOnUiThread { startActivity(android.content.Intent(this@MainActivity, PinActivity::class.java).putExtra("why", why).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         @JavascriptInterface fun dataUsage(): String = PinGate.data(applicationContext)
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
-        @JavascriptInterface fun openApp(name: String): String = Powers.openApp(applicationContext, name)
         @JavascriptInterface fun calAdd(title: String, startMs: Double, durMin: Int, remindMin: Int): String = Powers.addEvent(applicationContext, title, startMs.toLong(), durMin, remindMin)
         @JavascriptInterface fun geoStart() { runOnUiThread { geo?.resume(); OverlayService.instance?.refreshType() } }
         @JavascriptInterface fun myLocation(): String = Powers.location(applicationContext)
@@ -117,17 +104,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setLock(on: Boolean) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putBoolean("lockApp", on && PinGate.has(applicationContext)).apply() }
         @JavascriptInterface fun endCall() { RingActivity.live?.let { r -> r.runOnUiThread { r.hangUp() } } }
         @JavascriptInterface fun leaveApp() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
-        @JavascriptInterface fun musicList(q: String): String = Music.list(applicationContext, q)
-        @JavascriptInterface fun musicPlay(q: String): String = Music.play(applicationContext, q)
-        @JavascriptInterface fun musicDo(cmd: String): Boolean = Music.control(applicationContext, cmd)
-        @JavascriptInterface fun musicNow(): String = Music.now(applicationContext)
-        @JavascriptInterface fun askMusic() { runOnUiThread { try {
-            val pr = getSharedPreferences("dummy", MODE_PRIVATE)
-            // asked before and Android will not show the box again: open this app's settings page so he can switch it on
-            if (pr.getBoolean("askedMusic", false) && !shouldShowRequestPermissionRationale(Music.permission())) {
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            } else { pr.edit().putBoolean("askedMusic", true).apply(); requestPermissions(arrayOf(Music.permission()), 12) }
-        } catch (e: Exception) { } } }
         @JavascriptInterface fun torch(on: Boolean): Boolean = Powers.torch(applicationContext, on)
         @JavascriptInterface fun volume(mode: String, value: Int): Int = Powers.volume(applicationContext, mode, value)
         @JavascriptInterface fun dnd(on: Boolean): String = Powers.dnd(applicationContext, on)
@@ -397,9 +373,6 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == Ear.MIC_CODE) {
             ear.onPermission(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            askPermissions()
-        } else if (requestCode == 12) {
-            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) runJs("window.dummyMusicAllowed&&dummyMusicAllowed()")
             askPermissions()
         } else askPermissions()
         geo?.start(); OverlayService.instance?.refreshType()
