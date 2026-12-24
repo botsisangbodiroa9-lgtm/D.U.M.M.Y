@@ -47,6 +47,7 @@ class Ear(
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
         private const val END_CHUNKS = 8                     // 1 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
+        private const val REC_MAX = 16000 * 2 * 180     // three minutes
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
         private const val CARRY_MS = 1_500L                  // wait this long after a hanging sentence
@@ -231,7 +232,7 @@ class Ear(
     }
 
     private fun stopListening() {
-        running = false
+        running = false; recOn = false; recFlush = false
         val t = worker; worker = null
         try { t?.join(800) } catch (e: Exception) { }
         main.removeCallbacks(flushTask); main.removeCallbacks(idleTask)
@@ -270,6 +271,7 @@ class Ear(
         val buf = ByteArray(CHUNK)
         val pre = java.util.ArrayDeque<ByteArray>()
         val seg = ByteArrayOutputStream()
+        val rawSeg = ByteArrayOutputStream()      // the untouched sound, for hearing his tone
         var inSeg = false; var loudRun = 0; var quiet = 0
         var floor = 60.0
         var speechLevel = 900.0        // how loud you usually are; she turns the volume up to match
@@ -279,6 +281,16 @@ class Ear(
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
+                if (recOn || recFlush) {                      // he is recording: every sound is kept, nothing cuts him off
+                    if (inSeg) { inSeg = false; speechOn = false; seg.reset(); rawSeg.reset(); pre.clear(); loudRun = 0 }
+                    val piece = buf.copyOf(n)
+                    recRaw.write(piece)
+                    if (recRaw.size() >= REC_MAX || recFlush) {
+                        val audio = recRaw.toByteArray(); recRaw.reset(); recOn = false; recFlush = false
+                        main.post { onRecording(audio) }
+                    }
+                    continue
+                }
                 if (paused || mode == "off") {                // she is talking: her own sound is thrown away
                     inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false; pre.clear()
                     // while she talks, her own sound is thrown away: only the orb tap stops her
@@ -298,14 +310,14 @@ class Ear(
                     if (loud) loudRun++ else loudRun = 0
                     if (loudRun >= 2) {
                         inSeg = true; speechOn = true; quiet = 0; wakeSeen = false
-                        seg.reset(); for (c in pre) seg.write(c)
+                        seg.reset(); rawSeg.reset(); for (c in pre) seg.write(c)
                         if (mode == "rest") { wakeRec.reset(); for (c in pre) wakeRec.acceptWaveForm(c, c.size) }
                         if (mode == "awake") { sleepSeen = false; cmdRec.reset(); for (c in pre) cmdRec.acceptWaveForm(c, c.size); liveRec.reset(); lastLive = ""; for (c in pre) liveRec.acceptWaveForm(c, c.size) }
                         pre.clear()
                         if (mode == "awake") main.post { if (mode == "awake") say("hear", "") }
                     }
                 } else {
-                    seg.write(chunk)
+                    seg.write(chunk); rawSeg.write(raw)
                     if (loud) quiet = 0 else quiet++
                     if (mode == "rest" && !wakeSeen) {
                         val j = if (wakeRec.acceptWaveForm(chunk, n)) wakeRec.result else wakeRec.partialResult
@@ -328,10 +340,11 @@ class Ear(
                     val endNeed = if (sleepSeen) 4 else if (spoken > 8) 14 else if (spoken > 4) 11 else END_CHUNKS
                     if (quiet >= endNeed || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
+                        val plain = rawSeg.toByteArray()
                         val heardName = wakeSeen
                         if (mode == "awake") main.post { say("liveend", "") }
                         inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false; sleepSeen = false
-                        if (audio.size >= MIN_PCM) main.post { onSentence(audio, heardName) }
+                        if (audio.size >= MIN_PCM) main.post { onSentence(audio, heardName, plain) }
                         else main.post { if (mode == "rest") say("ignored", ""); kickCarry() }
                     }
                 }
@@ -349,7 +362,7 @@ class Ear(
 
     // ---- one sentence has been heard -------------------------------------------
 
-    private fun onSentence(audio: ByteArray, heardName: Boolean) {
+    private fun onSentence(audio: ByteArray, heardName: Boolean, plain: ByteArray) {
         if (mode == "off") return
         if (mode == "rest" && !heardName) return                // not for her: never sent anywhere
         val keys = keyList()
@@ -359,8 +372,67 @@ class Ear(
         val wasRest = mode == "rest"
         inflight++
         whisperPool.execute {
+            val heard = if (wasRest) null else toneEar(audio)
             val text = try { whisper(keys, audio) } catch (e: Exception) { null }
+            if (!wasRest && text != null) setTone(plain, text, heard)
             main.post { gotText(text, wasRest) }
+        }
+    }
+
+    // ---- recording: he taps, talks as long as he likes, taps again ----------------
+    @Volatile private var recOn = false
+    @Volatile private var recFlush = false
+    private val recRaw = ByteArrayOutputStream()
+    private val tonePool = Executors.newSingleThreadExecutor()
+    @Volatile var tone = ""
+        private set
+    @Volatile private var toneAt = 0L
+
+    fun recStart(): Boolean {
+        if (!running || mode == "off") return false
+        recRaw.reset(); paused = false
+        if (mode == "rest") { mode = "awake"; Music.listening(act.applicationContext, true); say("awake", "") }
+        main.removeCallbacks(idleTask); main.removeCallbacks(flushTask); carry = emptyList()
+        recOn = true
+        return true
+    }
+
+    fun recStop() { if (recOn) { recFlush = true; recOn = false } }
+
+    // the note about his voice, once, and only while it is fresh
+    fun takeTone(): String { val t = if (System.currentTimeMillis() - toneAt < 60_000) tone else ""; tone = ""; return t }
+
+    private fun toneEar(pcm: ByteArray) = if (pcm.size < 48000) null else tonePool.submit<String> { Tone.listen((prefs.getString("toneKey", "") ?: "").trim(), wav(pcm)) }
+
+    private fun setTone(plain: ByteArray, text: String, heard: java.util.concurrent.Future<String>?) {
+        val measured = try { Tone.measure(act.applicationContext, plain, norm(text).size) } catch (e: Exception) { "" }
+        val said = try { heard?.get(6, TimeUnit.SECONDS) ?: "" } catch (e: Exception) { "" }
+        tone = listOf(measured, said).filter { it.isNotEmpty() }.joinToString(". ")
+        toneAt = System.currentTimeMillis()
+    }
+
+    private fun onRecording(raw: ByteArray) {
+        say("recdone", "")
+        scheduleIdle()
+        if (raw.size < MIN_PCM) { say("ignored", ""); return }
+        val keys = keyList()
+        if (keys.isEmpty()) { say("error", "Hearing needs a Groq key saved in Settings."); return }
+        say("process", "")
+        inflight++
+        whisperPool.execute {
+            var peak = 1
+            var i = 0
+            while (i + 1 < raw.size) { val v = Math.abs(((raw[i + 1].toInt() shl 8) or (raw[i].toInt() and 255)).toShort().toInt()); if (v > peak) peak = v; i += 2 }
+            val audio = amplify(raw, (26000.0 / peak).coerceIn(1.0, 6.0))       // as loud as it can be without breaking
+            val heard = toneEar(audio)
+            val text = try { whisper(keys, audio) } catch (e: Exception) { null }
+            if (text != null) setTone(raw, text, heard)
+            main.post {
+                inflight = maxOf(0, inflight - 1)
+                if (text == null) say("error", "Hearing failed: " + whyFail)
+                else if (text.isBlank()) say("ignored", "")
+                else { if (lastLp < -0.5) say("unsure", ""); send(text.trim()) }
+            }
         }
     }
 

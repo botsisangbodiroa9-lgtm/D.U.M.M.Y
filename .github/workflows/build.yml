@@ -25,6 +25,7 @@ jobs:
           cp EdgeTts.kt app/src/main/java/com/dummy/home/EdgeTts.kt
           cp Gec.java app/src/main/java/com/dummy/home/Gec.java
           cp Ear.kt app/src/main/java/com/dummy/home/Ear.kt
+          cp Tone.kt app/src/main/java/com/dummy/home/Tone.kt
           mkdir -p app/src/main/res/xml
           cp PinGate.kt app/src/main/java/com/dummy/home/PinGate.kt
           cp NotifChat.kt app/src/main/java/com/dummy/home/NotifChat.kt

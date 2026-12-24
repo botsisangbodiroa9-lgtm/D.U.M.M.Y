@@ -685,7 +685,7 @@ const GroqMind = {
   setKey(k) { this.setKeyAt(0, k); },
   hasKey() { return this.rows().length > 0; },
   // her ears (Whisper) only work with Groq keys
-  syncEars() { try { window.DummyApp && DummyApp.setKey && DummyApp.setKey(JSON.stringify(this.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {} },
+  syncEars() { try { if (window.DummyApp && DummyApp.setToneKey) DummyApp.setToneKey(this.rows().filter(x => x.p === "gemini").map(x => x.k)[0] || ""); } catch (e) {} try { window.DummyApp && DummyApp.setKey && DummyApp.setKey(JSON.stringify(this.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {} },
   async init() { return true; },
   // her free Groq minds, best first. Each one has its own daily allowance, so when one is full she moves to the next and is still herself.
   ladder(row, tier, webOnly) {
@@ -2023,6 +2023,7 @@ window.dummyHeard = function (text, ts) {
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
   if (echoOfHer(text)) { Act.add("ignored: that was her own voice coming back"); return; }
   try { Caps.his(shown); } catch (e) {}
+  try { window.__tone = window.DummyApp && DummyApp.takeTone ? DummyApp.takeTone() : ""; } catch (e) { window.__tone = ""; }
   try { openWin(WIN.view); } catch (e) {}
   send(text);
 };
@@ -2073,7 +2074,7 @@ window.dummyEar = function (st, detail) {
   tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off");
   tog.onclick = () => { DummyApp.setWake(!DummyApp.wakeOn()); tog.textContent = "Always listening: " + (DummyApp.wakeOn() ? "on" : "off"); };
 })();
-try { if (window.DummyApp && DummyApp.setKey) DummyApp.setKey(JSON.stringify(GroqMind.rows().filter(x => x.p === "groq").map(x => x.k))); } catch (e) {}
+try { GroqMind.syncEars(); } catch (e) {}
 function earDone(rest) { try { if (window.DummyApp && DummyApp.turnDone) DummyApp.turnDone(!!rest); } catch (e) {} }
 /* energy bar and internet switch */
 $("#energy").onclick = () => {
@@ -2973,7 +2974,8 @@ async function send(text) {
       catch (e) { if (e && e.code === "cancelled") throw e; webNote = "\n\nYou tried to look this up on the internet but it did not work. Say so plainly and do not guess."; }
     }
     stageEl.textContent = "writing…";
-    const brainNote = webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    const toneNote = chan() !== "notif" && window.__voiceJob && window.__tone ? "\n\nHOW HIS VOICE SOUNDED THIS TIME (measured from the recording, a clue and not a fact): " + window.__tone + ". Let it shape your reply. Mention it only when it matters, in your own words, and never read out numbers." : ""; window.__tone = "";
+    const brainNote = toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : m.ch === "voice" ? ", spoken aloud" : ", typed in chat") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as Buddy, with just your next message.",
@@ -3914,7 +3916,7 @@ const HUD = {
     const r = el("div"); r.id = "hud"; this.root = r;
     const tm = $(".time"); if (tm) { tm.classList.add("hclock"); r.append(tm); }
     const nav = el("nav", "hnav");
-    const talk = () => { try { if (speaking || busy) window.dummyInterrupt(); const D = window.DummyApp; if (!D || !D.wakeEars) { this.open("chat"); return; } if (D.wakeOn && !D.wakeOn() && D.setWake) D.setWake(true); window.__voiceTurn = Date.now(); window.__textTurn = false; setTimeout(() => D.wakeEars(), 120); Orb.set("listening"); } catch (e) {} };
+    const talk = () => { try { const R = window.DummyApp; if (R && R.recStart) { window.dummyRecord(); return; } if (speaking || busy) window.dummyInterrupt(); const D = window.DummyApp; if (!D || !D.wakeEars) { this.open("chat"); return; } if (D.wakeOn && !D.wakeOn() && D.setWake) D.setWake(true); window.__voiceTurn = Date.now(); window.__textTurn = false; setTimeout(() => D.wakeEars(), 120); Orb.set("listening"); } catch (e) {} };
     for (const [n, f] of [["Chat", () => this.open("chat")], ["Talk", talk]]) {
       const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
     }
@@ -4373,6 +4375,26 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   // a weather question she answers in her own words, from the real numbers
   const live = liveNote; liveNote = () => live() + (window.__wx && Date.now() - window.__wx.t < 120000 ? "\nREAL WEATHER HE ASKED ABOUT (tell it in your own casual words, not as a report): " + window.__wx.w : "");
   setTimeout(() => move(), 40000); setInterval(() => move(), 2 * 60000);
+})();
+</script>
+<script>
+/* tap Talk, say it all, tap Send */
+(function () {
+  let timer = null, from = 0;
+  const btn = () => document.querySelector('#hud .hx[aria-label="Talk"]');
+  const show = t => { const b = btn(); if (b) b.querySelector("small").textContent = t; };
+  const done = () => { clearInterval(timer); timer = null; show("Talk"); };
+  window.dummyRecord = function (again) {
+    const D = window.DummyApp;
+    if (timer) { done(); D.recStop(); try { Orb.set("thinking"); } catch (e) {} return; }
+    try { if (speaking || busy) window.dummyInterrupt(); } catch (e) {}
+    if (D.wakeOn && !D.wakeOn()) D.setWake(true);
+    if (!D.recStart()) { if ((again || 0) < 8) { show("Wait"); setTimeout(() => window.dummyRecord((again || 0) + 1), 700); } else { show("Talk"); note("I could not open the microphone. Check that the app may use it."); } return; }
+    from = Date.now(); window.__voiceTurn = from;
+    const tick = () => { const s = Math.floor((Date.now() - from) / 1000); show("Send " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")); try { Orb.set("listening"); } catch (e) {} };
+    tick(); timer = setInterval(tick, 500);
+  };
+  const ear = window.dummyEar; window.dummyEar = function (st) { if (st === "recdone") { done(); return; } if (st === "off" || st === "error") done(); return ear && ear.apply(this, arguments); };
 })();
 </script>
 </body></html>

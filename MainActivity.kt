@@ -122,6 +122,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun getFlag(name: String, def: Boolean): Boolean = Powers.flag(applicationContext, name, def)
         @JavascriptInterface fun setFlag(name: String, on: Boolean) { Powers.setFlag(applicationContext, name, on) }
         @JavascriptInterface fun wakeEars() { runOnUiThread { ear.wakeUp() } }
+        @JavascriptInterface fun recStart(): Boolean = ear.recStart()
+        @JavascriptInterface fun recStop() { ear.recStop() }
+        @JavascriptInterface fun takeTone(): String = ear.takeTone()
+        @JavascriptInterface fun setToneKey(k: String) { getSharedPreferences("dummy", MODE_PRIVATE).edit().putString("toneKey", k.trim()).apply() }
         // her ears
         @JavascriptInterface fun setWake(on: Boolean) { runOnUiThread { ear.setWake(on) } }
         @JavascriptInterface fun wakeOn(): Boolean = ear.wakeOn
