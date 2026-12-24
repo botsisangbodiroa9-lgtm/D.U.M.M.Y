@@ -274,6 +274,7 @@ class Speaker(private val ctx: Context, private val onTalk: (Boolean) -> Unit) {
         var why: String
         try {
             val j = JSONObject().put("text", forFish(text)).put("format", "mp3").put("mp3_bitrate", 128).put("normalize", true)
+            if (RingActivity.live != null) j.put("latency", "balanced").put("chunk_length", 100)     // on a call: the sound starts sooner
             if (fishVoice().isNotEmpty()) j.put("reference_id", fishVoice())
             val req = okhttp3.Request.Builder().url("https://api.fish.audio/v1/tts")
                 .header("Authorization", "Bearer " + fishKey()).header("model", FISH_MODEL)

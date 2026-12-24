@@ -2621,10 +2621,7 @@ function scheduleBrief() {
 function phWhenFree(fn, tries) { if (!busy || (tries || 0) > 25) fn(); else setTimeout(() => phWhenFree(fn, (tries || 0) + 1), 1500); }
 window.dummyAlert = function (text) { Act.add("alert: " + String(text).slice(0, 80)); };   // the notification is enough: never spoken
 window.dummyNotif = function () {};
-window.dummyAnswered = async function (reason) {
-  await whenBooted();
-  try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
-  Act.add("you answered her call"); noteCall("answered", String(reason || ""));
+async function callOpening(reason) {
   let why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
   if (/Answer and I will brief you/.test(why)) { let f = ""; try { f = await phBrief(); } catch (e) {} why = "you promised to fill him in. Chat it through like a friend, never as a report. The real facts: " + f; }
   let line = "", openWhy = "";
@@ -2636,6 +2633,18 @@ window.dummyAnswered = async function (reason) {
     const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 9000))]);
     line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : ""; openWhy = out && typeof out.why === "string" ? out.why.slice(0, 240) : "";
   } catch (e) {}
+  return { why, line, openWhy };
+}
+let ringPrep = null;
+window.dummyRinging = async function (reason) {          // the phone is still ringing: her first words are prepared now, so answering is instant
+  await whenBooted(); ringPrep = { reason: String(reason || ""), at: Date.now(), p: callOpening(reason).catch(() => null) };
+};
+window.dummyAnswered = async function (reason) {
+  await whenBooted();
+  try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
+  Act.add("you answered her call"); noteCall("answered", String(reason || ""));
+  const ready = ringPrep && ringPrep.reason === String(reason || "") && Date.now() - ringPrep.at < 120000 ? ringPrep.p : null; ringPrep = null;
+  const { why, line, openWhy } = (ready && await ready) || await callOpening(reason);
   try { localStorage.setItem("dummy:lastcall", JSON.stringify({ why, opening: line, openWhy, at: Date.now() })); } catch (e) {}
   herSay(line || (/^Remind him.*about: (.+?)\.?$/.exec(why) ? "Sir, it is time for " + /^Remind him.*about: (.+?)\.?$/.exec(why)[1] + ". Come on, no more delays." : "Hey, it's me. I just wanted to talk to you."));
 };
@@ -2979,7 +2988,7 @@ async function send(text) {
   ctl = new AbortController();
   let th = null, reply = null, started = false, failMsg = "";
   try {
-    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text);   // she answers at once; she thinks about it after, in the background
+    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && (window.__inCall || !WEBISH.test(text));   // she answers at once; she thinks about it after, in the background
     if (simple || WEB_ASK.test(text)) th = { error: "skipped" };
     else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
@@ -2993,11 +3002,12 @@ async function send(text) {
     }
     stageEl.textContent = "writing…";
     const toneNote = chan() !== "notif" && window.__voiceJob && window.__tone ? "\n\nHOW HIS VOICE SOUNDED THIS TIME (measured from the recording, a clue and not a fact): " + window.__tone + ". Let it shape your reply. Mention it only when it matters, in your own words, and never read out numbers." : ""; window.__tone = "";
-    const brainNote = toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    const callNote = window.__inCall ? "\n\nYOU ARE ON A LIVE PHONE CALL: talk the way people talk on the phone, short natural sentences, the first one very short, usually one to three in all unless he asks for more." : "";
+    const brainNote = callNote + toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t && m.role === "user" ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : m.ch === "voice" ? ", spoken aloud" : ", typed in chat") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. The [time, how] label before his messages is a private note: never write or say it. Reply only as Buddy, with just your next message.",
-      turns, tier: !images && !f && state.tier === "default" && nWords <= 12 ? "quick" : state.tier, signal: ctl.signal, images,
+      turns, tier: !images && !f && state.tier === "default" && nWords <= (window.__inCall ? 40 : 12) ? "quick" : state.tier, signal: ctl.signal, images,
       onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {

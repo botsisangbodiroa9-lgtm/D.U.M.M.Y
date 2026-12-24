@@ -207,13 +207,12 @@ class Ear(
             val wakeRec = Recognizer(m, 16000.0f, "[\"buddy\", \"hey buddy\", \"hi buddy\", \"hello buddy\", \"yo buddy\", \"oi buddy\", \"wake up buddy\", \"buddy wake up\", \"come here buddy\", \"come on buddy\", \"good morning buddy\", \"morning buddy\", \"dummy\", \"hey dummy\", \"hay dummy\", \"wake up\", \"dummy wake up\", \"wake up dummy\", \"come back\", \"are you there\", \"you there\", \"hello dummy\", \"hi dummy\", \"yo dummy\", \"oi dummy\", \"come here\", \"come here dummy\", \"come on dummy\", \"wake\", \"are you awake\", \"are you up\", \"you awake\", \"where are you\", \"where did you go\", \"i am back\", \"i need you\", \"rise and shine\", \"get up\", \"talk to me\", \"listen to me\", \"speak to me\", \"say something\", \"good morning dummy\", \"morning dummy\", \"wake up now\", \"please wake up\", \"hey dummy wake up\", \"[unk]\"]")
             val minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             @Suppress("MissingPermission")
-            val rec = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
+            val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 32000))
             // let the phone lift quiet voices too
             try { android.media.audiofx.AutomaticGainControl.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
-            // her own voice from the speaker must not drown yours: echo cancelling and noise removal, where the phone has them
+            // echo cancelling where the phone has it. No noise remover: it shaves off parts of words and Whisper then guesses
             try { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
-            try { if (android.media.audiofx.NoiseSuppressor.isAvailable()) android.media.audiofx.NoiseSuppressor.create(rec.audioSessionId)?.setEnabled(true) } catch (x: Exception) { }
             rec.startRecording()
             if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 rec.release(); wakeRec.close()
@@ -300,7 +299,7 @@ class Ear(
                 val level = rms(raw)
                 if (++musicTick >= 25) { musicTick = 0; musicOn = Music.playing(act.applicationContext) }
                 // with music or a video playing, only sound clearly above the room counts as you
-                val loud = if (musicOn) level > maxOf(220.0, floor * 2.6 + 80) else level > maxOf(110.0, floor * 1.8 + 40)
+                val loud = if (musicOn) level > maxOf(220.0, floor * 2.6 + 80) else level > maxOf(90.0, floor * 1.7 + 35)
                 if (loud) speechLevel = (speechLevel * 0.97 + level * 0.03).coerceIn(150.0, 9000.0)
                 val gain = (4000.0 / speechLevel).coerceIn(1.0, 6.0)
                 val chunk = amplify(raw, gain)
@@ -337,7 +336,8 @@ class Ear(
                     }
                     // the longer he has been talking, the longer she waits before she thinks he is done (a long thought has pauses in it)
                     val spoken = seg.size() / 32000
-                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) 14 else if (spoken > 4) 11 else END_CHUNKS
+                    val onCall = RingActivity.live != null      // on a call she answers sooner; carry on talking and the pieces are still joined
+                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) (if (onCall) 10 else 14) else if (spoken > 4) (if (onCall) 8 else 11) else if (onCall) 6 else END_CHUNKS
                     if (quiet >= endNeed || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
                         val plain = rawSeg.toByteArray()
@@ -374,7 +374,7 @@ class Ear(
         whisperPool.execute {
             val heard = if (wasRest) null else toneEar(audio)
             val text = try { whisper(keys, audio) } catch (e: Exception) { null }
-            if (!wasRest && text != null) setTone(plain, text, heard)
+            if (!wasRest && text != null) setTone(plain, text, heard, 200L)   // never hold his words back for the tone
             main.post { gotText(text, wasRest) }
         }
     }
@@ -407,9 +407,9 @@ class Ear(
 
     private fun toneEar(pcm: ByteArray) = if (pcm.size < 48000) null else tonePool.submit<String> { Tone.listen((prefs.getString("toneKey", "") ?: "").trim(), wav(pcm)) }
 
-    private fun setTone(plain: ByteArray, text: String, heard: java.util.concurrent.Future<String>?) {
+    private fun setTone(plain: ByteArray, text: String, heard: java.util.concurrent.Future<String>?, waitMs: Long = 6000L) {
         val measured = try { Tone.measure(act.applicationContext, plain, norm(text).size) } catch (e: Exception) { "" }
-        val said = try { heard?.get(6, TimeUnit.SECONDS) ?: "" } catch (e: Exception) { "" }
+        val said = try { heard?.get(waitMs, TimeUnit.MILLISECONDS) ?: "" } catch (e: Exception) { "" }
         tone = listOf(measured, said).filter { it.isNotEmpty() }.joinToString(". ")
         toneAt = System.currentTimeMillis()
     }
@@ -811,7 +811,7 @@ class Ear(
 
     // she must not hear herself: the microphone stays open but the sound is thrown away
     fun onSpeakStart() { paused = true }
-    fun onSpeakEnd() { main.postDelayed({ if (!speaker.busy) paused = false }, 1100) }
+    fun onSpeakEnd() { main.postDelayed({ if (!speaker.busy) paused = false }, if (RingActivity.live != null) 450L else 1100L) }   // on a call, his first words are not lost
 
     fun shutdown() {
         main.removeCallbacksAndMessages(null)

@@ -104,6 +104,7 @@ class RingActivity : Activity() {
         reason = intent?.getStringExtra("reason") ?: "I wanted to talk to you."
         attempt = intent?.getIntExtra("attempt", 1) ?: 1
         ringing = true
+        MainActivity.instance?.runJs("window.dummyRinging&&dummyRinging(" + org.json.JSONObject.quote(reason) + ")")     // she thinks of her first words while it rings
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
