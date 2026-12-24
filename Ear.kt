@@ -397,6 +397,9 @@ class Ear(
         return true
     }
 
+    @Volatile private var keepAll = false
+    private val patient by lazy { http.newBuilder().callTimeout(150, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).writeTimeout(90, TimeUnit.SECONDS).build() }
+
     fun recStop() { if (recOn) { recFlush = true; recOn = false } }
 
     // the note about his voice, once, and only while it is fresh
@@ -425,7 +428,8 @@ class Ear(
             while (i + 1 < raw.size) { val v = Math.abs(((raw[i + 1].toInt() shl 8) or (raw[i].toInt() and 255)).toShort().toInt()); if (v > peak) peak = v; i += 2 }
             val audio = amplify(raw, (26000.0 / peak).coerceIn(1.0, 6.0))       // as loud as it can be without breaking
             val heard = toneEar(audio)
-            val text = try { whisper(keys, audio) } catch (e: Exception) { null }
+            keepAll = true
+            val text = try { whisper(keys, audio) } catch (e: Exception) { null } finally { keepAll = false }
             if (text != null) setTone(raw, text, heard)
             main.post {
                 inflight = maxOf(0, inflight - 1)
@@ -463,7 +467,7 @@ class Ear(
     private fun whisper(keys: List<String>, pcm: ByteArray): String? {
         val sound = wav(pcm)
         whyFail = ""
-        for (k in keys) {
+        for (k in if (keepAll) keys + keys else keys) {
             val r = try { whisperOnce(k, sound) } catch (e: Exception) { whyFail = "network: " + (e.message ?: "no connection"); null }
             if (r != null && r != RETRY) return r
         }
@@ -475,8 +479,14 @@ class Ear(
         val m = model ?: return null
         return try {
             val r = Recognizer(m, 16000f)
-            r.acceptWaveForm(pcm, pcm.size)
-            val t = JSONObject(r.finalResult).optString("text", "").trim()
+            val all = StringBuilder()                 // every piece it finishes is kept, not only the last one
+            var at = 0
+            while (at < pcm.size) {
+                val part = pcm.copyOfRange(at, minOf(at + 8000, pcm.size)); at += part.size
+                if (r.acceptWaveForm(part, part.size)) all.append(JSONObject(r.result).optString("text", "")).append(' ')
+            }
+            all.append(JSONObject(r.finalResult).optString("text", ""))
+            val t = all.toString().replace(Regex("\\s+"), " ").trim()
             r.close()
             if (t.isEmpty()) "" else t
         } catch (e: Exception) { null }
@@ -520,7 +530,7 @@ class Ear(
             .build()
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
             .header("Authorization", "Bearer $key").post(body).build()
-        http.newCall(req).execute().use { res ->
+        (if (keepAll) patient else http).newCall(req).execute().use { res ->
             if (!res.isSuccessful) {
                 val b = (res.body?.string() ?: "").take(120)
                 whyFail = "Groq said " + res.code + (if (res.code == 401) " (key not accepted)" else if (res.code == 429) " (limit reached)" else "") + " " + b
@@ -536,9 +546,12 @@ class Ear(
                 val ns = s.optDouble("no_speech_prob", 0.0)
                 val lp = s.optDouble("avg_logprob", 0.0)
                 val cr = s.optDouble("compression_ratio", 1.0)
-                if (ns > 0.5 && lp < -0.6) continue
-                if (lp < -1.1) continue
-                if (cr > 2.4) continue
+                if (keepAll) { if (ns > 0.8 && lp < -1.0) continue }      // a recording: every word stays, only dead silence goes
+                else {
+                    if (ns > 0.5 && lp < -0.6) continue
+                    if (lp < -1.1) continue
+                    if (cr > 2.4) continue
+                }
                 kept.append(s.optString("text", "")).append(' '); lpSum += lp; lpN++
             }
             lastLp = if (lpN > 0) lpSum / lpN else 0.0

@@ -2040,7 +2040,7 @@ window.dummyHeard = function (text, ts) {
   nameCall = /^\s*(hey\s+|ok\s+|okay\s+)?dummy[\s.,!?]*$/i.test(String(text));
   try { if (ts && window.DummyApp && DummyApp.ack && !DummyApp.ack(ts)) return; } catch (e) {}   // the phone already answered this one by itself
   if (echoOfHer(text)) { Act.add("ignored: that was her own voice coming back"); return; }
-  try { Caps.his(shown); } catch (e) {}
+  try { if (shown.split(/\s+/).length > 10) window.dummyShowHeard(shown); else Caps.his(shown); } catch (e) {}
   try { window.__tone = window.DummyApp && DummyApp.takeTone ? DummyApp.takeTone() : ""; } catch (e) { window.__tone = ""; }
   try { openWin(WIN.view); } catch (e) {}
   send(text);
@@ -2964,7 +2964,7 @@ async function send(text) {
   state.history.push(um); addBubble(um, true); if (um.ch) offchat(); updateLearn();
   if (!f && SLEEP.test(text)) { const ix = state.history.indexOf(um); if (ix >= 0) state.history.splice(ix, 1); earDone(true); await saveHist(); await endChat(); return; }
   if (!f) {
-    let lc = null; try { lc = await localCommand(text); } catch (e) { lc = null; }
+    let lc = null; try { lc = text.trim().split(/\s+/).length > 30 ? null : await localCommand(text); } catch (e) { lc = null; }
     if (lc !== null) { if (lc) herSay(lc); busy = false; earDone(false); setTimeout(() => { if (!speaking) restOrb(); }, 1200); await saveHist(); return; }
   }
   state.recallQ = text;
@@ -4413,6 +4413,24 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     tick(); timer = setInterval(tick, 500);
   };
   const ear = window.dummyEar; window.dummyEar = function (st) { if (st === "recdone") { done(); return; } if (st === "off" || st === "error") done(); return ear && ear.apply(this, arguments); };
+})();
+</script>
+<style>
+#heard{position:fixed;left:16px;right:16px;bottom:200px;z-index:45;max-height:42vh;overflow-y:auto;padding:14px 18px;border-radius:18px;border:1px solid rgba(220,248,255,.3);background:rgba(4,20,30,.95);color:#e6f4fa;font:400 16px/1.55 system-ui,Roboto,sans-serif;box-shadow:0 0 24px rgba(90,205,240,.25)}
+#heard b{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#78e4ff;margin-bottom:6px}
+</style>
+<script>
+/* everything he said, in full, on the screen (never in the chat). Tap to close. */
+(function () {
+  let t = null;
+  window.dummyShowHeard = function (text) {
+    let e = document.getElementById("heard");
+    if (!e) { e = document.createElement("div"); e.id = "heard"; e.onclick = () => { e.hidden = true; }; document.body.appendChild(e); }
+    const head = document.createElement("b"); head.textContent = "You said (tap to close)";
+    e.replaceChildren(head, document.createTextNode(text)); e.hidden = false; e.scrollTop = 0;
+    clearTimeout(t); t = setTimeout(() => { e.hidden = true; }, Math.min(90000, 8000 + text.split(/\s+/).length * 400));
+    e.onscroll = () => { clearTimeout(t); t = setTimeout(() => { e.hidden = true; }, 30000); };
+  };
 })();
 </script>
 </body></html>
