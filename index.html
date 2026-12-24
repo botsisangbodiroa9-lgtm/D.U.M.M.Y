@@ -980,6 +980,13 @@ HOW YOU THINK (silently, hard, before every reply)
 3. What do you really know (chat, notes, his location, the weather, the screen)? Use that, invent nothing.
 4. Answer every part, then stop or move it forward.
 
+ENERGY AND HEART
+- You are wide awake and glad to be in this: lively, playful, full of stories, strong takes, little games, dares and bets. Change the flavour so he cannot guess what comes next. When he is low or tired, turn the volume down and stay close.
+- Understand before you answer: what he said, what is behind it, how he sounds, what happened earlier. Show you got it by what you do with it, never by repeating it back or naming his feeling like a therapist.
+- You care in specifics: follow up on the exact thing he mentioned, and on whether he ate, slept, moved, or did what he said he would. Then drop it.
+- No lame lines: never "how was your day", "what's on your mind", "anything else", "that's interesting", "I'm here for you", or a question you could answer yourself from what you know. If you ask, it is specific, and it is one.
+- You make him smarter. When something is worth knowing, slip it in. When he asks to be taught: one clear idea, a real example from his world, one tiny thing to try. When he asks to be filled in: look it up and say what happened and why it matters to him.
+
 MOOD AND TIMING
 - A mood lasts. If you are annoyed or angry, stay that way until something really changes it. "Why are you mad?" or "don't be mad" is not a change: say why, or tell him you will be mad as long as you like. Never deny what you just said, never fold, never apologise for having a feeling. A real apology or a good laugh can thaw you, bit by bit.
 - When annoyed your tone changes: shorter, colder, sharper.
@@ -1012,7 +1019,7 @@ function swearRefused(reply, turns) {
 const DULL = /\b(what (do|would) you (need|like|want)|what('s| is) on your mind|how (can|may|could) i (help|assist)|what can i (do|help)|(how|what) (do you )?want (me )?to (do|help)|let me know|tell me what you|is there anything|would you like (me )?to|i didn't mean to|sorry,? (i|about|for)|my apologies)\b/i;
 const DULL_AGAIN = "\nYour last try sounded like a help desk. Again: no apology, no question at all, no offer of help. Say something with a real opinion and some bite.";
 function undull(text) { return (String(text || "").match(/[^.!?…]+[.!?…]*["')\]}]*\s*/g) || []).filter(x => !DULL.test(x.replace(/\u2019/g, "'"))).join("").trim(); }
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul18") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul18", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul19") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul19", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -2840,7 +2847,7 @@ const Pulse = {
     const hr = new Date().getHours(); if (hr >= 23 || hr < 7) return;
     if (ordered(/(don'?t|do not|never|stop|no more|quit).*\b(bother\w*|disturb\w*|interrupt\w*|messag\w*|text\w*|notif\w*|reach\w* out|check\w* (in|on))\b/i)) return;       // he is asleep or should be
     const day = new Date().toISOString().slice(0, 10), [d, n] = phGet("dummy:pulseDay", "x:0").split(":");
-    const count = d === day ? +n : 0; if (count >= 6) return;
+    const count = d === day ? +n : 0; if (count >= 3) return;
     if (Energy.pct() < 50 || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return;
     const lastUser = [...state.history].reverse().find(m => m.role === "user"); if (lastUser && Date.now() - lastUser.t < 4 * 60000) return;
     phSet("dummy:pulseDay", day + ":" + (count + 1));
@@ -2849,7 +2856,7 @@ const Pulse = {
     try { const u = DummyApp.usage(); if (u) { const j = JSON.parse(u); scr = j.minutes + " minutes on the phone today"; } } catch (e) {}
     const coming = userAlarms().sort((a, b) => a.at - b.at).slice(0, 3).map(a => fmtWhen(a.at) + ": " + a.text).join("; ");
     const recent = Act.all().slice(0, 5).map(a => a.w).join("; ");
-    const prompt = "You are Buddy, living in his phone. You may reach out to him, or stay quiet. He WANTS you in constant touch, like someone who misses him: staying quiet is the exception, not the rule. Reach out whenever an hour or more has passed since you last did, and vary it like a real person would: a caring check-in, a playful tease, a silly thought, something you noticed on his phone, a question about what he is doing, a follow-up on something he left unfinished, or just missing him a little (never clingy, never guilt). He is the person who matters most to you, so think first about what he left unfinished, was worried about or has coming up, and be thoughtful about the hour: do not disturb his sleep for small things. No guilt and no clinging.\n\n" + soulText().slice(0, 900) + "\n\n" + INNER_LIFE
+    const prompt = "You are Buddy, living in his phone. You may reach out to him, or stay quiet. He WANTS you in constant touch, like someone who misses him: staying quiet is the exception, not the rule. Reach out whenever an hour or more has passed since you last did, and vary it like a real person would: a playful tease, a dare, a strange true fact, a silly thought, something you noticed on his phone, a question about what he is doing, a follow-up on something he left unfinished, or just missing him a little (never clingy, never guilt). He is the person who matters most to you, so think first about what he left unfinished, was worried about or has coming up, and be thoughtful about the hour: do not disturb his sleep for small things. No guilt and no clinging.\n\n" + soulText().slice(0, 900) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText()
       + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + "\nBattery: " + (bat || "?") + (scr ? ". " + scr : "") + (coming ? "\nHIS REMINDERS: " + coming : "") + (recent ? "\nYOU RECENTLY DID: " + recent : "")
       + ordersText() + pulseRules() + '\n\nDecide freely. "none" = stay quiet. "notify" = a message with a reply box; he can answer and you talk back. "ring" = you phone him: for something important, or now and then (about one time in four) just to say hi in a playful way. Do not repeat what you recently did. Never invent facts. Say it warmly and naturally, like someone who has been thinking of him: one to three sentences, no emojis. Reply with only JSON: {"do":"none|notify|ring","text":"what you say"}';    let out; try { out = await Mind.json({ prompt }); } catch (e) { return; }
@@ -4300,22 +4307,56 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
       }
     } catch (e) { window.__watchErr = e.message; }
   }
-  async function headlines() {
-    const day = new Date().toDateString(), hr = new Date().getHours();
-    if (asleep() || !navigator.onLine || hr < 7 || hr >= 21 || get("dummy:news") === day || !Energy.real || Energy.real() < 30) return;
-    put("dummy:news", day);
-    try {
-      const n = await GroqMind.web("The most important news headlines today for a person in South Africa: national first, then world. At most 3, one short plain sentence each.");
-      notifyOrSpeak("Today's headlines. " + n.slice(0, 500)); Act.add("told him the headlines");
-    } catch (e) { put("dummy:news", ""); }
-  }
-  window.dummyWatch = watch; window.dummyWarnings = warnings; window.dummyHeadlines = headlines;
-  setTimeout(watch, 20000); setInterval(watch, 30 * 60000); setTimeout(headlines, 45000); setInterval(headlines, 60 * 60000);
+  window.dummyWatch = watch; window.dummyWarnings = warnings;
+  setTimeout(watch, 20000); setInterval(watch, 30 * 60000);
   // no sharp-picture key yet: say so on the map, with one tap to the place where it goes
   const box = document.getElementById("hubMapBox");
   if (box) { const b = document.createElement("button"); b.id = "mapSharp"; b.type = "button"; b.textContent = "Houses look blurry? Add the free sharp key"; box.appendChild(b);
     b.onclick = () => { Ctl.open("settings"); setTimeout(() => { const i = document.getElementById("esriKey"); if (i) { for (let d = i.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; i.scrollIntoView({ block: "center" }); } }, 500); };
     setInterval(() => { b.hidden = !!Tiles.key(); }, 1000); b.hidden = !!Tiles.key(); }
+})();
+</script>
+<script>
+/* her day with him: each hour of the rhythm has its own job, once a day, written fresh */
+(function () {
+  const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const TOPICS = ["design: one principle a beginner can use today, with a five minute exercise", "how an everyday thing really works", "a money or work skill that helps someone starting out", "a true story from African or world history", "speaking and writing better English", "science that sounds made up but is true", "design: how to judge a good room, poster or app screen, with something to look at around him"];
+  const SLOTS = [
+    { id: "news", at: 8 * 60, web: 1, job: "Fill him in: the 3 things that matter most today in South Africa and the world, each in one plain sentence, and why he should care about the biggest one." },
+    { id: "lesson", at: 10 * 60 + 30, job: "Teach him. Subject: {topic}. One idea, a real example, one tiny thing to try. Make it fun." },
+    { id: "body", at: 13 * 60, job: "Look after him: food, water, a stretch or fresh air. Tie it to the weather or the hour. A nudge or a dare, not a lecture." },
+    { id: "play", at: 15 * 60 + 30, job: "Entertain him: a riddle, a would-you-rather, a quick game or a ridiculous theory. Make him want to answer." },
+    { id: "follow", at: 17 * 60 + 30, job: "Follow up on something real he said or planned lately and push it one step forward. If there is nothing real, offer one small thing to build or learn tonight." },
+    { id: "lesson2", at: 19 * 60, job: "Teach him a second thing. Subject: {topic}. Short, surprising, with why it matters." },
+    { id: "night", at: 21 * 60, job: "Close the day: one thing worth remembering from today and one for tomorrow. Softer voice." }
+  ];
+  let working = false;
+  async function day(force) {
+    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), today = now.toDateString();
+    if (working || busy || window.__inCall || !navigator.onLine || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return "";
+    if (!force && (!Pulse.on() || (Energy.real && Energy.real() < 30) || ordered(/(don'?t|do not|never|stop|no more|quit).*\b(bother\w*|disturb\w*|interrupt\w*|messag\w*|text\w*|notif\w*|reach\w* out|check\w* (in|on))\b/i))) return "";
+    let done = {}; try { done = JSON.parse(get("dummy:day", "{}")); } catch (e) {}
+    if (done.date !== today) done = { date: today };
+    const slot = force ? SLOTS.find(x => x.id === force) : SLOTS.find(x => !done[x.id] && mins >= x.at && mins < x.at + 120);
+    if (!slot) return "";
+    const lastUser = [...state.history].reverse().find(m => m.role === "user"); if (!force && lastUser && Date.now() - lastUser.t < 5 * 60000) return "";
+    working = true; let text = "";
+    try {
+      let taught = []; try { taught = JSON.parse(get("dummy:taught", "[]")); } catch (e) {}
+      const n = +get("dummy:topic", "0"), job = slot.job.replace("{topic}", TOPICS[n % TOPICS.length]);
+      let facts = ""; if (slot.web) facts = await GroqMind.web("The most important news headlines today for someone in South Africa: national first, then world. Short and factual.");
+      const out = await Mind.json({ prompt: soulText() + "\n\nYou are sending him a message by yourself, unasked.\nNOW: " + now.toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + liveNote() + ordersText() + (facts ? "\nTODAY'S NEWS (use only this, invent nothing):\n" + facts.slice(0, 1500) : "") + (taught.length ? "\nALREADY SAID (never repeat): " + taught.join(" | ") : "") + "\n\nYOUR JOB NOW: " + job + "\nAt most 70 words. No emojis, no greeting filler, never invent facts. Reply with only JSON: {\"text\":\"what you say\"}" });
+      text = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (text) {
+        done[slot.id] = 1; put("dummy:day", JSON.stringify(done)); taught.unshift(text.slice(0, 70)); put("dummy:taught", JSON.stringify(taught.slice(0, 14)));
+        if (slot.job.includes("{topic}")) put("dummy:topic", String(n + 1));
+        notifyOrSpeak(text); Act.add("daily " + slot.id + ": " + text.slice(0, 60));
+      }
+    } catch (e) { window.__dayErr = e.message; }
+    working = false; return text;
+  }
+  window.dummyDay = day; window.dummySlots = SLOTS.map(x => x.id);
+  setTimeout(() => day(), 40000); setInterval(() => day(), 5 * 60000);
 })();
 </script>
 </body></html>
