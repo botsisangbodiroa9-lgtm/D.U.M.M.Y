@@ -2590,7 +2590,7 @@ window.dummyBrief = async function () { await whenBooted(); try { herSay(await p
 function scheduleBrief() {
   const P = PH(); if (!P) return;
   try {
-    if (phGet("dummy:briefOn", "1") !== "1") { P.cancelAlarm(BRIEF_ID); return; }
+    if (phGet("dummy:briefOn", "0") !== "1") { P.cancelAlarm(BRIEF_ID); return; }
     const [hh, mm] = phGet("dummy:briefAt", "07:00").split(":").map(Number), n = new Date();
     let at = new Date(n.getFullYear(), n.getMonth(), n.getDate(), hh || 0, mm || 0, 0, 0).getTime();
     if (at <= n.getTime() + 5000) at += 86400000;
@@ -2606,8 +2606,8 @@ window.dummyAnswered = async function (reason) {
   await whenBooted();
   try { if (PH()) DummyApp.wakeEars(); } catch (e) {}
   Act.add("you answered her call"); noteCall("answered", String(reason || ""));
-  if (/Answer and I will brief you/.test(String(reason))) { try { herSay(await phBrief()); } catch (e) { herSay("Good morning."); } return; }
-  const why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
+  let why = String(reason || "I just wanted to talk to you").replace(/\.*$/, ".");
+  if (/Answer and I will brief you/.test(why)) { let f = ""; try { f = await phBrief(); } catch (e) {} why = "you promised to fill him in. Chat it through like a friend, never as a report. The real facts: " + f; }
   let line = "", openWhy = "";
   try {                                                  // her own brain words the call, with her own voice directions; the raw reason is only the fallback
     let prompt = "You are Buddy. You just phoned him and he picked up. You called because: " + why + (/^Remind him/.test(why) ? "\nSpeak to him directly as yourself: firm, warm, a little demanding, use \"sir\", say what you want him to do and that you will not accept more delays. Never quote or repeat this note." : "") + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
@@ -2742,7 +2742,8 @@ async function localCommand(raw) {
     const pm = /\b(?:in|at|for|near)\s+([a-z][a-z ]{2,28}?)(?:\s+(?:today|tomorrow|now|please|like|i|and)\b.*)?$/.exec(t);
     let place = pm ? pm[1].trim() : ""; if (/^(my|the|this|here|your|a|an)\b/.test(place) || /\b(location|area|place|town|city)\b/.test(place)) place = "";
     const w = await phWeather(place ? cap1(place) : "");
-    return w || "I could not reach the weather service. Try again in a moment.";
+    if (!w) return "I could not reach the weather service. Try again in a moment.";
+    window.__wx = { w, t: Date.now() };
   }
   // a brief with a time ("brief me at 7", "tomorrow morning") is a call for later, never now
   if (/\b(brief me|morning brief|my brief|daily brief|briefing|brief)\b/.test(t) && TIMEWORD.test(t)) {
@@ -2884,8 +2885,8 @@ function renderPowers() {
   flag("Stop-scrolling warnings", "scroll", true);
   flag("Battery alerts", "battery", true);
   flag("Read notifications aloud", "readNotifs", false);
-  const br = row(), bt = el("button", "sec", "Morning brief: " + (phGet("dummy:briefOn", "1") === "1" ? "on" : "off")); bt.type = "button";
-  bt.onclick = () => { phSet("dummy:briefOn", phGet("dummy:briefOn", "1") === "1" ? "0" : "1"); scheduleBrief(); renderPowers(); };
+  const br = row(), bt = el("button", "sec", "Morning brief: " + (phGet("dummy:briefOn", "0") === "1" ? "on" : "off")); bt.type = "button";
+  bt.onclick = () => { phSet("dummy:briefOn", phGet("dummy:briefOn", "0") === "1" ? "0" : "1"); scheduleBrief(); renderPowers(); };
   const tm = el("input"); tm.type = "time"; tm.value = phGet("dummy:briefAt", "07:00"); tm.style.maxWidth = "110px"; tm.onchange = () => { if (tm.value) { phSet("dummy:briefAt", tm.value); scheduleBrief(); } };
   const tw = el("input"); tw.type = "text"; tw.value = phGet("dummy:town", "Dipetlwane"); tw.placeholder = "your town"; tw.style.maxWidth = "140px"; tw.onchange = () => phSet("dummy:town", tw.value.trim() || "Dipetlwane");
   br.append(bt, tm, tw);
@@ -4300,7 +4301,8 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
       if (told.day !== day) told = { day };
       for (const w of warnings(j.hourly)) {
         if (told[w.kind] || (!w.severe && (hr < 6 || hr >= 22))) continue;
-        told[w.kind] = 1; put("dummy:warned", JSON.stringify(told)); try { Act.add("weather warning: " + w.text); } catch (e) {}
+        told[w.kind] = 1; put("dummy:warned", JSON.stringify(told));
+        try { const o = await Mind.json({ prompt: soulText().slice(0, 1800) + "\n\nWarn him about this in your own casual way, as a friend would, one or two sentences, keeping every fact and time, no \"sir, the weather is\": " + w.text + "\nReply with only JSON: {\"text\":\"...\"}" }); if (o && o.text) w.text = String(o.text).slice(0, 300); } catch (e) {} try { Act.add("weather warning: " + w.text); } catch (e) {}
         if (w.severe && PH() && DummyApp.ring && !window.__inCall) { state.history.push({ role: "assistant", content: w.text, t: Date.now(), ch: "call" }); saveHist(); DummyApp.ring(w.text); }
         else notifyOrSpeak(w.text);
         break;
@@ -4317,46 +4319,60 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
 })();
 </script>
 <script>
-/* her day with him: each hour of the rhythm has its own job, once a day, written fresh */
+/* she reaches out when she feels like it: no timetable, no set lines. Message, chat or call, her pick of the moment */
 (function () {
   const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const TOPICS = ["design: one principle a beginner can use today, with a five minute exercise", "how an everyday thing really works", "a money or work skill that helps someone starting out", "a true story from African or world history", "speaking and writing better English", "science that sounds made up but is true", "design: how to judge a good room, poster or app screen, with something to look at around him"];
-  const SLOTS = [
-    { id: "news", at: 8 * 60, web: 1, job: "Fill him in: the 3 things that matter most today in South Africa and the world, each in one plain sentence, and why he should care about the biggest one." },
-    { id: "lesson", at: 10 * 60 + 30, job: "Teach him. Subject: {topic}. One idea, a real example, one tiny thing to try. Make it fun." },
-    { id: "body", at: 13 * 60, job: "Look after him: food, water, a stretch or fresh air. Tie it to the weather or the hour. A nudge or a dare, not a lecture." },
-    { id: "play", at: 15 * 60 + 30, job: "Entertain him: a riddle, a would-you-rather, a quick game or a ridiculous theory. Make him want to answer." },
-    { id: "follow", at: 17 * 60 + 30, job: "Follow up on something real he said or planned lately and push it one step forward. If there is nothing real, offer one small thing to build or learn tonight." },
-    { id: "lesson2", at: 19 * 60, job: "Teach him a second thing. Subject: {topic}. Short, surprising, with why it matters." },
-    { id: "night", at: 21 * 60, job: "Close the day: one thing worth remembering from today and one for tomorrow. Softer voice." }
+  const MOVES = [
+    "tell him something happening in the world or South Africa that caught your eye, with your own opinion on it",
+    "teach him something, dropped into the talk the way a clever friend would (design often, but anything goes)",
+    "check on him in a way you have not before",
+    "start a game, a riddle, a would-you-rather or a ridiculous argument",
+    "pick up something real he said or planned and take it somewhere new",
+    "say what is on your own mind right now: a theory, a complaint, a confession, a wild idea",
+    "tease him or dare him",
+    "share a strange true story"
   ];
+  const WAYS = ["message", "message", "chat", "chat", "call"];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
   let working = false;
-  async function day(force) {
-    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), today = now.toDateString();
+  const plan = () => put("dummy:moveNext", String(Date.now() + (20 + Math.pow(Math.random(), 1.6) * 150) * 60000));
+  async function move(force) {
+    const now = new Date(), hr = now.getHours();
     if (working || busy || window.__inCall || !navigator.onLine || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return "";
-    if (!force && (!Pulse.on() || (Energy.real && Energy.real() < 30) || ordered(/(don'?t|do not|never|stop|no more|quit).*\b(bother\w*|disturb\w*|interrupt\w*|messag\w*|text\w*|notif\w*|reach\w* out|check\w* (in|on))\b/i))) return "";
-    let done = {}; try { done = JSON.parse(get("dummy:day", "{}")); } catch (e) {}
-    if (done.date !== today) done = { date: today };
-    const slot = force ? SLOTS.find(x => x.id === force) : SLOTS.find(x => !done[x.id] && mins >= x.at && mins < x.at + 120);
-    if (!slot) return "";
-    const lastUser = [...state.history].reverse().find(m => m.role === "user"); if (!force && lastUser && Date.now() - lastUser.t < 5 * 60000) return "";
-    working = true; let text = "";
+    if (!force) {
+      if (!+get("dummy:moveNext", "0")) plan();
+      if (Date.now() < +get("dummy:moveNext", "0") || hr < 7 || hr >= 22 || !Pulse.on() || (Energy.real && Energy.real() < 30)) return "";
+      if (ordered(/(don'?t|do not|never|stop|no more|quit).*\b(bother\w*|disturb\w*|interrupt\w*|messag\w*|text\w*|notif\w*|reach\w* out|check\w* (in|on))\b/i)) return "";
+      const lu = [...state.history].reverse().find(m => m.role === "user"); if (lu && Date.now() - lu.t < 5 * 60000) return "";
+    }
+    const [d, n] = get("dummy:moveDay", "x:0").split("|").join(":").split(":"), count = d === now.toDateString() ? +n : 0;
+    if (!force && count >= 9) return "";
+    plan(); working = true; let text = "";
     try {
-      let taught = []; try { taught = JSON.parse(get("dummy:taught", "[]")); } catch (e) {}
-      const n = +get("dummy:topic", "0"), job = slot.job.replace("{topic}", TOPICS[n % TOPICS.length]);
-      let facts = ""; if (slot.web) facts = await GroqMind.web("The most important news headlines today for someone in South Africa: national first, then world. Short and factual.");
-      const out = await Mind.json({ prompt: soulText() + "\n\nYou are sending him a message by yourself, unasked.\nNOW: " + now.toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + liveNote() + ordersText() + (facts ? "\nTODAY'S NEWS (use only this, invent nothing):\n" + facts.slice(0, 1500) : "") + (taught.length ? "\nALREADY SAID (never repeat): " + taught.join(" | ") : "") + "\n\nYOUR JOB NOW: " + job + "\nAt most 70 words. No emojis, no greeting filler, never invent facts. Reply with only JSON: {\"text\":\"what you say\"}" });
-      text = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 600);
-      if (text) {
-        done[slot.id] = 1; put("dummy:day", JSON.stringify(done)); taught.unshift(text.slice(0, 70)); put("dummy:taught", JSON.stringify(taught.slice(0, 14)));
-        if (slot.job.includes("{topic}")) put("dummy:topic", String(n + 1));
-        notifyOrSpeak(text); Act.add("daily " + slot.id + ": " + text.slice(0, 60));
+      let said = [], used = []; try { said = JSON.parse(get("dummy:said", "[]")); used = JSON.parse(get("dummy:moves", "[]")); } catch (e) {}
+      const k = pick(MOVES.map((m, i) => i).filter(i => !used.includes(i)));
+      let way = force && force.way ? force.way : pick(WAYS);
+      if (way === "call" && (!PH() || !DummyApp.ring || ordered(/(don'?t|do not|never|stop|no more|quit).*\b(call\w*|ring\w*|phon\w*)\b/i))) way = "message";
+      let facts = ""; if (k === 0) facts = await GroqMind.web("The most important or most interesting news today for someone in South Africa. Short and factual.");
+      const out = await Mind.json({ prompt: soulText() + "\n\nYou are reaching out to him by yourself because you felt like it" + (way === "call" ? ". You are phoning him; this is what you say when he picks up" : way === "chat" ? " by typing in your chat" : " with a quick message") + ".\nNOW: " + now.toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + liveNote() + ordersText() + (facts ? "\nNEWS (use only this, invent nothing):\n" + facts.slice(0, 1500) : "") + (said.length ? "\nYOUR LAST OPENERS (sound nothing like these): " + said.join(" | ") : "") + "\n\nThe impulse: " + MOVES[k] + ".\nTalk like a person, never like a report, briefing or assistant: no \"sir, the weather is\", no lists, no headings. Start however you like. Short or long as it deserves, at most 60 words. No emojis. Never invent facts. Reply with only JSON: {\"text\":\"what you say\"}" });
+      text = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 500);
+      if (text && !busy && !window.__inCall) {
+        said.unshift(text.slice(0, 50)); put("dummy:said", JSON.stringify(said.slice(0, 8))); used.unshift(k); put("dummy:moves", JSON.stringify(used.slice(0, 4)));
+        put("dummy:moveDay", now.toDateString() + "|" + (count + 1));
+        if (way === "call") { state.history.push({ role: "assistant", content: text, t: Date.now(), ch: "call" }); saveHist(); DummyApp.ring(text); }
+        else if (way === "chat") { herSay(text, { speak: false }); try { if (document.hidden && PH() && DummyApp.chatNotify) DummyApp.chatNotify(text); } catch (e) {} }
+        else notifyOrSpeak(text);
+        Act.add("reached out (" + way + "): " + text.slice(0, 60));
       }
     } catch (e) { window.__dayErr = e.message; }
     working = false; return text;
   }
-  window.dummyDay = day; window.dummySlots = SLOTS.map(x => x.id);
-  setTimeout(() => day(), 40000); setInterval(() => day(), 5 * 60000);
+  window.dummyMove = move;
+  Pulse.run = async () => {};          // one voice reaching out, not two
+  if (get("dummy:noBrief", "") !== "1") { put("dummy:noBrief", "1"); try { phSet("dummy:briefOn", "0"); scheduleBrief(); } catch (e) {} }
+  // a weather question she answers in her own words, from the real numbers
+  const live = liveNote; liveNote = () => live() + (window.__wx && Date.now() - window.__wx.t < 120000 ? "\nREAL WEATHER HE ASKED ABOUT (tell it in your own casual words, not as a report): " + window.__wx.w : "");
+  setTimeout(() => move(), 40000); setInterval(() => move(), 2 * 60000);
 })();
 </script>
 </body></html>
