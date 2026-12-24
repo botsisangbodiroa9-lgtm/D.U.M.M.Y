@@ -1774,8 +1774,8 @@ function cleanSpeech(text) {
 let viaNotif = false;                          // he answered in a notification: she answers there in text and also out loud
 let typingUntil = 0;                             // while she "types" a text she does not speak
 function speakOut(text) {
-  if (viaNotif) {                                          // a text reply takes a short, human moment: 2 to 8 seconds, never the same
-    const len = String(noDir(text)).length, ms = Math.min(8000, 2000 + len * 15 + Math.random() * 2000) - (Date.now() - busySince);
+  if (viaNotif) {                                          // a text reply goes out at once
+    const ms = 250;
     typingUntil = Date.now() + Math.max(0, ms);
     const go = () => { if (speaking) { setTimeout(go, 1000); return; } typingUntil = 0; speakNow(text, true); };       // and she never types while she is speaking
     setTimeout(go, Math.max(200, ms)); return;
@@ -2961,7 +2961,7 @@ async function send(text) {
   let th = null, reply = null, started = false, failMsg = "";
   try {
     const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && !WEBISH.test(text);   // she answers at once; she thinks about it after, in the background
-    if (simple) th = { error: "skipped" };
+    if (simple || WEB_ASK.test(text)) th = { error: "skipped" };
     else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
     let webNote = "";
@@ -2977,7 +2977,7 @@ async function send(text) {
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : m.ch === "voice" ? ", spoken aloud" : ", typed in chat") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. Reply only as Buddy, with just your next message.",
-      turns, tier: state.tier, signal: ctl.signal, images,
+      turns, tier: !images && !f && state.tier === "default" && nWords <= 12 ? "quick" : state.tier, signal: ctl.signal, images,
       onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {

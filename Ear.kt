@@ -46,7 +46,7 @@ class Ear(
         const val MIC_CODE = 21
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val CHUNK = 4000                       // 125 ms of sound
-        private const val END_CHUNKS = 10                    // 1.25 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
+        private const val END_CHUNKS = 8                     // 1 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
         private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
         private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
         private const val CARRY_MS = 1_500L                  // wait this long after a hanging sentence
@@ -325,7 +325,7 @@ class Ear(
                     }
                     // the longer he has been talking, the longer she waits before she thinks he is done (a long thought has pauses in it)
                     val spoken = seg.size() / 32000
-                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) 17 else if (spoken > 4) 13 else END_CHUNKS
+                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) 14 else if (spoken > 4) 11 else END_CHUNKS
                     if (quiet >= endNeed || seg.size() >= MAX_PCM) {
                         val audio = seg.toByteArray()
                         val heardName = wakeSeen
@@ -537,7 +537,7 @@ class Ear(
         if (hanging(all) || unfinished) {                                // "tell me about..." or a sentence with no ending: wait a little for the rest
             carry = all
             say("hear", all.joinToString(" "))
-            main.removeCallbacks(flushTask); main.postDelayed(flushTask, if (hanging(all)) CARRY_MS else 700L)
+            main.removeCallbacks(flushTask); main.postDelayed(flushTask, if (hanging(all)) CARRY_MS else 450L)
             return
         }
         send(all.joinToString(" "))
