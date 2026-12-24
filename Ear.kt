@@ -687,7 +687,7 @@ class Ear(
         val msgs = org.json.JSONArray().put(JSONObject().put("role", "system").put("content", sys))
         for (p in memo) { msgs.put(JSONObject().put("role", "user").put("content", p.first)); msgs.put(JSONObject().put("role", "assistant").put("content", p.second)) }
         msgs.put(JSONObject().put("role", "user").put("content", cmd))
-        val body = JSONObject().put("model", "openai/gpt-oss-20b").put("messages", msgs).put("temperature", 0.35)
+        val body = JSONObject().put("model", "openai/gpt-oss-120b").put("messages", msgs).put("temperature", 0.35)
             .put("include_reasoning", false).put("reasoning_effort", "low").put("max_completion_tokens", 700).toString()
         for (key in keys) {
             val req = Request.Builder().url("https://api.groq.com/openai/v1/chat/completions").header("Authorization", "Bearer $key")

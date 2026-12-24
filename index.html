@@ -481,7 +481,8 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
    Her energy = what is left of the Groq free limits (rolling 24 hours)
    ===================================================================== */
 const extra_tooBig = x => !!(x && x.__small);
-const MAIN_MODEL = "openai/gpt-oss-120b", QUICK_MODEL = "openai/gpt-oss-20b";
+const MAIN_MODEL = "openai/gpt-oss-120b", QUICK_MODEL = MAIN_MODEL;
+const WEAK = /gpt-oss-20b|compound-mini/i;        // the small minds: never used
 const Energy = {
   LIM: { rpd: 100, tpd: 200000, tpm: 8000 },   // free plan, PER MODEL. Groq's headers and refusals correct these
   log: [], hdr: {}, rest: {}, dead: {},
@@ -629,10 +630,10 @@ const ClaudeMind = {
 
 /* the AI providers she can think with, in the order she tries them (your key rows, top to bottom) */
 const PROV = {
-  groq:     { label: "Groq", hint: "console.groq.com/keys", main: "openai/gpt-oss-120b", quick: "openai/gpt-oss-20b" },
+  groq:     { label: "Groq", hint: "console.groq.com/keys", main: "openai/gpt-oss-120b", quick: "openai/gpt-oss-120b" },
   gemini:   { label: "Google Gemini", hint: "aistudio.google.com/apikey", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", main: "gemini-flash-lite-latest", quick: "gemini-flash-lite-latest" },
-  openrouter: { label: "OpenRouter", hint: "openrouter.ai/keys", url: "https://openrouter.ai/api/v1/chat/completions", main: "openai/gpt-oss-120b:free", quick: "openai/gpt-oss-20b:free" },
-  nvidia:   { label: "NVIDIA", hint: "build.nvidia.com (key starts with nvapi-)", url: "https://integrate.api.nvidia.com/v1/chat/completions", main: "openai/gpt-oss-120b", quick: "openai/gpt-oss-20b", models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "meta/llama-3.3-70b-instruct"] },
+  openrouter: { label: "OpenRouter", hint: "openrouter.ai/keys", url: "https://openrouter.ai/api/v1/chat/completions", main: "openai/gpt-oss-120b:free", quick: "openai/gpt-oss-120b:free" },
+  nvidia:   { label: "NVIDIA", hint: "build.nvidia.com (key starts with nvapi-)", url: "https://integrate.api.nvidia.com/v1/chat/completions", main: "openai/gpt-oss-120b", quick: "openai/gpt-oss-120b", models: ["openai/gpt-oss-120b", "meta/llama-3.3-70b-instruct"] },
   zai:      { label: "Z.ai GLM", hint: "z.ai (GLM Flash models)", url: "https://api.z.ai/api/paas/v4/chat/completions", main: "glm-4.7-flash", quick: "glm-4.5-flash", models: ["glm-4.7-flash", "glm-4.5-flash"] },
   cloudflare: { label: "Cloudflare", hint: "dash.cloudflare.com: paste ACCOUNTID:TOKEN", main: "@cf/openai/gpt-oss-120b", quick: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", models: ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"] }
 };
@@ -690,12 +691,13 @@ const GroqMind = {
   ladder(row, tier, webOnly) {
     if (row.p !== "groq") {                                       // Google and OpenRouter: what discoverOthers found, else the safe defaults
       let found = null; try { const c = JSON.parse(localStorage.getItem("dummy:models2") || "{}"); if (c[row.p] && c[row.p].ids && c[row.p].ids.length) found = c[row.p].ids; } catch (e) {}
-      return found || PROV[row.p].models || [...new Set([PROV[row.p].main, PROV[row.p].quick])];
+      const list = (found || PROV[row.p].models || [PROV[row.p].main]).filter(m => !WEAK.test(m));
+      return list.length ? list : [PROV[row.p].main];
     }
-    let all = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "groq/compound-mini", "groq/compound"];
+    let all = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "groq/compound"];
     try { const c = JSON.parse(localStorage.getItem("dummy:models") || "{}"); if (c.ids && c.ids.length) all = c.ids; } catch (e) {}
+    all = all.filter(m => !WEAK.test(m));
     if (webOnly) return all.filter(m => /gpt-oss/.test(m) && !/safeguard/.test(m));          // only these can use the built-in web search
-    if (tier === "quick") { const q = all.filter(m => /gpt-oss-20b/.test(m)); return [...q, ...all.filter(m => !q.includes(m))]; }
     return all;
   },
   // asks Groq which models this key can really use, so the ladder never lists a model that is gone
@@ -707,7 +709,7 @@ const GroqMind = {
       const ids = ((await r.json()).data || []).filter(m => m.active !== false).map(m => m.id).filter(id => !/whisper|orpheus|guard|safeguard|tts|embed|distil/i.test(id));
       const pick = [];
       const add = re => { const hit = ids.filter(id => re.test(id)).sort().reverse()[0]; if (hit && !pick.includes(hit)) pick.push(hit); };
-      add(/gpt-oss-120b$/); add(/gpt-oss-20b$/); add(/^qwen\//); add(/compound-mini$/); add(/compound$/);
+      add(/gpt-oss-120b$/); add(/^qwen\//); add(/compound$/);
       if (pick.length >= 2) localStorage.setItem("dummy:models", JSON.stringify({ ids: pick, at: Date.now() }));
     } catch (e) {}
   },
@@ -729,7 +731,7 @@ const GroqMind = {
           const r = await fetch("https://openrouter.ai/api/v1/models"); if (!r.ok) continue;
           const free = ((await r.json()).data || []).filter(m => /:free$/.test(m.id) && m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0 && (m.context_length || 0) >= 16000 && !/vision|image|audio|embed|guard|router/i.test(m.id));
           const pick = [];
-          for (const re of [/gpt-oss-120b/, /gpt-oss-20b/, /llama-3\.3-70b|llama-4/, /deepseek/, /qwen/, /gemma/, /mistral/]) { const hit = free.find(m => re.test(m.id) && !pick.includes(m.id)); if (hit) pick.push(hit.id); if (pick.length >= 4) break; }
+          for (const re of [/gpt-oss-120b/, /llama-3\.3-70b|llama-4/, /deepseek/, /qwen/, /gemma/, /mistral/]) { const hit = free.find(m => re.test(m.id) && !pick.includes(m.id)); if (hit) pick.push(hit.id); if (pick.length >= 4) break; }
           if (pick.length) { cache.openrouter = { ids: pick, at: Date.now() }; save(); }
         }
       } catch (e) {}
