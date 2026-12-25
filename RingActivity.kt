@@ -43,7 +43,11 @@ class RingActivity : Activity() {
     fun heard(t: String) { runOnUiThread { youView?.text = if (t.isBlank()) "" else "You: " + t.trim().take(160) } }
     fun status(s: String) { runOnUiThread { statView?.text = s } }
 
-    private val INK = Color.parseColor("#0B1B22")
+    // the call follows the app's light or dark mode
+    private val light: Boolean get() { val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return getSharedPreferences("dummy", Context.MODE_PRIVATE).getBoolean("light", h in 6..17) }
+    private val INK: Int get() = Color.parseColor(if (light) "#0B1B22" else "#EEFBFF")
+    private val BACK: Int get() = Color.parseColor(if (light) "#FFFFFF" else "#020407")
+    private fun tint(day: String, night: String) = Color.parseColor(if (light) day else night)
 
     // a clean white call: her picture on a rounded card, nothing laid over it
     private fun backdrop(root: FrameLayout) {
@@ -51,8 +55,8 @@ class RingActivity : Activity() {
         val h = (dm.heightPixels * 0.44f).toInt(); val w = minOf(h * 3 / 4, (dm.widthPixels * 0.82f).toInt())
         val pic = Powers.avatar(this, 2600)
         val card: View = if (pic != null) ImageView(this).apply { setImageBitmap(pic); scaleType = ImageView.ScaleType.CENTER_CROP }
-        else TextView(this).apply { text = "B"; textSize = 110f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#1A6E8C")); typeface = android.graphics.Typeface.SERIF }
-        card.background = GradientDrawable().apply { cornerRadius = dm.density * 32; setColor(Color.parseColor("#EEF3F6")) }
+        else TextView(this).apply { text = "B"; textSize = 110f; gravity = Gravity.CENTER; setTextColor(tint("#1A6E8C", "#68D6F2")); typeface = android.graphics.Typeface.SERIF }
+        card.background = GradientDrawable().apply { cornerRadius = dm.density * 32; setColor(tint("#EEF3F6", "#0B1B22")) }
         card.clipToOutline = true; card.elevation = dm.density * 8
         root.addView(card, FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (dm.heightPixels * 0.18f).toInt() })
     }
@@ -61,8 +65,8 @@ class RingActivity : Activity() {
     private fun callScreen() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val pale = Color.parseColor("#1A6E8C")
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        val pale = tint("#1A6E8C", "#68D6F2")
+        val root = FrameLayout(this).apply { setBackgroundColor(BACK) }
         backdrop(root)
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         head.addView(TextView(this).apply { text = "Buddy"; setTextColor(INK); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f })
@@ -71,8 +75,8 @@ class RingActivity : Activity() {
         root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(48) })
         statView = head.getChildAt(2) as TextView
         capView = TextView(this).apply { setTextColor(INK); textSize = 17f; gravity = Gravity.CENTER; setPadding(dp(28), dp(10), dp(28), dp(10)); maxLines = 4 }
-        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#F4F7F9")) } }
-        youView = TextView(this).apply { setTextColor(Color.parseColor("#1A6E8C")); textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(24), dp(10), dp(24), 0); maxLines = 2; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.ITALIC) }
+        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(tint("#F4F7F9", "#0B1B22")) } }
+        youView = TextView(this).apply { setTextColor(tint("#1A6E8C", "#68D6F2")); textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(24), dp(10), dp(24), 0); maxLines = 2; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.ITALIC) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(youView, LinearLayout.LayoutParams(-1, -2)); col.addView(capView, LinearLayout.LayoutParams(-1, -2))
         panel.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
@@ -113,9 +117,9 @@ class RingActivity : Activity() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         fun circle(color: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
-        val pale = Color.parseColor("#1A6E8C"); val glow = Color.parseColor("#68D6F2")
+        val pale = tint("#1A6E8C", "#68D6F2"); val glow = Color.parseColor("#68D6F2")
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        val root = FrameLayout(this).apply { setBackgroundColor(BACK) }
         backdrop(root)
         OverlayService.instance?.hide()      // nothing floats over the call
 

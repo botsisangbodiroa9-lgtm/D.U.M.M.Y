@@ -616,7 +616,7 @@ class Ear(
         val all = carry + w
         carry = emptyList()
         if (speechOn || inflight > 0) { carry = all; main.removeCallbacks(flushTask); return }      // you are still talking: she waits for you to finish
-        val fast = quick(all.joinToString(" "))                  // simple phone jobs are done here at once, no waiting for the brain
+        val fast = if (MainActivity.instance != null) null else quick(all.joinToString(" "))                  // simple phone jobs are done here at once, no waiting for the brain
         if (fast != null) { main.removeCallbacks(flushTask); say("heard", all.joinToString(" ")); speaker.speak(fast, force = true); return }
         val unfinished = !text.trimEnd().let { it.endsWith(".") || it.endsWith("?") || it.endsWith("!") } && all.size >= 3
         if (hanging(all) || unfinished) {                                // "tell me about..." or a sentence with no ending: wait a little for the rest
@@ -718,7 +718,7 @@ class Ear(
         say("heard", "take five")
         stamp()
         heard("take five")                       // the page writes its diary note
-        speaker.speak(if (thanked) "You're welcome. Say Buddy when you need me." else "Okay. Say Buddy when you need me.", force = true)
+        if (MainActivity.instance == null) speaker.speak(if (thanked) "You're welcome. Say Buddy when you need me." else "Okay. Say Buddy when you need me.", force = true)
     }
 
     private fun flushCarry() {

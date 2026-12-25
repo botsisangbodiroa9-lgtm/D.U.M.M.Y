@@ -96,6 +96,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setPin(old: String, new: String): String = PinGate.set(applicationContext, old, new)
         @JavascriptInterface fun askPin(why: String) { runOnUiThread { startActivity(android.content.Intent(this@MainActivity, PinActivity::class.java).putExtra("why", why).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         @JavascriptInterface fun dataUsage(): String = PinGate.data(applicationContext)
+        @JavascriptInterface fun setTheme(light: Boolean) {
+            applicationContext.getSharedPreferences("dummy", android.content.Context.MODE_PRIVATE).edit().putBoolean("light", light).apply()
+            runOnUiThread { val c = android.graphics.Color.parseColor(if (light) "#FFFFFF" else "#020407"); window.statusBarColor = c; window.navigationBarColor = c
+                @Suppress("DEPRECATION") run { val v = window.decorView; val f = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (android.os.Build.VERSION.SDK_INT >= 26) android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0); v.systemUiVisibility = if (light) v.systemUiVisibility or f else v.systemUiVisibility and f.inv() } }
+        }
         @JavascriptInterface fun ring(reason: String) { Powers.ring(applicationContext, reason) }
         @JavascriptInterface fun calAdd(title: String, startMs: Double, durMin: Int, remindMin: Int): String = Powers.addEvent(applicationContext, title, startMs.toLong(), durMin, remindMin)
         @JavascriptInterface fun geoStart() { runOnUiThread { geo?.resume(); OverlayService.instance?.refreshType() } }
