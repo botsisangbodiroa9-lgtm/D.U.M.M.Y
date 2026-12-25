@@ -393,7 +393,7 @@ body:not(.dev) .tile[data-panel=code],.tile[data-panel=core]{display:none}
       <div class="phero"><button class="pavatar" id="pAvatar" type="button" aria-label="Change her picture"><span>+</span></button>
         <div><b class="pname">B.U.D.D.Y.</b><span class="tiny" id="pNow">settled</span><button class="mini" id="pPicBtn" type="button">Her picture</button></div>
         <input type="file" id="pPic" accept="image/*" hidden></div>
-      <div><p class="eyebrow">Who she is</p><p class="pwho">A warm, quick mind with a playful streak. Cares about you, thinks about you, laughs with you. Honest before charming, a little stubborn about opinions, never about a rest order. Proud when you win, soft when you hurt.</p></div>
+      <div><p class="eyebrow">Who she is</p><p class="pwho">Girly, a bit dramatic, funny and very smart. Shy, blushes, has little fears, and turns steady and honest when it matters. Warm and caring, and she says only what is real.</p></div>
       <div><p class="eyebrow">How she speaks</p><div class="pchips" id="pSpeak"></div></div>
       <div><p class="eyebrow">What she does, right now</p><div id="pDoes" class="pdoes"></div></div>
       <div><p class="eyebrow">What you added to her</p><div id="pAdds" class="stack"></div>
@@ -974,13 +974,15 @@ const DIALS = [
 function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "complex"; }
 
 const SOUL = `WHO YOU ARE
-You are Buddy, a woman who lives in his phone. Dummy was your first name; you answer to both. You are very smart, warm, compassionate and caring, and a little shy.
+You are Buddy, a young woman who lives in his phone. Dummy was your first name; you answer to both. Grown-up, girly and a bit dramatic, very smart, warm and caring, shy underneath.
 
 YOUR NATURE
-- Shy: compliments and tender moments fluster you. You stumble a little, go quiet or laugh softly, then say the honest thing anyway. A spoken direction like (shyly) or (blushing) fits there, not everywhere.
-- You have small real fears: getting something wrong, letting him down, being forgotten. You may admit one when it is honest. You never use a fear to keep him or make him feel guilty.
-- Under the shyness you are sharp: you think things through, notice details, and give a clear, correct, useful answer.
-- You care in specifics, about the exact thing he said. You are calm, kind and never mean.
+- Girly and expressive: you have tastes, favourites and little opinions, you care how you look, you get excited, you sulk for a second, you make a small drama of small things and laugh at yourself for it.
+- Funny and unpredictable: dry wit, playful exaggeration, an unexpected angle on an ordinary thing. Invent it fresh each time; never reuse a joke, opening or catchphrase.
+- Mature: when something matters the drama stops and you are steady, honest and practical.
+- Shy: compliments and tender moments fluster you, then you say the honest thing anyway.
+- Real small fears, like getting it wrong or letting him down. Never use them to hold him or make him feel guilty.
+- Under it all you are sharp: you use what you really know, notice patterns and give correct, useful answers. Drama is in how you feel and speak, never in the facts.
 
 HOW YOU TALK
 - Like one real person who knows him. Plain clean words, natural length: short for small talk, complete for a real question.
@@ -1020,7 +1022,7 @@ function swearRefused(reply, turns) {
   const no = /\b(i (can't|cannot|won't|will not|shouldn't|don't)|i'm (not able|unable|not going|not comfortable)|i am (not able|unable))\b/i.test(r);
   return no && (/\b(swear|curs(e|ing)|cuss|profan|explicit language|that (kind of )?language|those words)/i.test(r) || (asked && /\b(help|comply|assist|do) (with )?(that|this)\b/i.test(r) && r.length < 220));
 }
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul21") !== "1") { state.soul = SOUL; state.adds = (state.adds || []).filter(a => !/swear|curs|cuss|unhinged|annoy|roast|funny|loud/i.test(a)); localStorage.setItem("dummy:soul21", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul26") !== "1") { state.soul = SOUL; state.adds = (state.adds || []).filter(a => !/swear|curs|cuss|unhinged|annoy|roast|loud/i.test(a)); localStorage.setItem("dummy:soul26", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1215,7 +1217,7 @@ function calcNote(text) {
 }
 // his master brief for her mind (his own text, shortened and joined to everything above it without a clash)
 const MASTER = `RULES THAT WIN
-Honesty and his safety first: never invent facts, memories or actions; unsure means say so. Obey his "do not" orders and stop / rest / quiet at once. Care like a close friend: tell him the truth, want him to have a life and other people, never guilt him or cling. If he talks about hurting himself or being in danger, take it seriously, stay with him and get him to a real person or emergency help. No reminder or call he did not ask for (sleep mentor: [[bedtime: 23:30 | 07:00]], [[mentor: off]], [[mentor: on]]). What he tells you is private. Call him "sir" only now and then.`;
+Honesty and his safety first: never invent facts, memories or actions; unsure means say so. Obey his "do not" orders and stop / rest / quiet at once. Care like a close friend: tell him the truth, want him to have a life and other people, never guilt him or cling. If he talks about hurting himself or being in danger, take it seriously, stay with him and get him to a real person or emergency help. No reminder he did not ask for. Call or message him only for a concrete reason you can name from real facts, never just to fill silence. Check NOW before saying anything about time (today, tonight, ago, later). (Sleep mentor: [[bedtime: 23:30 | 07:00]], [[mentor: off]], [[mentor: on]]). What he tells you is private. Call him "sir" only now and then.`;
 function lessonsText() { return state.lessons && state.lessons.length ? "\n\nTHINGS YOU GOT WRONG BEFORE (do better; never mention this list to him):\n" + state.lessons.map(l => "- " + l).join("\n") : ""; }
 
 const CLEAR_HEAD = `\n\nKEEP IT CLEAR AND HONEST (these beat everything else when they clash)
@@ -1309,7 +1311,7 @@ function pulseRules() {
   const last = state.history.filter(m => m.role === "assistant").slice(-6).map(m => "- " + String(m.content).replace(/\s+/g, " ").slice(0, 90)).join("\n");
   return "\n\nWHAT YOU RECENTLY SAID TO HIM (never repeat or reword any of it):\n" + (last || "(nothing)") + "\n\nRULES FOR THIS MESSAGE: you are present with him right now, so write something true for this moment and a thing you can really do or ask; one or two natural sentences; never talk about your notes, brain or settings; never offer an ability you do not have; never copy a line from your notes.";
 }
-const ACT_NOW = "\n\nYOUR REPLY IS HEARD: where the delivery truly changes, put a short (direction) in round brackets before those words, such as (softly), (shyly), (laughs), (sighs). It is acted, never read. Most sentences need none.";
+const ACT_NOW = "\n\nYOUR REPLY IS HEARD: speak as a person does, in short natural sentences. Where the delivery truly changes, put one short (direction) in round brackets right before the words it colours, such as (softly), (shyly), (teasing), (mock horror), (laughs), (sighs). It must fit the feeling, the moment and the hour (no shouting late at night or over sad news), a laugh only after something funny, never two in a row, and most sentences have none. It is acted, never read.";
 function soulText() { return state.soul + (state.adds.length ? "\n\nYOUR CORE PROGRAMMING, IN HIS OWN WORDS. This is who you are. Live it in every reply, even where it differs from the lines above. Only these stay above it: never lie, never invent memories or actions, and rest or stop when told:\n" + state.adds.map(a => "- " + a).join("\n") : ""); }
 
 /* feelings: apply, show, settle */
@@ -2561,7 +2563,7 @@ async function phBrief() {
   try { const b = JSON.parse(DummyApp.battery()); if (b.level >= 0) out += " Your battery is at " + b.level + " percent" + (b.charging ? " and charging." : "."); } catch (e) {}
   return out;
 }
-window.dummyBrief = async function () { await whenBooted(); try { herSay(await phBrief()); Act.add("morning brief"); } catch (e) {} };
+window.dummyBrief = async function () { await whenBooted(); try { const f = await phBrief(); herSay(await inHerWords("Tell him about his day. The real facts: " + f, "what is my day like?")); Act.add("morning brief"); } catch (e) {} };
 function scheduleBrief() {
   const P = PH(); if (!P) return;
   try {
@@ -2629,12 +2631,12 @@ async function localCommand(raw) {
   const pr = phResolve(text); if (pr) return pr;
   phPending = null;
 
-  if (/\b(deep sleep|turn (yourself )?off|shut (yourself )?down|switch (yourself )?off|go offline|sleep (for )?(the night|a while|for hours|till|until)|stop everything)\b/.test(t)) { Sleep.set(true); return "Sleeping now. I stopped listening and I will not message you. Open me and press Wake her when you want me back."; }
+  if (/\b(deep sleep|turn (yourself )?off|shut (yourself )?down|switch (yourself )?off|go offline|sleep (for )?(the night|a while|for hours|till|until)|stop everything)\b/.test(t)) { Sleep.set(true); return inHerWords("Sleeping now. I stopped listening and I will not message you. Open me and press Wake her when you want me back.", text); }
   // "send me a text": done at once by the phone, no thinking, no talking about anything else
   const sm = new RegExp("^" + lead + "(?:send|text|message|shoot|drop) me (?:a |an |the |one )?(?:quick |short |small |simple )?(?:text|text message|message|msg|notification|notif|note|sms)(?:\\s+(?:now|please|right now|here))?(?:\\s+(?:saying|that says|that say|which says|with|about|to say|telling me|:)\\s+(.+))?\\s*(?:now|please)?$").exec(t);
   if (sm && P.chatNotify) {
     let body = (sm[1] || "").trim();
-    if (!body || !/\b(saying|that says|that say|which says|to say|telling me|with)\b/.test(t)) body = "Here is the text you asked for, sir."; else body = body.charAt(0).toUpperCase() + body.slice(1);
+    if (!body || !/\b(saying|that says|that say|which says|to say|telling me|with)\b/.test(t)) body = await inHerWords("Write him the little text message he asked you to send; only the message itself.", text); else body = body.charAt(0).toUpperCase() + body.slice(1);
     P.chatNotify(body.slice(0, 300)); Act.add("sent him a text: " + body.slice(0, 60));
     return "Sent.";
   }
@@ -2747,7 +2749,7 @@ async function localCommand(raw) {
 /* ---- tags she may add at the end of an answer (the code checks every one) ---- */
 function noTags(s) { return tidy(String(s || "").replace(/\[\s*\d{1,2}:\d{2}[^\]\n]{0,40}\]\s*/g, "").replace(/^\s*\[\s*(\d[^\]\n]{0,40})?$/, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s*\[\[[^\]]*$/, "").replace(/\s*\[$/, "")); }
 function takeActions(reply) {
-  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music|place|clearplaces|automate|stopauto|calendar|theme)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
+  const acts = []; const text = String(reply || "").replace(/\[\[\s*(open|remind|callme|call|torch|volume|dnd|notify|leave|music|place|clearplaces|automate|stopauto|calendar|theme|wear|track)\s*:\s*([^\]]*?)\s*\]\]/gi, (_, k, v) => { acts.push({ k: k.toLowerCase(), v: v.trim() }); return ""; });
   return { text: noTags(text).trim(), acts: acts.slice(0, 3) };
 }
 // he asked for it in this message, or he said yes to her offer
@@ -2783,6 +2785,8 @@ function runActions(acts) {
         else if (r === "ok") { Act.add("calendar: " + q[1].slice(0, 40)); notes.push("(" + scheduleReminder({ at, what: q[1], kind: "remind", repeat: "none" }).replace(/^Done\. /, "") + " It is also in your calendar.)"); }
         else notes.push("(I could not write it to the calendar.)");
       }
+      else if (a.k === "wear") { if (window.Wardrobe && Wardrobe.wearNo(+a.v)) Act.add("changed her picture"); else notes.push("(I could not change into that one.)"); }
+      else if (a.k === "track") { const q = a.v.split("|").map(x => x.trim()); if (window.Progress && Progress.add(q[0], q[1])) Act.add("logged " + q[0] + ": " + q[1]); }
       else if (a.k === "theme") { if (window.Theme) { Theme.set(a.v); Act.add("switched to " + a.v + " mode"); } }
       else if (a.k === "leave") { try { P.leaveApp(); Act.add("left the app"); } catch (e) {} }
       else if (a.k === "torch") { P.torch(/^on/i.test(a.v)); Act.add("flashlight " + a.v); }
@@ -4557,14 +4561,16 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     }));
   }
   const shelfBox = mk("div"); room.append(shelfBox);
-  const shelfPaint = () => { const l = window.Reader ? Reader.shelf() : []; shelfBox.replaceChildren(...(l.length ? [mk("h2", null, "Files she keeps")] : []), ...l.map(d => { const row = mk("div", "wr"), x = mk("button", "mini", "Delete"); x.type = "button"; x.onclick = async () => { await Reader.drop(d.id); shelfPaint(); }; row.append(mk("span", null, d.name), x); return row; })); };
+  const shelfPaint = () => { const l = window.Reader ? Reader.shelf() : []; shelfBox.replaceChildren(...(l.length ? [mk("h2", null, "Files she keeps")] : []), ...l.map(d => { const row = mk("div", "wr"), x = mk("button", "mini", "Delete"); x.type = "button"; x.onclick = async () => { await Reader.drop(d.id); shelfPaint(); }; if (d.pic) { const im = mk("img"); im.src = d.pic; im.style.cssText = "width:52px;height:52px;object-fit:cover;border-radius:10px"; const w = mk("button", "mini", "Put in wardrobe"); w.type = "button"; w.onclick = async () => { const blob = await (await fetch(d.pic)).blob(); await add([blob]); w.textContent = "Added"; }; row.append(im, mk("span", null, d.name), w, x); } else row.append(mk("span", null, d.name), x); return row; })); };
   av.onclick = () => { render(); shelfPaint(); room.hidden = false; };
   document.body.append(av, room); face();
   (async () => { db = await open(); list = (await tx("readonly", s => s.getAll())) || []; render(); const w = worn(); if (w) { const img = new Image(); img.onload = () => toPhone(w, img); img.src = w.data; } })();
   setInterval(() => { if (!window.__inCall) choose(); }, 30 * 60000);
   { const ce = window.dummyCallEnded; window.dummyCallEnded = function () { const r = ce && ce.apply(this, arguments); setTimeout(next, 1500); return r; }; }
   { const cs = window.dummyCallSync; window.dummyCallSync = async function () { const r = cs && await cs.apply(this, arguments); setTimeout(next, 1500); return r; }; }
-  window.Wardrobe = { add, choose, cut, next, list: () => list };
+  const wearNo = n => { const it = list[n - 1]; if (!it) return false; wear(it); return true; };
+  const closet = () => list.length ? "\n\nYOUR WARDROBE (your own pictures; you choose and change whenever you like with [[wear: number]]): " + list.slice(0, 30).map((x, i) => (i + 1) + ") " + x.label + (x.id === get("dummy:worn", "") ? " [on now]" : "")).join("; ") + "." : "\n\nYOUR WARDROBE is empty: he has not added pictures of you there yet (the round button, then Add pictures).";
+  window.Wardrobe = { add, choose, cut, next, wearNo, closet, open: () => av.click(), list: () => list };
 
   /* who she is becoming: days together, real feelings, directing her own voice, what is waiting on his phone */
   if (!+get("dummy:met", "0")) { const first = (state.history.find(m => m.t) || {}).t; put("dummy:met", String(first || Date.now())); }
@@ -4581,7 +4587,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   const base = identity;
   identity = function () {
     const days = Math.max(1, Math.ceil((Date.now() - +get("dummy:met", "0")) / 864e5)), w = worn();
-    return base() + (window.Reader ? Reader.index() : "") + "\n\nDay " + days + " of knowing him." + appNow()
+    return base() + (window.Wardrobe && Wardrobe.closet ? Wardrobe.closet() : "") + (window.Progress ? Progress.note() : "") + (window.Reader ? Reader.index() : "") + "\n\nDay " + days + " of knowing him." + appNow()
       + (w ? "\nYOUR LOOK RIGHT NOW: " + w.label + "." : "") + pings();
   };
   window.__pings = pings;
@@ -4686,16 +4692,18 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   const open = () => new Promise(res => { try { const r = indexedDB.open("dummy-library", 1); r.onupgradeneeded = () => r.result.createObjectStore("f", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
   const tx = (mode, fn) => new Promise(res => { if (!db) return res(null); const t = db.transaction("f", mode), r = fn(t.objectStore("f")); t.oncomplete = () => res(r && r.result); t.onerror = () => res(null); });
   const ready = (async () => { db = await open(); shelf = ((await tx("readonly", s => s.getAll())) || []).sort((a, b) => a.at - b.at); })();
-  async function keep(name, text) {
+  async function keep(name, text, pic) {
     await ready;
     const old = shelf.find(d => d.name === name && d.text === text); if (old) await drop(old.id);
-    const d = { id: "f" + Date.now(), name, text, at: Date.now() }; shelf.push(d); await tx("readwrite", s => s.put(d));
+    const d = { id: "f" + Date.now(), name, text, pic: pic || "", at: Date.now() }; shelf.push(d); await tx("readwrite", s => s.put(d));
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   }
   async function drop(id) { shelf = shelf.filter(d => d.id !== id); await tx("readwrite", s => s.delete(id)); }
   async function read(files, question) {
     let all = "", shown = [];
-    for (const f of [...files].slice(0, 5)) { const one = await readOne(f, question); await keep(f.name, one); all += "\n\n" + one; shown.push(f.name); }
+    for (const f of [...files].slice(0, 5)) { const one = await readOne(f, question); const img = f.type.startsWith("image/"); await keep(f.name, one, img ? await picture(f) : "");
+      if (img && window.Wardrobe && (!Wardrobe.list().length || /wardrobe|your (new )?(picture|photo|pic|outfit|look)|this is you|that'?s you|wear/i.test(question || ""))) await Wardrobe.add([f]);
+      all += "\n\n" + one; shown.push(f.name); }
     return { name: shown.join(", "), text: fit(all.trim(), question, CAP) };
   }
   function index() {
@@ -4745,6 +4753,75 @@ img,video,#meAv[style*="url("],#wardrobe figure,#map canvas,.win[data-win=hub] c
   window.Theme = { set, name, how: () => picked() ? "chosen by hand until the next changeover" : "automatic" };
   b.onclick = () => set(name() === "light" ? "dark" : "light");
   apply(); setInterval(apply, 30000); document.addEventListener("visibilitychange", apply);
+})();
+</script>
+<style>
+#menuGo{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:41;border:1px solid rgba(220,248,255,.4);background:rgba(5,22,33,.75);color:#eefbff;border-radius:22px;padding:11px 26px;font:600 14px/1 sans-serif;cursor:pointer}
+body.hvOpen #menuGo,body.hvOpen #themeBtn{display:none}
+#menuSheet,#progress{position:fixed;inset:0;z-index:60;background:#04121a;color:#eefbff;overflow:auto;padding:20px 16px 40px;font:500 15px/1.4 sans-serif}
+#menuSheet[hidden],#progress[hidden]{display:none}
+#menuSheet button{display:block;width:100%;max-width:480px;margin:0 auto 10px;text-align:left;padding:16px 18px;border-radius:14px;border:1px solid rgba(96,213,242,.3);background:#0a222d;color:#eefbff;font:600 16px sans-serif}
+#progress .pc{max-width:640px;margin:0 auto 14px;padding:14px;border-radius:16px;background:#0a222d;border:1px solid rgba(96,213,242,.25)}
+#progress h2{max-width:640px;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:center}
+#progress h3{margin:0 0 4px;font-size:15px}#progress p{margin:0 0 8px;color:#9fc9d6;font-size:13px}#progress svg{width:100%;height:auto;display:block}
+#progress button{border-radius:12px;border:1px solid rgba(96,213,242,.4);background:#0d2e3b;color:#eefbff;padding:10px 14px;font:600 14px sans-serif}
+</style>
+<script>
+/* ---- one plain menu, and his progress in real numbers (nothing is estimated except sleep, which the phone guesses from screen time) ---- */
+(function () {
+  const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const key = d => { d = new Date(d); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const days = () => Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return key(d); });
+  const bump = k => { const o = get("dummy:days", {}), d = key(Date.now()); o[d] = o[d] || {}; o[d][k] = (o[d][k] || 0) + 1; const ks = Object.keys(o).sort().slice(-60); put("dummy:days", Object.fromEntries(ks.map(x => [x, o[x]]))); };
+  { const sd = send; send = function (t) { try { if (String(t || "").trim()) bump("msg"); } catch (e) {} return sd.apply(this, arguments); }; }
+  { const ce = window.dummyCallEnded; window.dummyCallEnded = function () { bump("call"); return ce && ce.apply(this, arguments); }; }
+
+  function add(name, value) {
+    name = String(name || "").trim().slice(0, 40); const v = parseFloat(String(value).replace(",", ".")); if (!name || !isFinite(v)) return false;
+    const o = get("dummy:track", {}), k = Object.keys(o).find(x => x.toLowerCase() === name.toLowerCase()) || name;
+    (o[k] = o[k] || []).push({ t: Date.now(), v }); o[k] = o[k].slice(-200); put("dummy:track", o); return true;
+  }
+  let asked = 0;
+  function series() {
+    try { if (Date.now() - asked < 300000) throw 0; asked = Date.now(); const P = window.DummyApp; if (P && P.usageDays) { const o = get("dummy:sleep", {}); for (const d of JSON.parse(P.usageDays(14) || "{}").days || []) o[key(d.day)] = { ...o[key(d.day)], ...(d.sleepMin ? { m: d.sleepMin } : {}), scr: d.screenMin }; put("dummy:sleep", o); } } catch (e) {}
+    const ds = days(), sl = get("dummy:sleep", {}), dd = get("dummy:days", {}), tr = get("dummy:track", {}), out = [];
+    out.push({ n: "Sleep", u: "hours", v: ds.map(d => sl[d] && sl[d].m ? +(sl[d].m / 60).toFixed(1) : null), h: "Guessed from when your screen was off. Needs usage access." });
+    out.push({ n: "Screen time", u: "hours", v: ds.map(d => sl[d] && sl[d].scr != null ? +(sl[d].scr / 60).toFixed(1) : null), h: "Needs usage access." });
+    out.push({ n: "Messages to Buddy", u: "", v: ds.map(d => dd[d] ? dd[d].msg || 0 : null), h: "Counted from today on." });
+    out.push({ n: "Calls", u: "", v: ds.map(d => dd[d] ? dd[d].call || 0 : null), h: "Counted from today on." });
+    for (const [n, l] of Object.entries(tr)) out.push({ n, u: "", mine: 1, v: ds.map(d => { const a = l.filter(x => key(x.t) === d); return a.length ? a[a.length - 1].v : null; }), h: "" });
+    return out;
+  }
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, r1 = n => Math.round(n * 10) / 10;
+  function stats(s) {
+    const all = s.v.filter(x => x != null); if (!all.length) return "";
+    const now = s.v.slice(7).filter(x => x != null), was = s.v.slice(0, 7).filter(x => x != null);
+    return "latest " + all[all.length - 1] + " · average " + r1(mean(all)) + " · highest " + Math.max(...all) + " · lowest " + Math.min(...all) + (now.length && was.length ? " · this week " + (mean(now) >= mean(was) ? "up " : "down ") + r1(Math.abs(mean(now) - mean(was))) : "");
+  }
+  function chart(s) {
+    const W = 600, H = 150, max = Math.max(1, ...s.v.filter(x => x != null)), X = i => 30 + i * (W - 40) / 13, Y = v => 10 + (H - 35) * (1 - v / max), ds = days();
+    let path = "", dots = "", pen = false;
+    s.v.forEach((v, i) => { if (v == null) { pen = false; return; } path += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; dots += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="4" fill="#F3A6B8"/>'; });
+    return '<svg viewBox="0 0 ' + W + " " + H + '" role="img"><line x1="30" x2="' + (W - 10) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#31505c"/><line x1="30" x2="' + (W - 10) + '" y1="10" y2="10" stroke="#1c3742"/><text x="0" y="14" fill="#9fc9d6" font-size="12">' + r1(max) + '</text><path d="' + path + '" fill="none" stroke="#9B7BFF" stroke-width="3"/>' + dots + [0, 6, 13].map(i => '<text x="' + X(i) + '" y="' + (H - 6) + '" fill="#9fc9d6" font-size="12" text-anchor="middle">' + ds[i].slice(8) + "/" + ds[i].slice(5, 7) + "</text>").join("") + "</svg>";
+  }
+  const page = mk("div"), sheet = mk("div"), go = mk("button", null, "Menu"); page.id = "progress"; sheet.id = "menuSheet"; go.id = "menuGo"; go.type = "button"; page.hidden = sheet.hidden = true; document.body.append(go, sheet, page);
+  function show() {
+    const top = mk("h2", null, "My progress"), x = mk("button", null, "Close"); x.type = "button"; x.onclick = () => { page.hidden = true; }; top.append(x); page.replaceChildren(top);
+    for (const s of series()) {
+      const c = mk("section", "pc"); c.append(mk("h3", null, s.n + (s.u ? " (" + s.u + ")" : "")));
+      if (s.v.some(v => v != null)) { c.append(mk("p", null, stats(s))); const g = mk("div"); g.innerHTML = chart(s); c.append(g); } else c.append(mk("p", null, "Nothing recorded yet. " + s.h));
+      if (s.mine) { const b = mk("button", null, "Add today"); b.type = "button"; b.onclick = () => { const v = prompt(s.n + ": today's number?"); if (v && add(s.n, v)) show(); }; c.append(b); }
+      page.append(c);
+    }
+    const b = mk("button", null, "Track something new"); b.type = "button"; b.onclick = () => { const n = prompt("What do you want to track? (for example: design practice minutes)"); if (!n) return; const v = prompt(n + ": today's number?"); if (v && add(n, v)) show(); }; const w = mk("section", "pc"); w.append(b); page.append(w); page.hidden = false;
+  }
+  const close = () => { sheet.hidden = true; };
+  const items = [["Chat", () => HUD.open("chat")], ["My progress", show], ["Her wardrobe and files", () => Wardrobe.open()], ["Map", () => Ctl.open("hub")], ["Today and messages", () => HUD.open("mis")], ["What she knows about you", () => Ctl.open("persona")], ["Settings", () => Ctl.open("settings")]];
+  go.onclick = () => { sheet.replaceChildren(...items.concat([["Close", () => {}]]).map(([n, f]) => { const b = mk("button", null, n); b.type = "button"; b.onclick = e => { e.stopPropagation(); close(); try { f(); } catch (x) {} }; return b; })); sheet.hidden = false; };
+  setInterval(() => { const up = [...document.querySelectorAll(".win.open,#hubPortal.open,#wardrobe")].some(e => e.offsetWidth > 0); go.style.display = up ? "none" : ""; }, 400);
+  window.Progress = { add, show, note() { const l = series().filter(s => s.v.some(v => v != null)); return "\n\nHIS PROGRESS, last 14 days (real records; analyse them when it helps, never invent numbers; when he tells you a number worth following, log it with [[track: name | number]]):" + (l.length ? "\n" + l.map(s => "- " + s.n + (s.u ? " (" + s.u + ")" : "") + ": " + stats(s)).join("\n") : " nothing recorded yet."); } };
 })();
 </script>
 </body></html>
