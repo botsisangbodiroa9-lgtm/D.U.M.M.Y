@@ -44,21 +44,33 @@ class RingActivity : Activity() {
     fun status(s: String) { runOnUiThread { statView?.text = s } }
 
     // the call follows the app's light or dark mode
-    private val light: Boolean get() { val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return getSharedPreferences("dummy", Context.MODE_PRIVATE).getBoolean("light", h in 6..17) }
+    private val hasPic: Boolean get() = java.io.File(filesDir, "avatar.jpg").isFile       // over her picture the words are always light on dark
+    private val light: Boolean get() { if (hasPic) return false; val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return getSharedPreferences("dummy", Context.MODE_PRIVATE).getBoolean("light", h in 6..17) }
     private val INK: Int get() = Color.parseColor(if (light) "#0B1B22" else "#EEFBFF")
     private val BACK: Int get() = Color.parseColor(if (light) "#FFFFFF" else "#020407")
     private fun tint(day: String, night: String) = Color.parseColor(if (light) day else night)
 
-    // a clean white call: her picture on a rounded card, nothing laid over it
+    // her picture fills the whole screen, sharp as the file allows; soft shading top and bottom keeps the words readable
     private fun backdrop(root: FrameLayout) {
         val dm = resources.displayMetrics
-        val h = (dm.heightPixels * 0.44f).toInt(); val w = minOf(h * 3 / 4, (dm.widthPixels * 0.82f).toInt())
-        val pic = Powers.avatar(this, 2600)
-        val card: View = if (pic != null) ImageView(this).apply { setImageBitmap(pic); scaleType = ImageView.ScaleType.CENTER_CROP }
-        else TextView(this).apply { text = "B"; textSize = 110f; gravity = Gravity.CENTER; setTextColor(tint("#1A6E8C", "#68D6F2")); typeface = android.graphics.Typeface.SERIF }
-        card.background = GradientDrawable().apply { cornerRadius = dm.density * 32; setColor(tint("#EEF3F6", "#0B1B22")) }
-        card.clipToOutline = true; card.elevation = dm.density * 8
-        root.addView(card, FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (dm.heightPixels * 0.18f).toInt() })
+        val pic = Powers.avatar(this, 4096)
+        if (pic == null) {
+            val card = TextView(this).apply { text = "B"; textSize = 110f; gravity = Gravity.CENTER; setTextColor(tint("#1A6E8C", "#68D6F2")); typeface = android.graphics.Typeface.SERIF
+                background = GradientDrawable().apply { cornerRadius = dm.density * 32; setColor(tint("#EEF3F6", "#0B1B22")) } }
+            root.addView(card, FrameLayout.LayoutParams((dm.widthPixels * 0.6f).toInt(), (dm.heightPixels * 0.4f).toInt(), Gravity.CENTER))
+            return
+        }
+        val v = ImageView(this).apply { scaleType = ImageView.ScaleType.MATRIX; setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, pic).apply { setFilterBitmap(true); setDither(true) }) }
+        v.addOnLayoutChangeListener { _, l, t, rr, bb, _, _, _, _ ->
+            val w = (rr - l).toFloat(); val h = (bb - t).toFloat()
+            val iw = v.drawable.intrinsicWidth.toFloat(); val ih = v.drawable.intrinsicHeight.toFloat()
+            val k = maxOf(w / iw, h / ih)
+            v.imageMatrix = android.graphics.Matrix().apply { setScale(k, k); postTranslate((w - iw * k) / 2f, (h - ih * k) * 0.12f) }   // cut mostly from the bottom, so her face stays
+        }
+        root.addView(v, FrameLayout.LayoutParams(-1, -1))
+        fun shade(from: GradientDrawable.Orientation, height: Float, side: Int) = root.addView(View(this).apply { background = GradientDrawable(from, intArrayOf(Color.parseColor("#B3000000"), Color.TRANSPARENT)) }, FrameLayout.LayoutParams(-1, (dm.heightPixels * height).toInt(), side))
+        shade(GradientDrawable.Orientation.TOP_BOTTOM, 0.22f, Gravity.TOP)
+        shade(GradientDrawable.Orientation.BOTTOM_TOP, 0.34f, Gravity.BOTTOM)
     }
 
     // the call after he answers: she stays on the line, the timer runs, he hangs up when he wants; the app itself stays out of sight
@@ -75,7 +87,7 @@ class RingActivity : Activity() {
         root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(48) })
         statView = head.getChildAt(2) as TextView
         capView = TextView(this).apply { setTextColor(INK); textSize = 17f; gravity = Gravity.CENTER; setPadding(dp(28), dp(10), dp(28), dp(10)); maxLines = 4 }
-        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(tint("#F4F7F9", "#0B1B22")) } }
+        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(if (hasPic) Color.parseColor("#80000000") else tint("#F4F7F9", "#0B1B22")) } }
         youView = TextView(this).apply { setTextColor(tint("#1A6E8C", "#68D6F2")); textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(24), dp(10), dp(24), 0); maxLines = 2; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.ITALIC) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(youView, LinearLayout.LayoutParams(-1, -2)); col.addView(capView, LinearLayout.LayoutParams(-1, -2))

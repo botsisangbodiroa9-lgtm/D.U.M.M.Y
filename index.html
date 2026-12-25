@@ -2118,7 +2118,7 @@ function renderPersona() {
   if (state.orders.length) { ad.append(el("p", "eyebrow", "Things you told her not to do")); state.orders.forEach((t, i) => { const c = el("div", "card padd"), x = el("button", "wx", "×"); x.type = "button"; x.setAttribute("aria-label", "Allow again"); x.onclick = async () => { state.orders.splice(i, 1); await saveCfg(); renderPersona(); }; c.append(el("p", null, t), x); ad.append(c); }); }
   paintAvatar();
 }
-function sendAvatar() { try { const a = localStorage.getItem("dummy:avatar"); if (a && window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(a.split(",")[1]); } catch (e) {} }
+function sendAvatar() { try { if (localStorage.getItem("dummy:worn")) return; const a = localStorage.getItem("dummy:avatar"); if (a && window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(a.split(",")[1]); } catch (e) {} }
 function paintAvatar() {
   const b = $("#pAvatar"); if (!b) return; let a = ""; try { a = localStorage.getItem("dummy:avatar") || ""; } catch (e) {}
   b.style.backgroundImage = a ? "url(" + a + ")" : ""; b.classList.toggle("has", !!a);
@@ -4499,7 +4499,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
       const img = new Image(), url = URL.createObjectURL(file);
       const ok = await new Promise(res => { img.onload = () => res(true); img.onerror = () => res(false); img.src = url; });
       if (!ok) { URL.revokeObjectURL(url); continue; }
-      const k = Math.min(1, 2600 / Math.max(img.width, img.height)), cv = mk("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      const k = Math.min(1, 4096 / Math.max(img.width, img.height)), cv = mk("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
       for (const [x, y, w, h] of cut(cv)) {
         const one = mk("canvas"); one.width = w; one.height = h; one.getContext("2d").drawImage(cv, x, y, w, h, 0, 0, w, h);
         const it = { id: "p" + Date.now() + Math.floor(Math.random() * 1e5), data: one.toDataURL("image/jpeg", 0.95), label: "" };
@@ -4509,19 +4509,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     }
     if (list.length && !get("dummy:worn", "")) wear(list[0]);
   }
-  function tall(img) {                                    // the call screen is tall: a square picture would be blown up and cut
-    const r = img.width / img.height; if (r < 0.75) return null;
-    const c = mk("canvas"); c.width = 1000; c.height = 1600; const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-    const small = mk("canvas"); small.width = 25; small.height = 40; const sg = small.getContext("2d"), bk = Math.max(25 / img.width, 40 / img.height);
-    sg.drawImage(img, (25 - img.width * bk) / 2, (40 - img.height * bk) / 2, img.width * bk, img.height * bk);
-    g.drawImage(small, 0, 0, 1000, 1600); g.fillStyle = "rgba(2,6,8,.45)"; g.fillRect(0, 0, 1000, 1600);            // a soft version of the same picture behind
-    const h = Math.round(1000 / r), one = mk("canvas"); one.width = 1000; one.height = h; const o = one.getContext("2d"); o.imageSmoothingQuality = "high"; o.drawImage(img, 0, 0, 1000, h);
-    const fade = o.createLinearGradient(0, 0, 0, h); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.07, "#000"); fade.addColorStop(0.93, "#000"); fade.addColorStop(1, "rgba(0,0,0,0)");
-    o.globalCompositeOperation = "destination-in"; o.fillStyle = fade; o.fillRect(0, 0, 1000, h);
-    g.drawImage(one, 0, Math.round((1600 - h) * 0.45));
-    return c.toDataURL("image/jpeg", 0.95);
-  }
-  function toPhone(it, img) { try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar((tall(img) || it.data).split(",")[1]); } catch (e) {} }
+  function toPhone(it, img) { try { if (window.DummyApp && DummyApp.setAvatar) DummyApp.setAvatar(it.data.split(",")[1]); } catch (e) {} }
   function next() {                                        // a new one for the next call, when he lets her choose
     if (!auto() || list.length < 2) return;
     let seen = []; try { seen = JSON.parse(get("dummy:seenlooks", "[]")); } catch (e) {}
@@ -4576,7 +4564,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   setInterval(() => { if (!window.__inCall) choose(); }, 30 * 60000);
   { const ce = window.dummyCallEnded; window.dummyCallEnded = function () { const r = ce && ce.apply(this, arguments); setTimeout(next, 1500); return r; }; }
   { const cs = window.dummyCallSync; window.dummyCallSync = async function () { const r = cs && await cs.apply(this, arguments); setTimeout(next, 1500); return r; }; }
-  window.Wardrobe = { add, choose, cut, next, tall, list: () => list };
+  window.Wardrobe = { add, choose, cut, next, list: () => list };
 
   /* who she is becoming: days together, real feelings, directing her own voice, what is waiting on his phone */
   if (!+get("dummy:met", "0")) { const first = (state.history.find(m => m.t) || {}).t; put("dummy:met", String(first || Date.now())); }
