@@ -201,7 +201,7 @@ class Ear(
 
     private fun beginListening() {
         val m = model ?: return
-        if (!wakeOn || !hasMic() || worker != null) return
+        if ((!wakeOn && !callMode) || !hasMic() || worker != null) return
         try {
             // this recognizer only knows her name: very good at spotting it, nothing else
             val wakeRec = Recognizer(m, 16000.0f, "[\"buddy\", \"hey buddy\", \"hi buddy\", \"hello buddy\", \"yo buddy\", \"oi buddy\", \"wake up buddy\", \"buddy wake up\", \"come here buddy\", \"come on buddy\", \"good morning buddy\", \"morning buddy\", \"dummy\", \"hey dummy\", \"hay dummy\", \"wake up\", \"dummy wake up\", \"wake up dummy\", \"come back\", \"are you there\", \"you there\", \"hello dummy\", \"hi dummy\", \"yo dummy\", \"oi dummy\", \"come here\", \"come here dummy\", \"come on dummy\", \"wake\", \"are you awake\", \"are you up\", \"you awake\", \"where are you\", \"where did you go\", \"i am back\", \"i need you\", \"rise and shine\", \"get up\", \"talk to me\", \"listen to me\", \"speak to me\", \"say something\", \"good morning dummy\", \"morning dummy\", \"wake up now\", \"please wake up\", \"hey dummy wake up\", \"[unk]\"]")
@@ -219,12 +219,12 @@ class Ear(
                 say("error", "The microphone is being used by another app."); return
             }
             running = true; paused = false
-            mode = "rest"
+            mode = if (callMode) "awake" else "rest"
             val cmdRec = Recognizer(m, 16000.0f, "[\"rest\", \"sleep\", \"go to sleep\", \"go to rest\", \"go rest\", \"go away\", \"leave\", \"leave me alone\", \"stop\", \"stop listening\", \"quiet\", \"be quiet\", \"shut up\", \"goodbye\", \"bye\", \"good night\", \"goodnight\", \"enough\", \"hide\", \"disappear\", \"dismiss\", \"pause\", \"you can go\", \"that's all\", \"never mind\", \"see you later\", \"take five\", \"get some rest\", \"you should rest\", \"dummy\", \"please\", \"now\", \"wait\", \"hold on\", \"hush\", \"stop it\", \"stop talking\", \"silence\", \"go sleep\", \"go and rest\", \"rest up\", \"have a rest\", \"take a nap\", \"take a break\", \"nap\", \"get some sleep\", \"sleep tight\", \"night night\", \"sweet dreams\", \"see you tomorrow\", \"see you soon\", \"talk later\", \"catch you later\", \"later\", \"that will be all\", \"that is it\", \"that is enough\", \"off you go\", \"run along\", \"power off\", \"switch off\", \"turn off\", \"shut down\", \"sign off\", \"go quiet\", \"go silent\", \"be silent\", \"go offline\", \"you are done\", \"you can leave\", \"take ten\", \"call it a day\", \"thank you\", \"thanks\", \"take five thank you\", \"[unk]\"]")
             val liveRec = Recognizer(m, 16000.0f)            // free words: the live subtitles of what you say
             val t = Thread { loop(rec, wakeRec, cmdRec, liveRec) }
             worker = t; t.start()
-            say("wake", "")
+            say(if (callMode) "awake" else "wake", "")
         } catch (e: Exception) {
             say("error", "Could not start listening (" + (e.message ?: "unknown") + ").")
         }
@@ -387,6 +387,32 @@ class Ear(
     @Volatile var tone = ""
         private set
     @Volatile private var toneAt = 0L
+
+    // ---- a phone call: her ears are on for the whole of it, whatever the Always listening switch says ----
+    @Volatile private var callMode = false
+
+    fun startCall() {
+        callMode = true; turnBusy = false; queued = null; recOn = false; recFlush = false
+        main.removeCallbacks(busyTimeout); main.removeCallbacks(idleTask)
+        if (!hasMic()) { say("error", "Allow the microphone so she can hear you"); askMic { startCall() }; return }
+        OverlayService.instance?.refreshType()
+        keepCall()
+    }
+
+    fun keepCall() {
+        if (!callMode) return
+        if (!speaker.busy) paused = false                        // a lost "finished speaking" must never leave her deaf
+        if (worker?.isAlive != true) {
+            worker = null; running = false; mode = "off"
+            ensureModel { beginListening() }
+        } else if (mode != "awake") { mode = "awake"; say("awake", "") }
+    }
+
+    fun endCall() {
+        if (!callMode) return
+        callMode = false
+        if (!wakeOn) { stopListening(); mode = "off"; say("off", "") }
+    }
 
     fun recStart(): Boolean {
         if (!running || mode == "off") return false
@@ -788,6 +814,7 @@ class Ear(
     private fun scheduleIdle() { main.removeCallbacks(idleTask); if (IDLE_SLEEP_MS > 0) main.postDelayed(idleTask, IDLE_SLEEP_MS) }
 
     private fun fallAsleep(quiet: Boolean) {
+        if (callMode && quiet) return
         main.removeCallbacks(idleTask); main.removeCallbacks(flushTask)
         carry = emptyList(); queued = null
         if (mode == "awake") { mode = "rest"; Music.listening(act.applicationContext, false); say("wake", "") }

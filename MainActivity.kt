@@ -53,7 +53,8 @@ class MainActivity : Activity() {
     fun pageAlive(): Boolean = pageReady
     // her floating orb and words show only over OTHER apps; never over her own call screen
     private fun floatOk() = !visible && RingActivity.live == null
-    fun keepListening() { runOnUiThread { try { ear.wakeUp() } catch (e: Exception) { } } }
+    fun keepListening() { runOnUiThread { try { ear.keepCall() } catch (e: Exception) { } } }
+    fun callOver() { runOnUiThread { try { ear.endCall() } catch (e: Exception) { } } }
     fun speakingNow(): Boolean = try { speaker.busy } catch (e: Exception) { false }
     fun interrupt() { runOnUiThread { try { ear.interrupt() } catch (e: Exception) { try { speaker.stop() } catch (x: Exception) { } } } }
     fun leave() { runOnUiThread { try { moveTaskToBack(true) } catch (e: Exception) { } } }
@@ -255,7 +256,7 @@ class MainActivity : Activity() {
                     "ignored" -> OverlayService.instance?.cancelListening()
                     "heard", "process" -> OverlayService.instance?.orb("thinking")
                 }
-                RingActivity.live?.let { r -> when (state) { "hear", "partial", "awake" -> { r.status("listening"); if (detail.isNotBlank()) r.heard(detail) }; "live" -> { r.status("listening"); r.heard(detail) }; "heard", "process" -> r.status("thinking") } }
+                RingActivity.live?.let { r -> if (state == "error") r.status(detail); when (state) { "hear", "partial", "awake" -> { r.status("listening"); if (detail.isNotBlank()) r.heard(detail) }; "live" -> { r.status("listening"); r.heard(detail) }; "heard", "process" -> r.status("thinking") } }
                 web.evaluateJavascript("window.dummyEar&&dummyEar(" + org.json.JSONObject.quote(state) + "," + org.json.JSONObject.quote(detail) + ")", null) } },
             { text -> runOnUiThread { web.evaluateJavascript("window.dummyHeard&&dummyHeard(" + org.json.JSONObject.quote(text) + "," + ear.sendTs + ")", null) } }
         )
@@ -344,7 +345,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) { }
     }
 
-    fun answeredCall(reason: String) { runOnUiThread { try { OverlayService.instance?.hide() } catch (e: Exception) { } }; runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
+    fun answeredCall(reason: String) { runOnUiThread { try { OverlayService.instance?.hide() } catch (e: Exception) { }; try { ear.startCall() } catch (e: Exception) { } }; runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
 
     override fun onStop() {
         visible = false

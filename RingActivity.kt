@@ -97,6 +97,7 @@ class RingActivity : Activity() {
         if (ended) return
         ended = true
         val secs = (android.os.SystemClock.elapsedRealtime() - callStart) / 1000
+        MainActivity.instance?.callOver()
         MainActivity.instance?.runJs("window.dummyCallEnded&&dummyCallEnded($secs)")
         finish()
     }
@@ -196,7 +197,7 @@ class RingActivity : Activity() {
 
     override fun onDestroy() {
         ringing = false
-        if (live === this) live = null
+        if (live === this) { live = null; MainActivity.instance?.callOver() }
         try { tone?.stop() } catch (e: Exception) { }
         try { vib?.cancel() } catch (e: Exception) { }
         super.onDestroy()

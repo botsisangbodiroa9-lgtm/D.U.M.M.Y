@@ -162,7 +162,7 @@ class OverlayService : Service() {
 
     fun showCard(text: String) {
         main.post {
-            if (!canDraw(this)) return@post
+            if (!canDraw(this) || inHerApp()) return@post
             main.removeCallbacks(cardGone); main.postDelayed(cardGone, 10 * 60_000L)
             val existing = card
             if (existing != null) { cardText?.text = text; return@post }
@@ -228,10 +228,14 @@ class OverlayService : Service() {
 
 
     // her orb, the same one as in the app. mode: listening | thinking | talking | rest
+    // her orb is for other apps only: never while her own screens are in front
+    private fun inHerApp(): Boolean = try { val i = android.app.ActivityManager.RunningAppProcessInfo(); android.app.ActivityManager.getMyMemoryState(i); i.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND } catch (e: Exception) { false }
+
     fun orb(mode: String, force: Boolean = false) {
         main.post {
             if (force) away = false
             if (away) return@post
+            if (inHerApp()) { hide(); return@post }
             if (!canDraw(this)) return@post
             ensure()
             if (!attached) attach()
@@ -244,7 +248,7 @@ class OverlayService : Service() {
     // show her newest text under the orb. An older one is replaced, never stacked.
     fun show(text: String, moodHex: String) {
         main.post {
-            if (!canDraw(this)) return@post
+            if (!canDraw(this) || inHerApp()) return@post
             ensure()
             val mood = try { Color.parseColor(moodHex) } catch (e: Exception) { 0xFF7FD8FF.toInt() }
             label!!.text = text

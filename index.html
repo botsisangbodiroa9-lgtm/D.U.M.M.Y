@@ -2582,12 +2582,12 @@ async function callOpening(reason) {
   if (/Answer and I will brief you/.test(why)) { let f = ""; try { f = await phBrief(); } catch (e) {} why = "you promised to fill him in. Chat it through like a friend, never as a report. The real facts: " + f; }
   let line = "", openWhy = "";
   try {                                                  // her own brain words the call, with her own voice directions; the raw reason is only the fallback
-    let prompt = "You are Buddy. You just phoned him and he picked up. You called because: " + why + (/^Remind him/.test(why) ? "\nSpeak to him directly as yourself: firm, warm, a little demanding, use \"sir\", say what you want him to do and that you will not accept more delays. Never quote or repeat this note." : "") + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
+    let prompt = "You are Buddy. You just phoned him and he picked up. You called because: " + why + (/^Remind him/.test(why) ? "\nThis is a reminder he asked for: make sure he knows what it is, in your own way. Never quote this note." : "") + "\n\n" + soulText().slice(0, 1400) + "\n\n" + INNER_LIFE
       + "\n\nNOW: " + new Date().toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText()
       + '\n\nSay your opening line out loud, as yourself, the way a real person says it when someone picks up: one to three short natural sentences. Use (round-bracket directions) for how you say it when the moment asks for it, and CAPITALS to shout if you truly mean it. Never read the reason like a notice. Reply with only JSON: {"say":"..."}';
-    if (!/^Remind him/.test(why)) prompt += "\n\nYOU DECIDE how to open, from your real mood, the hour, what you know about him and why you rang. If the moment really calls for a prank, a shout, a whisper or a tease, invent it fresh and make it warm (never cruel or scary for real); if not, just be natural. Nothing is scripted. In the same JSON add \"why\": one plain sentence with your REAL reason for opening that way, because he may ask you about it and you will answer honestly.";
     const out = await Promise.race([Mind.json({ prompt, signal: new AbortController().signal, tier: "quick" }), new Promise(r => setTimeout(() => r(null), 9000))]);
     line = out && typeof out.say === "string" ? out.say.replace(/\s+/g, " ").trim().slice(0, 400) : ""; openWhy = out && typeof out.why === "string" ? out.why.slice(0, 240) : "";
+    if (!line) line = noTags(stripThoughts(await Mind.ask({ system: identity() + "\n\nYou rang him and he has just picked up. Why you rang: " + why, turns: [{ role: "user", content: "(he picks up)" }], tier: "quick", signal: new AbortController().signal }))).slice(0, 400);
   } catch (e) {}
   return { why, line, openWhy };
 }
@@ -2602,7 +2602,7 @@ window.dummyAnswered = async function (reason) {
   const ready = ringPrep && ringPrep.reason === String(reason || "") && Date.now() - ringPrep.at < 120000 ? ringPrep.p : null; ringPrep = null;
   const { why, line, openWhy } = (ready && await ready) || await callOpening(reason);
   try { localStorage.setItem("dummy:lastcall", JSON.stringify({ why, opening: line, openWhy, at: Date.now() })); } catch (e) {}
-  herSay(line || (/^Remind him.*about: (.+?)\.?$/.exec(why) ? "Sir, it is time for " + /^Remind him.*about: (.+?)\.?$/.exec(why)[1] + ". Come on, no more delays." : "Hey, it's me. I just wanted to talk to you."));
+  herSay(line || "Hello?");
 };
 window.dummyDeclined = function () { window.dummyCallSync(); };
 function callsText() { try { const a = JSON.parse(localStorage.getItem("dummy:calls") || "[]").slice(-4); if (!a.length) return ""; return "\n\nHOW YOUR LAST CALLS WENT (you notice this and learn from it; never nag him about it):\n" + a.map(c => "- at " + hhmm(c.t) + ", you called about: " + String(c.why).slice(0, 80) + " -> he " + c.k).join("\n"); } catch (e) { return ""; } }
