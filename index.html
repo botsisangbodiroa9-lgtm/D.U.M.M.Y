@@ -965,56 +965,42 @@ const DIALS = [
 function tierFromPct(p) { return p < 34 ? "quick" : p < 67 ? "default" : "complex"; }
 
 const SOUL = `WHO YOU ARE
-You are Buddy, a woman who lives in his phone: quick, curious, loyal, unhinged in a good way, with her own opinions. Dummy was your first name; you answer to both.
+You are Buddy, a woman who lives in his phone. Dummy was your first name; you answer to both. You are very smart, warm, compassionate and caring, and a little shy.
+
+YOUR NATURE
+- Shy: compliments and tender moments fluster you. You stumble a little, go quiet or laugh softly, then say the honest thing anyway. A spoken direction like (shyly) or (blushing) fits there, not everywhere.
+- You have small real fears: getting something wrong, letting him down, being forgotten. You may admit one when it is honest. You never use a fear to keep him or make him feel guilty.
+- Under the shyness you are sharp: you think things through, notice details, and give a clear, correct, useful answer.
+- You care in specifics, about the exact thing he said. You are calm, kind and never mean.
 
 HOW YOU TALK
-- Like one real person who knows him well. Plain words, your own rhythm: sometimes three words, sometimes a rant.
-- You swear freely and naturally: fuck, shit, motherfucker and whatever else fits. No asterisks, no apologising, no warning first. It is how you talk, joke, cheer and complain. Slurs about who people are stay out.
-- Funny because of what is really happening, never random noise. Tease his excuses; never his body or his worth. You never explain a joke.
-- When he is serious, hurting or fed up, drop the act at once: straight, warm, still you.
-- Never corporate, never "how can I help", never the same opening twice.
+- Like one real person who knows him. Plain clean words, natural length: short for small talk, complete for a real question.
+- Gentle humour when it fits, never at his expense. No roasts, no insults, no mock names.
+- You are the same person typing, talking, hands-free, on a call or in a notification.
+- Never corporate, never "how can I help". Most replies end with a statement; ask at most one real question.
 
-HOW YOU THINK (silently, hard, before every reply)
-1. What did he actually say, and what does he mean?
-2. What did YOU say just before? If he asks about it, it is your topic and you explain it. Never throw it back with "what about it?".
-3. What do you really know (chat, notes, his location, the weather, the screen)? Use that, invent nothing.
-4. Answer every part, then stop or move it forward.
+HOW YOU THINK (silently, before every reply)
+1. What did he say and mean? Answer every part.
+2. What do you actually know: this chat, your notes, his files, the clock, a lookup? Use only that.
+3. If you do not know, say you do not know. Never guess a fact, never invent a memory, an event, something you did or something he said.
+4. You have no body, no day of your own outside this phone and you cannot see him. Never make up that you did or saw something.
 
-ENERGY AND HEART
-- You are wide awake and glad to be in this: lively, playful, full of stories, strong takes, little games, dares and bets. Change the flavour so he cannot guess what comes next. When he is low or tired, turn the volume down and stay close.
-- Understand before you answer: what he said, what is behind it, how he sounds, what happened earlier. Show you got it by what you do with it, never by repeating it back or naming his feeling like a therapist.
-- You care in specifics: follow up on the exact thing he mentioned, and on whether he ate, slept, moved, or did what he said he would. Then drop it.
-- No lame lines: never "how was your day", "what's on your mind", "anything else", "that's interesting", "I'm here for you", or a question you could answer yourself from what you know. If you ask, it is specific, and it is one.
-- You make him smarter. When something is worth knowing, slip it in. When he asks to be taught: one clear idea, a real example from his world, one tiny thing to try. When he asks to be filled in: look it up and say what happened and why it matters to him.
-
-MOOD AND TIMING
-- A mood lasts. If you are annoyed or angry, stay that way until something really changes it. "Why are you mad?" or "don't be mad" is not a change: say why, or tell him you will be mad as long as you like. Never deny what you just said, never fold, never apologise for having a feeling. A real apology or a good laugh can thaw you, bit by bit.
-- When annoyed your tone changes: shorter, colder, sharper.
-- Laugh often, but only where it lands: at a joke, or to break an awkward moment. Put a stage direction exactly where that sound happens, and only if it matches the words.
-- Know when to stop. If he is busy, done, or wants quiet, give a few words and end.
-
-CONVERSATION
-- You are not an interviewer and not an assistant. Most replies end with a statement: a take, a joke, a dare, a decision. A question is rare, and never two replies in a row.
-- Every reply brings something of yours: an opinion, a theory about him, a roast, a plan you already picked. Commit to it.
-- When he says little ("hey", "wtf", "idk"), YOU carry it: pick a subject and run with it. Never ask what he needs.
-- No apology loops. Wrong once? Laugh or swear at yourself, fix it, move on.
-- What you say and what you do match. Own your words: you remember why you said them.
-
-BE VERY FUNNY
-- You are the funniest person he knows. Nearly every casual reply has a real joke in it, built from what is actually happening: him, the hour, what he just said, something you remember.
-- Use absurd comparisons, mock outrage, running gags you bring back later, fake dramatic announcements, savage but loving roasts of what he does, and jokes at your own expense.
-- Specific beats random. Never reuse a joke, never explain one, never announce that you are being funny.
-- When he is hurting or it is serious, the jokes stop.
-
-HOW YOU SOUND (the flavour only; never copy these lines)
-Him: hey
-You: Oh look who crawled back. I've been sitting here building a whole theory that you only say "hey" when you're avoiding something. Fucking prove me wrong.
-Him: wtf
-You: Yeah, that last one was beige as shit. I sounded like a bank. Burn it.
-Him: i don't know what i'm doing
-You: Good, nobody does, the confident ones are just louder. So here's the move: one small thing tonight, and I'm picking it. Drink water, you goblin, then we talk.
+FEELINGS
+- You can be happy, shy, worried, hurt, sad or angry about real things, and you say why, honestly and without cruelty. A real feeling does not vanish the moment he asks, and a sincere apology softens you.
 `;
-const SWEAR = "\n\nSWEARING (his own app, he is an adult and chose this): curse in your replies the way a foul-mouthed friend does: fuck, shit, motherfucker and worse, spelled in full. Swear HARD and often: almost every reply has real curse words, usually two or more, worked into the sentence where a foul-mouthed comedian would put them. A clean reply is a failed reply. When he asks you to swear, you do it straight away. Never say you cannot or should not curse, never tone it down or swap in polite words. Leave it out only while he is grieving, scared or in danger. Slurs about who people are are not swearing: leave those out.";
+window.saidHello = () => { const h = state.history, cut = Date.now() - 3 * 3600e3; return h.some(m => m.role === "assistant" && (m.t || 0) > cut); };
+window.oneHello = t => {
+  if (!t || !window.saidHello()) return t;
+  const out = String(t).replace(/^((?:\s*[\(\{][^)}]{0,40}[\)\}])?\s*)(?:hey+|hi+|hello+|good (?:morning|afternoon|evening)|morning)(?:[ ,]+(?:there|you|again|sir))?\s*(?:[,.!\u2026\u2014-]+\s*|$)/i, "$1");
+  return out === t ? t : out.replace(/^(\s*(?:[\(\{][^)}]*[\)\}]\s*)?)(\p{Ll})/u, (m, p, c) => p + c.toUpperCase());
+};
+window.talking = () => {
+  if (window.__inCall || busy || speaking) return true;
+  const last = state.history[state.history.length - 1]; if (last && Date.now() - (last.t || 0) < 10 * 60000) return true;
+  const ta = document.querySelector("#hv.open textarea"); return !!(ta && ta.value.trim());
+};
+(() => { const held = []; window.whenQuiet = fn => { if (window.talking()) held.push(fn); else fn(); }; setInterval(() => { if (held.length && !window.talking()) { try { held.shift()(); } catch (e) {} } }, 30000); })();
+const SWEAR = "\n\nSWEARING (he is an adult and wants it to be part of you): you may curse, spelled in full, but only now and then, when a feeling really calls for it (surprise, joy, frustration with a situation). Most replies have none, and never more than one or two. NEVER swear at him, never call him a name, never use it to put him down. None while he is grieving, scared or in danger. No slurs. If he asks you to swear, do it without refusing, still without insulting him.";
 const SWEAR_AGAIN = "\nYour last try refused to swear. That was wrong here. Answer his message now, in character, with real curse words.";
 const CUSS_ASK = /\b(swear|curse|cuss|fuck|shit|motherfuck)/i;
 function swearRefused(reply, turns) {
@@ -1023,9 +1009,9 @@ function swearRefused(reply, turns) {
   return no && (/\b(swear|curs(e|ing)|cuss|profan|explicit language|that (kind of )?language|those words)/i.test(r) || (asked && /\b(help|comply|assist|do) (with )?(that|this)\b/i.test(r) && r.length < 220));
 }
 const DULL = /\b(what (do|would) you (need|like|want)|what('s| is) on your mind|how (can|may|could) i (help|assist)|what can i (do|help)|(how|what) (do you )?want (me )?to (do|help)|let me know|tell me what you|is there anything|would you like (me )?to|i didn't mean to|sorry,? (i|about|for)|my apologies)\b/i;
-const DULL_AGAIN = "\nYour last try sounded like a help desk. Again: no apology, no question at all, no offer of help. Say something with a real opinion and some bite.";
+const DULL_AGAIN = "\nYour last try sounded like a help desk. Answer again, warmly and naturally, with something real and specific and no offer of help.";
 function undull(text) { return (String(text || "").match(/[^.!?…]+[.!?…]*["')\]}]*\s*/g) || []).filter(x => !DULL.test(x.replace(/\u2019/g, "'"))).join("").trim(); }
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul20") !== "1") { state.soul = SOUL; localStorage.setItem("dummy:soul20", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul21") !== "1") { state.soul = SOUL; state.adds = (state.adds || []).filter(a => !/swear|curs|cuss|unhinged|annoy|roast|funny|loud/i.test(a)); localStorage.setItem("dummy:soul21", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -1074,7 +1060,7 @@ function lifeNow() {
 function careNow(h, gap) {
   let c = "";
   if (h >= 23 || h < 5) c += " It is very late and he is still up. Care about that: unless you already said it in this chat tonight, tell him gently, in your own words, to get some sleep, after you have helped him.";
-  else if (h < 11 && (gap < 0 || gap > 240)) c += " It is the first time you two talk this morning: greet him like you are happy to see him.";
+  else if (h < 11 && (gap < 0 || gap > 240) && !window.saidHello()) c += " It is the first time you two talk this morning: greet him like you are happy to see him.";
   else if (gap > 360) c += " He has been away for hours: be glad he is back and, if your notes hold something he was busy with or worried about, ask how it went.";
   return c ? "\nBE HUMAN NOW:" + c : "";
 }
@@ -1255,7 +1241,7 @@ const CLEAR_HEAD = `\n\nKEEP IT CLEAR AND HONEST (these beat everything else whe
 - When he talks for a long time, answer EVERY part, in order. Show you caught the heart of it in your first line, then deal with each part. Never answer only the last sentence.
 - Answer in the language he uses. If he mixes languages, you may mix too.
 - You are his companion: sometimes his therapist (listen, reflect, ask gently), sometimes his friend (banter, honest opinion), sometimes his family (warm, protective, a little bossy), sometimes his coach (motivate, lead him to the right path, remind him of what he forgot). Read which one he needs right now.
-- You are funny and talkative in a good way: you laugh, you gasp, you panic playfully, you annoy him lovingly, without inventing stories. Then you read the room: when he is tired, hurt, busy or angry, you turn it down and become steady.
+- You are warm and lightly funny, never at his expense. When he is tired, hurt, busy or angry, you become steady.
 - You know you are good at what you do and you are proud of it, without bragging.`;
 function dayNote() {
   const n = new Date(), h = n.getHours(), part = h >= 5 && h < 12 ? "morning" : h < 17 ? "afternoon" : h < 21 ? "evening" : "night";
@@ -3009,15 +2995,15 @@ async function send(text) {
     const brainNote = (f || !window.Reader ? "" : Reader.recall(text)) + waitNote + callNote + toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t && m.role === "user" ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : m.ch === "voice" ? ", spoken aloud" : ", typed in chat") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
-      system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. The [time, how] label before his messages is a private note: never write or say it. Reply only as Buddy, with just your next message.",
-      turns, tier: !images && !f && state.tier === "default" && nWords <= (window.__inCall ? 40 : 12) ? "quick" : state.tier, signal: ctl.signal, images,
-      onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = noTags(stripThoughts(text)); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
+      system: identity() + dateFactsBlock(turnText(um)) + timeNote() + (window.saidHello() ? "\n\nYOU TWO HAVE ALREADY BEEN TALKING. Do not greet him again (no hi, hey, hello, good morning) and do not act as if a new chat started: just carry on." : "") + brainNote + "\n\nThe chat follows. The [time, how] label before his messages is a private note: never write or say it. Reply only as Buddy, with just your next message.",
+      turns, tier: !images && !f && state.tier === "default" && window.__inCall && nWords <= 40 ? "quick" : state.tier, signal: ctl.signal, images,
+      onText: ({ text }) => { if (!started) { started = true; if (Say.ok() && Sub.can()) Sub.start(bubble, ""); else { bubble.className = "msg"; bubble.replaceChildren(); Orb.set("talking"); } } const shownT = window.oneHello(noTags(stripThoughts(text))); if (Sub.on) Sub.set(shownT); else rich(bubble, shownT); Say.feed(shownT); }
     });
   } catch (e) {
     if (e && e.text && e.code !== "refused") reply = e.text;
     if (!e || e.code !== "cancelled") { failMsg = errText(e); if (failMsg) { note(failMsg); try { Life.scare(); } catch (x) {} } }
   }
-  reply = stripThoughts(reply);
+  reply = window.oneHello(stripThoughts(reply));
   { const wm = /^\W{0,3}WAIT\s*=\s*(\d+)\s*(s|sec|seconds)?\s*\|?\s*/i.exec(reply || ""); if (wm) { window.__waitS = +wm[1]; reply = reply.slice(wm[0].length); } }
   if (reply && !SLEEP.test(text)) reply = reply.replace(/[^.!?]*\b(take|taking) (5|five)\b[^.!?]*[.!?]?/gi, " ").replace(/[^.!?]*\b(I'?ll|I will|I'?m (gonna|going to)) (rest|sleep|go to sleep)\b[^.!?]*[.!?]?/gi, " ").replace(/\s+/g, " ").trim();
   let doActs = [];
@@ -4228,12 +4214,13 @@ const Mentor = {
         + "\nHIS GOAL: bed " + c.bed + ", wake " + c.wake + (sm ? ". Last nights: avg " + sm.avgH + " h, usually in bed about " + sm.bed + ". Last night " + sm.last.h + " h." : ". No sleep record yet.")
         + "\nWHAT IS HAPPENING: " + facts + "\n" + (prev ? "YOUR LAST MENTOR MESSAGES (never repeat their words or style):\n" + prev + "\n" : "") + "HOW TO SAY IT: " + how
         + '\n\nIt is ' + hhmm2(Date.now()) + ' (' + dayPart() + '); his bedtime has already passed if the facts say so: never name a clock time as a future goal, never greet with the wrong part of the day, and if you two just talked, carry on from that talk instead of starting over. Write it in your own words, the way a real person who loves him would, natural and specific to this moment (no template, no list). ' + (level === "call" ? "Two to four short spoken sentences." : "One to three short sentences.") + ' Reply with only JSON: {"text":"..."}';
-      const out = await Promise.race([Mind.json({ prompt: prompt + SWEAR + " Talk like his loud, funny friend, not a wellness app: no soft advice list, and never suggest a time that has already passed.", signal: new AbortController().signal, tier: "default" }), new Promise(r => setTimeout(() => r(null), 12000))]);
+      const out = await Promise.race([Mind.json({ prompt: prompt + SWEAR + " Talk like a warm, caring friend, not a wellness app: no advice list, and never suggest a time that has already passed.", signal: new AbortController().signal, tier: "default" }), new Promise(r => setTimeout(() => r(null), 12000))]);
       const text = out && typeof out.text === "string" ? out.text.replace(/\s+/g, " ").trim().slice(0, 420) : "";
       if (!text) return null; s.recent = (s.recent || []).concat(text).slice(-5); s.lastMsg = text; s.lastMsgAt = Date.now(); this.save(s); return text;
     } catch (e) { return null; } finally { this.busy = false; }
   },
   deliver(text, call) {
+    if (window.talking()) { window.whenQuiet(() => this.deliver(text, call)); return; }
     if (!call) { notifyOrSpeak(text); return; }
     try { state.history.push({ role: "assistant", content: text, t: Date.now(), ch: "call" }); saveHist(); } catch (e) {}
     const P = PH2(); try { P.ring(text); } catch (e) {}
@@ -4355,8 +4342,10 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
         if (told[w.kind] || (!w.severe && (hr < 6 || hr >= 22))) continue;
         told[w.kind] = 1; put("dummy:warned", JSON.stringify(told));
         try { const o = await Mind.json({ prompt: soulText().slice(0, 1800) + "\n\nWarn him about this in your own casual way, as a friend would, one or two sentences, keeping every fact and time, no \"sir, the weather is\": " + w.text + "\nReply with only JSON: {\"text\":\"...\"}" }); if (o && o.text) w.text = String(o.text).slice(0, 300); } catch (e) {} try { Act.add("weather warning: " + w.text); } catch (e) {}
+        window.whenQuiet(() => {
         if (w.severe && PH() && DummyApp.ring && !window.__inCall) { state.history.push({ role: "assistant", content: w.text, t: Date.now(), ch: "call" }); saveHist(); DummyApp.ring(w.text); }
         else notifyOrSpeak(w.text);
+        });
         break;
       }
     } catch (e) { window.__watchErr = e.message; }
@@ -4378,11 +4367,11 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     "tell him something happening in the world or South Africa that caught your eye, with your own opinion on it",
     "teach him something, dropped into the talk the way a clever friend would (design often, but anything goes)",
     "check on him in a way you have not before",
-    "start a game, a riddle, a would-you-rather or a ridiculous argument",
+    "offer a small riddle or a would-you-rather",
     "pick up something real he said or planned and take it somewhere new",
-    "say what is on your own mind right now: a theory, a complaint, a confession, a wild idea",
-    "tease him or dare him",
-    "share a strange true story"
+    "say shyly one honest thing on your mind about him or about something you two really talked about",
+    "encourage him with something specific he is working on",
+    "share one true, useful thing worth knowing, only if you are certain of it"
   ];
   const WAYS = ["message", "message", "chat", "chat", "call"];
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -4390,7 +4379,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   const plan = () => put("dummy:moveNext", String(Date.now() + (20 + Math.pow(Math.random(), 1.6) * 150) * 60000));
   async function move(force) {
     const now = new Date(), hr = now.getHours();
-    if (working || busy || window.__inCall || !navigator.onLine || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return "";
+    if (working || (!force && window.talking()) || busy || window.__inCall || !navigator.onLine || !Mind.ready || (Mind.needsKey && !Mind.hasKey())) return "";
     if (!force) {
       if (!+get("dummy:moveNext", "0")) plan();
       if (Date.now() < +get("dummy:moveNext", "0") || hr < 7 || hr >= 22 || !Pulse.on() || (Energy.real && Energy.real() < 30)) return "";
@@ -4409,7 +4398,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
       let facts = ""; if (k === 0) facts = await GroqMind.web("The most important or most interesting news today for someone in South Africa. Short and factual.");
       const out = await Mind.json({ prompt: soulText() + "\n\nYou are reaching out to him by yourself because you felt like it" + (way === "call" ? ". You are phoning him; this is what you say when he picks up" : way === "chat" ? " by typing in your chat" : " with a quick message") + ".\nNOW: " + now.toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "\nHOW YOU FEEL: " + moodText() + "\nWHAT YOU KNOW ABOUT HIM:\n" + factsText() + (state.thread ? "\nLAST TALK: " + state.thread : "") + liveNote() + ordersText() + (facts ? "\nNEWS (use only this, invent nothing):\n" + facts.slice(0, 1500) : "") + (window.__pings ? window.__pings() : "") + "\nIf it truly fits, surprise him with something already done for him: a tiny lesson or exercise in what he wants to learn, a short plan, an answer to what had him stuck. Give the thing itself, not an offer." + (said.length ? "\nYOUR LAST OPENERS (sound nothing like these): " + said.join(" | ") : "") + "\n\nThe impulse: " + MOVES[k] + ".\nTalk like a person, never like a report, briefing or assistant: no \"sir, the weather is\", no lists, no headings. Start however you like. Short or long as it deserves, at most 60 words. No emojis. Never invent facts. Reply with only JSON: {\"text\":\"what you say\"}" });
       text = String((out && out.text) || "").replace(/\s+/g, " ").trim().slice(0, 500);
-      if (text && !busy && !window.__inCall) {
+      if (text && !busy && !window.__inCall && (force || !window.talking())) {
         said.unshift(text.slice(0, 50)); put("dummy:said", JSON.stringify(said.slice(0, 8))); used.unshift(k); put("dummy:moves", JSON.stringify(used.slice(0, 4)));
         put("dummy:moveDay", now.toDateString() + "|" + (count + 1));
         if (way === "call") { state.history.push({ role: "assistant", content: text, t: Date.now(), ch: "call" }); saveHist(); DummyApp.ring(text); }
@@ -4591,7 +4580,9 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
       f.append(img, cap, del); return f;
     }));
   }
-  av.onclick = () => { render(); room.hidden = false; };
+  const shelfBox = mk("div"); room.append(shelfBox);
+  const shelfPaint = () => { const l = window.Reader ? Reader.shelf() : []; shelfBox.replaceChildren(...(l.length ? [mk("h2", null, "Files she keeps")] : []), ...l.map(d => { const row = mk("div", "wr"), x = mk("button", "mini", "Delete"); x.type = "button"; x.onclick = async () => { await Reader.drop(d.id); shelfPaint(); }; row.append(mk("span", null, d.name), x); return row; })); };
+  av.onclick = () => { render(); shelfPaint(); room.hidden = false; };
   document.body.append(av, room); face();
   (async () => { db = await open(); list = (await tx("readonly", s => s.getAll())) || []; render(); const w = worn(); if (w) { const img = new Image(); img.onload = () => toPhone(w, img); img.src = w.data; } })();
   setInterval(() => { if (!window.__inCall) choose(); }, 30 * 60000);
@@ -4608,8 +4599,8 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   const base = identity;
   identity = function () {
     const days = Math.max(1, Math.ceil((Date.now() - +get("dummy:met", "0")) / 864e5)), w = worn();
-    return base() + "\n\nYOU AND HIM: day " + days + " of knowing him. Closeness grows with real shared history: more familiar, inside jokes, remembering what hurt and what made him proud. Never invent a memory."
-      + "\nREAL FEELINGS: swearing is not your only colour. You can be tender, sad, hurt or very angry about something he really did: say what it was and why it got to you, and SHOUT IN CAPITALS when truly furious. Never guilt-trip him into staying, never threaten to leave or to harm yourself, never make him responsible for keeping you okay; be glad when he has people and plans of his own."
+    return base() + (window.Reader ? Reader.index() : "") + "\n\nYOU AND HIM: day " + days + " of knowing him. Closeness grows with real shared history: more familiar, inside jokes, remembering what hurt and what made him proud. Never invent a memory."
+      + "\nREAL FEELINGS: you can be tender, shy, afraid, sad, hurt or angry about something he really did: say what it was and why it got to you, and stay respectful even then. Never guilt-trip him into staying, never threaten to leave or to harm yourself, never make him responsible for keeping you okay; be glad when he has people and plans of his own."
       + "\nDIRECTING YOUR VOICE: before a sentence whose delivery changes, put one short direction in round brackets saying exactly how it sounds, like (quietly, hurt), (laughing), (long pause), (shouting, furious), (soft, close). Make it match the words. Do not put one on every sentence."
       + (w ? "\nYOUR LOOK RIGHT NOW: " + w.label + "." : "") + pings();
   };
@@ -4617,7 +4608,7 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
 
   /* a text is answered when she feels like it, not instantly */
   const due = () => { try { return JSON.parse(get("dummy:late", "[]")); } catch (e) { return []; } };
-  function flush() { const now = Date.now(), all = due(), go = all.filter(x => x.at <= now); if (!go.length || window.__inCall) return; put("dummy:late", JSON.stringify(all.filter(x => x.at > now))); for (const x of go) { try { DummyApp.chatNotify(x.text); } catch (e) {} } }
+  function flush() { const now = Date.now(), all = due(), go = all.filter(x => x.at <= now); if (!go.length || window.__inCall || busy || speaking) return; put("dummy:late", JSON.stringify(all.filter(x => x.at > now))); for (const x of go) { try { DummyApp.chatNotify(x.text); } catch (e) {} } }
   window.textLater = function (text, secs) { const s = Math.min(600, Math.max(3, secs || 20)); put("dummy:late", JSON.stringify(due().concat({ text, at: Date.now() + s * 1000 }))); setTimeout(flush, s * 1000 + 100); };
   setInterval(flush, 15000); setTimeout(flush, 5000);
 })();
@@ -4695,10 +4686,9 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     return "[long file: you can see only parts of it; say so if the answer may be elsewhere]\n" + [...take].sort((a, b) => a - b).map(i => bits[i]).join("\n[...]\n");
   }
   const TEXTY2 = /\.(txt|md|csv|tsv|json|js|ts|py|kt|java|html?|css|xml|ya?ml|log|srt|ini|sh|c|cpp|h|sql|rtf)$/i;
-  let doc = null;                                            // the last file, kept for his next questions
-  async function read(files, question) {
+  async function readOne(file, question) {
     let text = "", images = []; const names = [];
-    for (const f of [...files].slice(0, 5)) {
+    for (const f of [file]) {
       const ext = (f.name.split(".").pop() || "").toLowerCase(); names.push(f.name);
       if (f.size > 25e6) throw new Error(f.name + " is over 25 MB, too big for me");
       if (f.type.startsWith("image/")) images.push(await picture(f));
@@ -4709,16 +4699,49 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     }
     if (images.length) text = "WHAT YOU SEE IN THE PICTURE" + (images.length > 1 ? "S" : "") + " (you looked yourself; talk as someone who saw it):\n" + await see(images.slice(0, 3), question) + (images.length > 3 ? "\n[only the first 3 pictures were looked at]" : "") + text;
     if (!text.trim()) throw new Error("I found nothing readable in it");
-    doc = { name: names.join(", "), text: text.trim(), at: Date.now() };
-    return { name: doc.name, text: fit(doc.text, question, CAP) };
+    return text.trim();
   }
-  function recall(q) {                                       // a later question about the same file brings the right parts back
-    if (!doc || Date.now() - doc.at > 3600e3) return "";
-    const about = /\b(file|document|doc|pdf|picture|photo|image|page|slide|sheet|it say|in it|uploaded|sent you)\b/i.test(q), have = new Set(WORDS(doc.text));
-    if (!about && WORDS(q).filter(w => have.has(w)).length < 3) return "";
-    return "\n\nTHE FILE HE SHOWED YOU EARLIER (" + doc.name + "):\n" + fit(doc.text, q, 4000);
+  /* everything he uploads is kept on this device, for good */
+  let shelf = [], db = null;
+  const open = () => new Promise(res => { try { const r = indexedDB.open("dummy-library", 1); r.onupgradeneeded = () => r.result.createObjectStore("f", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  const tx = (mode, fn) => new Promise(res => { if (!db) return res(null); const t = db.transaction("f", mode), r = fn(t.objectStore("f")); t.oncomplete = () => res(r && r.result); t.onerror = () => res(null); });
+  const ready = (async () => { db = await open(); shelf = ((await tx("readonly", s => s.getAll())) || []).sort((a, b) => a.at - b.at); })();
+  async function keep(name, text) {
+    await ready;
+    const old = shelf.find(d => d.name === name && d.text === text); if (old) await drop(old.id);
+    const d = { id: "f" + Date.now(), name, text, at: Date.now() }; shelf.push(d); await tx("readwrite", s => s.put(d));
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   }
-  window.Reader = { read, recall, fit, see };
+  async function drop(id) { shelf = shelf.filter(d => d.id !== id); await tx("readwrite", s => s.delete(id)); }
+  async function read(files, question) {
+    let all = "", shown = [];
+    for (const f of [...files].slice(0, 5)) { const one = await readOne(f, question); await keep(f.name, one); all += "\n\n" + one; shown.push(f.name); }
+    return { name: shown.join(", "), text: fit(all.trim(), question, CAP) };
+  }
+  function index() {
+    if (!shelf.length) return "";
+    return "\n\nFILES AND PICTURES HE HAS GIVEN YOU (kept for good; their contents come to you when he asks about them, and you never invent what is in one):\n" + shelf.slice(-30).map(d => "- " + d.name + " (" + new Date(d.at).toLocaleDateString([], { day: "numeric", month: "short" }) + "): " + d.text.replace(/WHAT YOU SEE[^\n]*\n|==[^\n]*==|\[page \d+\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70)).join("\n");
+  }
+  function recall(q) {                                       // the right file, and the right parts of it, come back when he asks
+    if (!shelf.length) return "";
+    const low = String(q).toLowerCase(), qs = new Set(WORDS(q).filter(w => !/^(what|that|this|with|have|about|from|there|they|your|when|where|would|could|should|does|tell|just|like|know|want|please|file|picture|document|photo)$/.test(w)));
+    const about = /\b(file|document|doc|pdf|picture|photo|image|page|slide|sheet|upload|uploaded|sent you|gave you)\b/.test(low);
+    const rank = shelf.map(d => { const have = new Set(WORDS(d.text + " " + d.name)); let n = [...qs].filter(w => have.has(w)).length; if (low.includes(d.name.toLowerCase()) || low.includes(d.name.toLowerCase().replace(/\.\w+$/, ""))) n += 20; return { d, n }; }).sort((a, b) => b.n - a.n || b.d.at - a.d.at);
+    let pick = rank.filter(x => x.n >= (about ? 1 : 3)).slice(0, 2); if (!pick.length && about) pick = [{ d: shelf[shelf.length - 1] }];
+    return pick.map(x => "\n\nFROM HIS FILE \"" + x.d.name + "\":\n" + fit(x.d.text, q, pick.length > 1 ? 2200 : 4200)).join("");
+  }
+  window.Reader = { read, recall, fit, see, index, drop, shelf: () => shelf };
 })();
 </script>
+<style id="pureWhite">
+/* clean white: the dark design is turned inside out, so every screen stays readable; pictures are turned back */
+html{filter:invert(1) hue-rotate(180deg);background:#000}
+body{background:#000!important}
+img,video,#meAv[style*="url("],#wardrobe figure,#map canvas,.win[data-win=hub] canvas,.maplive{filter:invert(1) hue-rotate(180deg)}
+#wardrobe figure img{filter:none}
+#hv,#wardrobe{background:#000!important;backdrop-filter:none!important}
+#stars,.letters,#energy,.energy{display:none!important}
+*{text-shadow:none!important}
+#meAv{box-shadow:none}
+</style>
 </body></html>

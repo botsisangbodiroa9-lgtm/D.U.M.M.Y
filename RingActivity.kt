@@ -43,35 +43,36 @@ class RingActivity : Activity() {
     fun heard(t: String) { runOnUiThread { youView?.text = if (t.isBlank()) "" else "You: " + t.trim().take(160) } }
     fun status(s: String) { runOnUiThread { statView?.text = s } }
 
-    // her full picture edge to edge, with soft dark glass at the top and bottom so words and buttons read easily
+    private val INK = Color.parseColor("#0B1B22")
+
+    // a clean white call: her picture on a rounded card, nothing laid over it
     private fun backdrop(root: FrameLayout) {
-        val pale = Color.parseColor("#B0EFFF")
+        val dm = resources.displayMetrics
+        val h = (dm.heightPixels * 0.44f).toInt(); val w = minOf(h * 3 / 4, (dm.widthPixels * 0.82f).toInt())
         val pic = Powers.avatar(this, 2600)
-        if (pic != null) root.addView(ImageView(this).apply { setImageBitmap(pic); scaleType = ImageView.ScaleType.CENTER_CROP; setLayerType(View.LAYER_TYPE_HARDWARE, null) }, FrameLayout.LayoutParams(-1, -1))
-        else root.addView(TextView(this).apply {
-            text = "B"; setTextColor(pale); textSize = 140f; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.SERIF
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0E3A46"), Color.parseColor("#020608")))
-        }, FrameLayout.LayoutParams(-1, -1))
-        root.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#CC020608"), Color.TRANSPARENT)) }, FrameLayout.LayoutParams(-1, (resources.displayMetrics.density * 260).toInt(), Gravity.TOP))
-        root.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Color.parseColor("#EE020608"), Color.TRANSPARENT)) }, FrameLayout.LayoutParams(-1, (resources.displayMetrics.density * 300).toInt(), Gravity.BOTTOM))
+        val card: View = if (pic != null) ImageView(this).apply { setImageBitmap(pic); scaleType = ImageView.ScaleType.CENTER_CROP }
+        else TextView(this).apply { text = "B"; textSize = 110f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#1A6E8C")); typeface = android.graphics.Typeface.SERIF }
+        card.background = GradientDrawable().apply { cornerRadius = dm.density * 32; setColor(Color.parseColor("#EEF3F6")) }
+        card.clipToOutline = true; card.elevation = dm.density * 8
+        root.addView(card, FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (dm.heightPixels * 0.18f).toInt() })
     }
 
     // the call after he answers: she stays on the line, the timer runs, he hangs up when he wants; the app itself stays out of sight
     private fun callScreen() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val pale = Color.parseColor("#B0EFFF")
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#020608")) }
+        val pale = Color.parseColor("#1A6E8C")
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         backdrop(root)
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        head.addView(TextView(this).apply { text = "Buddy"; setTextColor(Color.WHITE); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f; setShadowLayer(12f, 0f, 2f, Color.BLACK) })
+        head.addView(TextView(this).apply { text = "Buddy"; setTextColor(INK); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f })
         head.addView(android.widget.Chronometer(this).apply { setTextColor(pale); textSize = 20f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); base = android.os.SystemClock.elapsedRealtime(); start() })
-        head.addView(TextView(this).apply { text = "on the line"; setTextColor(Color.parseColor("#80B0EFFF")); textSize = 13f; gravity = Gravity.CENTER; letterSpacing = 0.1f })
-        root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(70) })
+        head.addView(TextView(this).apply { text = "on the line"; setTextColor(Color.parseColor("#7A8B94")); textSize = 13f; gravity = Gravity.CENTER; letterSpacing = 0.1f })
+        root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(48) })
         statView = head.getChildAt(2) as TextView
-        capView = TextView(this).apply { setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; setShadowLayer(10f, 0f, 2f, Color.BLACK); setPadding(dp(28), dp(10), dp(28), dp(10)); maxLines = 4 }
-        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#99051218")); setStroke(dp(1), Color.parseColor("#4468D6F2")) } }
-        youView = TextView(this).apply { setTextColor(Color.parseColor("#B0EFFF")); textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(24), dp(10), dp(24), 0); maxLines = 2; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.ITALIC) }
+        capView = TextView(this).apply { setTextColor(INK); textSize = 17f; gravity = Gravity.CENTER; setPadding(dp(28), dp(10), dp(28), dp(10)); maxLines = 4 }
+        val panel = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#F4F7F9")) } }
+        youView = TextView(this).apply { setTextColor(Color.parseColor("#1A6E8C")); textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(24), dp(10), dp(24), 0); maxLines = 2; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.ITALIC) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(youView, LinearLayout.LayoutParams(-1, -2)); col.addView(capView, LinearLayout.LayoutParams(-1, -2))
         panel.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
@@ -112,16 +113,17 @@ class RingActivity : Activity() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         fun circle(color: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
-        val pale = Color.parseColor("#B0EFFF"); val glow = Color.parseColor("#68D6F2")
+        val pale = Color.parseColor("#1A6E8C"); val glow = Color.parseColor("#68D6F2")
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#020608")) }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         backdrop(root)
+        OverlayService.instance?.hide()      // nothing floats over the call
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        head.addView(TextView(this).apply { text = "Buddy"; setTextColor(Color.WHITE); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f; setShadowLayer(12f, 0f, 2f, Color.BLACK) })
-        val calling = TextView(this).apply { text = if (attempt > 1) "calling you again" else "calling you"; setTextColor(pale); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); letterSpacing = 0.1f; setShadowLayer(8f, 0f, 1f, Color.BLACK) }
+        head.addView(TextView(this).apply { text = "Buddy"; setTextColor(INK); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f })
+        val calling = TextView(this).apply { text = if (attempt > 1) "calling you again" else "calling you"; setTextColor(pale); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); letterSpacing = 0.1f }
         head.addView(calling)
-        root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(70) })
+        root.addView(head, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(48) })
         var dots = 0
         main.postDelayed(object : Runnable { override fun run() { dots = (dots + 1) % 4; calling.text = (if (attempt > 1) "calling you again" else "calling you") + ".".repeat(dots); main.postDelayed(this, 500) } }, 500)
 
