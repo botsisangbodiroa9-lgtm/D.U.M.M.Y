@@ -3315,7 +3315,7 @@ const Tiles = window.Tiles = {      // real pictures in her blue. With his free 
     const im = new Image(); t = { pic: null, at: 0 }; im.referrerPolicy = "strict-origin-when-cross-origin";
     im.onload = () => {
       let pic = im;
-      pic = document.createElement("canvas"); pic.width = im.naturalWidth; pic.height = im.naturalHeight; const g = pic.getContext("2d"); g.filter = kind === "osm" ? "invert(1) grayscale(1) contrast(1.35)" : "grayscale(.55) contrast(1.08)"; g.drawImage(im, 0, 0);     // coloured once here, so moving stays cheap
+      pic = document.createElement("canvas"); pic.width = im.naturalWidth; pic.height = im.naturalHeight; const g = pic.getContext("2d"); g.filter = kind === "osm" ? "invert(1) grayscale(1) contrast(1.35)" : kind === "esri" ? "contrast(1.1) saturate(1.1) brightness(1.04)" : "grayscale(.55) contrast(1.08)"; g.drawImage(im, 0, 0);     // coloured once here, so moving stays cheap
       t.pic = pic; t.at = performance.now(); if (kind === "esri") this.esriOk++; MapView.kick();
     };
     im.onerror = () => { if (kind === "esri" && z <= 12) this.esriBad++; setTimeout(() => this.cache.delete(url), 20000); MapView.kick(); };
@@ -3348,15 +3348,15 @@ const Tiles = window.Tiles = {      // real pictures in her blue. With his free 
     const lz = Math.log2(world / (256 * dpr)), close = Math.max(0, Math.min(1, (lz - 13) / 4));   // closer: less tint, so roofs and yards stay clear
     if (got) {
       x.save();
-      x.globalCompositeOperation = "multiply"; x.globalAlpha = 1 - 0.55 * close; x.fillStyle = "rgb(80,185,235)"; x.fillRect(0, 0, W, H);
-      x.globalCompositeOperation = "screen"; x.globalAlpha = 1 - 0.5 * close; x.fillStyle = "rgba(10,60,85,.45)"; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = "multiply"; x.globalAlpha = Math.max(0, 0.8 * (1 - close)); x.fillStyle = "rgb(80,185,235)"; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = "screen"; x.globalAlpha = Math.max(0, 0.8 * (1 - close)); x.fillStyle = "rgba(10,60,85,.45)"; x.fillRect(0, 0, W, H);
       x.restore();
     }
     let streets = 0; const zo = Math.min(19, Math.floor(lz + 0.4));
-    if (zo >= 2) { x.save(); x.globalCompositeOperation = "screen"; streets = this.layer(x, "osm", zo, world, mx, my, W, H, load, 0.8 - 0.35 * close); x.restore(); }
+    if (zo >= 2) { x.save(); x.globalCompositeOperation = "screen"; streets = this.layer(x, "osm", zo, world, mx, my, W, H, load, 0.8 - 0.55 * close); x.restore(); }
     return { got: got, streets: streets, z: zo, kind: kind };
   },
-  max(W, H, dpr) { return 256 * dpr * 2 ** 19 / (720 * Math.min(W / MW, H / MH) * 0.97); }
+  max(W, H, dpr) { return 256 * dpr * 2 ** 20 / (720 * Math.min(W / MW, H / MH) * 0.97); }
 };
 function drawMap() {
   const c = document.getElementById("hubMap"), box = c.parentNode, dpr = Math.min(2, devicePixelRatio || 1);

@@ -41,7 +41,9 @@ class RingActivity : Activity() {
     // her words and what she is doing, shown on the call like a real caller
     fun caption(t: String) { runOnUiThread { capView?.text = t.replace(Regex("[({\\[][^)}\\]]*[)}\\]]"), "").replace(Regex("\\s+"), " ").trim().take(220) } }
     fun heard(t: String) { runOnUiThread { youView?.text = if (t.isBlank()) "" else "You: " + t.trim().take(160) } }
-    fun status(s: String) { runOnUiThread { statView?.text = s } }
+    fun status(s: String) { runOnUiThread { statView?.text = s; glowView?.mode = if (s == "thinking") "thinking" else "listening" } }
+    fun talking() { runOnUiThread { glowView?.mode = "talking" } }
+    private var glowView: GlowView? = null
 
     // the call follows the app's light or dark mode
     private val hasPic: Boolean get() = java.io.File(filesDir, "avatar.jpg").isFile       // over her picture the words are always light on dark
@@ -80,6 +82,7 @@ class RingActivity : Activity() {
         val pale = tint("#1A6E8C", "#68D6F2")
         val root = FrameLayout(this).apply { setBackgroundColor(BACK) }
         backdrop(root)
+        glowView = GlowView(this).also { root.addView(it, FrameLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.30f).toInt(), Gravity.BOTTOM)) }
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         head.addView(TextView(this).apply { text = "Buddy"; setTextColor(INK); textSize = 34f; gravity = Gravity.CENTER; letterSpacing = 0.16f })
         head.addView(android.widget.Chronometer(this).apply { setTextColor(pale); textSize = 20f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); base = android.os.SystemClock.elapsedRealtime(); start() })

@@ -236,13 +236,13 @@ class MainActivity : Activity() {
         speaker.onPart = { text, ms ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyPart&&dummyPart(" + org.json.JSONObject.quote(text) + "," + ms + ")", null)
-                if (floatOk()) OverlayService.instance?.orb("talking")
+                RingActivity.live?.talking(); if (floatOk()) OverlayService.instance?.orb("talking")
             }
         }
         speaker.onLevel = { lv ->
             runOnUiThread {
                 web.evaluateJavascript("window.dummyLevel&&dummyLevel(" + lv + ")", null)
-                if (floatOk()) OverlayService.instance?.level(lv)
+                GlowView.voice = lv.toString().toFloatOrNull() ?: 0f
             }
         }
         ear = Ear(

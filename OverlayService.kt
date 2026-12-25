@@ -21,11 +21,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.MotionEvent
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.webkit.WebViewAssetLoader
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -50,16 +45,11 @@ class OverlayService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
-    private var box: LinearLayout? = null
-    private var web: WebView? = null
-    private var label: TextView? = null
+    private var glow: GlowView? = null
     private var attached = false
-    private var pageReady = false
     private var curMode = "idle"
     private val hideTask = Runnable { hide() }
     @Volatile private var away = false                       // she was sent away: nothing brings her back except her name
-    private val labelTask = Runnable { label?.visibility = View.GONE }
-    private var lp: WindowManager.LayoutParams? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -228,152 +218,60 @@ class OverlayService : Service() {
 
 
     // her orb, the same one as in the app. mode: listening | thinking | talking | rest
-    // her orb is for other apps only: never while her own screens are in front
+    // outside her app she shows only as colour along the bottom: never an orb, never over her own screens, never during a call
     private fun inHerApp(): Boolean = try { val i = android.app.ActivityManager.RunningAppProcessInfo(); android.app.ActivityManager.getMyMemoryState(i); i.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND } catch (e: Exception) { false }
 
     fun orb(mode: String, force: Boolean = false) {
         main.post {
             if (force) away = false
             if (away) return@post
-            if (inHerApp()) { hide(); return@post }
+            if (inHerApp() || RingActivity.live != null) { hide(); return@post }
             if (!canDraw(this)) return@post
-            ensure()
-            if (!attached) attach()
-            // she stays until you send her away (or flick her off the side): no timer takes her off the screen
+            val g = glow ?: GlowView(this).also { it.setOnClickListener { val sp = MainActivity.instance?.speakingNow() ?: false; if (sp) MainActivity.instance?.interrupt() else openApp() }; glow = it }
+            curMode = if (mode == "rest") "listening" else mode
+            g.mode = curMode
+            attach(g, mode == "talking")
             main.removeCallbacks(hideTask)
-            setMode(if (mode == "rest") "listening" else mode)
+            main.postDelayed(hideTask, if (mode == "rest") 7_000L else 45_000L)
         }
     }
 
-    // show her newest text under the orb. An older one is replaced, never stacked.
-    fun show(text: String, moodHex: String) {
-        main.post {
-            if (!canDraw(this) || inHerApp()) return@post
-            ensure()
-            val mood = try { Color.parseColor(moodHex) } catch (e: Exception) { 0xFF7FD8FF.toInt() }
-            label!!.text = text
-            label!!.visibility = View.VISIBLE
-            (label!!.background as GradientDrawable).setStroke(dp(2), mood)
-            if (!attached) attach()
-            main.removeCallbacks(labelTask); main.postDelayed(labelTask, 20_000)
-        }
-    }
+    // her words are not printed over other apps: she is only heard there
+    fun show(text: String, moodHex: String) { }
 
     // sent away: gone at once, and she stays gone
-    fun leave() { away = true; main.post { main.removeCallbacks(labelTask); hide() } }
+    fun leave() { away = true; hide() }
 
     fun hide() {
         main.post {
             main.removeCallbacks(hideTask)
-            if (attached) { try { wm.removeView(box) } catch (e: Exception) {} }
+            if (attached) { try { wm.removeView(glow) } catch (e: Exception) { } }
             attached = false
-            label?.visibility = View.GONE
             curMode = "idle"
         }
     }
 
-    // drag her anywhere; flick her off the side to send her away; a plain tap opens the app
-    private fun dragger(): View.OnTouchListener {
-        var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
-        return View.OnTouchListener { _, e ->
-            val p = lp ?: return@OnTouchListener true
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ox = p.x; oy = p.y; moved = false }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - sx; val dy = e.rawY - sy
-                    if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true
-                    if (moved) { p.x = ox + dx.toInt(); p.y = (oy + dy.toInt()).coerceAtLeast(0); try { wm.updateViewLayout(box, p) } catch (x: Exception) { } }
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) { val sp = MainActivity.instance?.speakingNow() ?: false; if (sp) MainActivity.instance?.interrupt() else openApp() }
-                    else if (Math.abs(p.x) > resources.displayMetrics.widthPixels * 0.35) hide()
+    // she was heard wrongly or it was a false alarm: nothing to do
+    fun cancelListening() { }
 
-                }
-            }
-            true
-        }
-    }
+    // how loud she is right now (0..1)
+    fun level(v: Float) { GlowView.voice = v }
 
-    // she was heard wrongly or it was a false alarm: the floating orb goes away if it is only listening
-    fun cancelListening() {
-        // she is awake until sent away: a noise that was not for her changes nothing
-
-    }
-
-    private fun arm(ms: Long) { main.removeCallbacks(hideTask); main.postDelayed(hideTask, ms) }
-
-    // how loud she is right now (0..1): the floating orb moves with her real voice
-    fun level(v: Float) { if (pageReady && attached) main.post { web?.evaluateJavascript("window.setLevel&&setLevel($v)", null) } }
-
-    private fun setMode(m: String) {
-        curMode = m
-        if (pageReady) web?.evaluateJavascript("window.setOrb&&setOrb('$m')", null)
-    }
-
-    private fun attach() {
-        val root = box ?: return
+    // touches pass through to the app underneath, except while she is talking (a tap then stops her)
+    private fun attach(g: GlowView, touchable: Boolean) {
         @Suppress("DEPRECATION")
-        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE
-        val p = lp ?: WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(50) }
-        p.x = 0
-        // ask the screen for its fastest refresh rate so the orb moves as smoothly as the phone can show
-        try {
-            @Suppress("DEPRECATION")
-            val best = wm.defaultDisplay.supportedModes.maxOfOrNull { it.refreshRate } ?: 60f
-            p.preferredRefreshRate = best
-        } catch (e: Exception) { }
-        lp = p
-        try { wm.addView(root, p); attached = true } catch (e: Exception) { }
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        if (!touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val p = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, dp(if (touchable) 110 else 160), type, flags, PixelFormat.TRANSLUCENT)
+        p.gravity = Gravity.BOTTOM
+        p.alpha = 0.8f                                   // Android only lets touches through a window that is not solid
+        try { if (attached) wm.updateViewLayout(g, p) else { wm.addView(g, p); attached = true } } catch (e: Exception) { }
     }
 
     private fun openApp() {
-        val said = label?.text?.toString() ?: ""
         hide()
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("reply", said).putExtra("tok", Sec.tok(this))
-        )
-    }
-
-    // builds the floating view once: the orb on top, her text in a full-width bar below
-    @android.annotation.SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
-    private fun ensure() {
-        if (box != null) return
-        val dm = resources.displayMetrics
-        val barW = dm.widthPixels - dp(16)
-        val w = WebView(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            settings.javaScriptEnabled = true
-            val loader = PageUpdate.loader(this@OverlayService)
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
-                override fun onPageFinished(view: WebView?, url: String?) { pageReady = true; setMode(curMode) }
-            }
-            setOnTouchListener(dragger())
-            loadUrl("https://appassets.androidplatform.net/assets/orb.html")
-        }
-        val bg = GradientDrawable().apply { setColor(0xEE0A1E29.toInt()); cornerRadius = dp(18).toFloat() }
-        val t = TextView(this).apply {
-            setTextColor(0xFFDDF4FF.toInt())
-            textSize = 15f
-            maxLines = 6
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = bg
-            visibility = View.GONE
-            setOnTouchListener(dragger())
-        }
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(w, LinearLayout.LayoutParams(dp(190), dp(210)))
-            addView(t, LinearLayout.LayoutParams(barW, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        box = col; web = w; label = t
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
     override fun onDestroy() {
@@ -381,7 +279,6 @@ class OverlayService : Service() {
         try { wake?.release() } catch (e: Exception) { }
         try { unregisterReceiver(batteryWatch) } catch (e: Exception) { }
         hide()
-        try { web?.destroy() } catch (e: Exception) { }
         instance = null
         super.onDestroy()
     }

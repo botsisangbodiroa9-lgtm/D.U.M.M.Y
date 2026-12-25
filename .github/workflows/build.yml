@@ -36,6 +36,7 @@ jobs:
           cp AlarmReceiver.kt app/src/main/java/com/dummy/home/AlarmReceiver.kt
           cp BootReceiver.kt app/src/main/java/com/dummy/home/BootReceiver.kt
           cp RingActivity.kt app/src/main/java/com/dummy/home/RingActivity.kt
+          cp GlowView.kt app/src/main/java/com/dummy/home/GlowView.kt
           cp NotifListener.kt app/src/main/java/com/dummy/home/NotifListener.kt
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp themes.xml app/src/main/res/values/themes.xml

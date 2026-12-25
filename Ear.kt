@@ -48,7 +48,7 @@ class Ear(
         private const val CHUNK = 4000                       // 125 ms of sound
         private const val END_CHUNKS = 8                     // 1 s of quiet ends what you said; if you carry on, the carry logic below joins the pieces
         private const val REC_MAX = 16000 * 2 * 180     // three minutes
-        private const val MAX_PCM = 16000 * 2 * 28           // longest sentence: 28 s
+        private const val MAX_PCM = 16000 * 2 * 90           // longest turn: 90 s
         private const val MIN_PCM = 16000 * 2 * 35 / 100      // shortest sentence worth sending: 0.6 s
         private const val CARRY_MS = 1_500L                  // wait this long after a hanging sentence
         private const val IDLE_SLEEP_MS = 0L                 // she never leaves on her own: only you send her away
@@ -269,6 +269,8 @@ class Ear(
         var sleepSeen = false
         val buf = ByteArray(CHUNK)
         val pre = java.util.ArrayDeque<ByteArray>()
+        val rawPre = java.util.ArrayDeque<ByteArray>()
+        var deadChunks = 0; var deadTold = false
         val seg = ByteArrayOutputStream()
         val rawSeg = ByteArrayOutputStream()      // the untouched sound, for hearing his tone
         var inSeg = false; var loudRun = 0; var quiet = 0
@@ -297,19 +299,25 @@ class Ear(
                 }
                 val raw = buf.copyOf(n)
                 val level = rms(raw)
+                if (mode == "awake") GlowView.mic = (level / 2500.0).coerceIn(0.0, 1.0).toFloat()
+                if (callMode) {                                        // a microphone that gives pure silence is broken or blocked: say so
+                    if (level < 2.0) deadChunks++ else { deadChunks = 0; deadTold = false }
+                    if (deadChunks > 48 && !deadTold) { deadTold = true; main.post { say("error", "Your microphone is giving no sound") } }
+                }
                 if (++musicTick >= 25) { musicTick = 0; musicOn = Music.playing(act.applicationContext) }
                 // with music or a video playing, only sound clearly above the room counts as you
-                val loud = if (musicOn) level > maxOf(220.0, floor * 2.6 + 80) else level > maxOf(90.0, floor * 1.7 + 35)
+                val loud = if (musicOn) level > maxOf(220.0, floor * 2.6 + 80) else if (mode == "awake") level > maxOf(65.0, floor * 1.5 + 25) else level > maxOf(90.0, floor * 1.7 + 35)
                 if (loud) speechLevel = (speechLevel * 0.97 + level * 0.03).coerceIn(150.0, 9000.0)
                 val gain = (4000.0 / speechLevel).coerceIn(1.0, 6.0)
                 val chunk = amplify(raw, gain)
                 if (!inSeg) {
                     floor = (floor * 0.95 + level * 0.05).coerceIn(30.0, 3000.0)
-                    pre.addLast(chunk); while (pre.size > 5) pre.removeFirst()
+                    pre.addLast(chunk); while (pre.size > 8) pre.removeFirst()
+                    rawPre.addLast(raw); while (rawPre.size > 8) rawPre.removeFirst()
                     if (loud) loudRun++ else loudRun = 0
                     if (loudRun >= 2) {
                         inSeg = true; speechOn = true; quiet = 0; wakeSeen = false
-                        seg.reset(); rawSeg.reset(); for (c in pre) seg.write(c)
+                        seg.reset(); rawSeg.reset(); for (c in pre) seg.write(c); for (c in rawPre) rawSeg.write(c)
                         if (mode == "rest") { wakeRec.reset(); for (c in pre) wakeRec.acceptWaveForm(c, c.size) }
                         if (mode == "awake") { sleepSeen = false; cmdRec.reset(); for (c in pre) cmdRec.acceptWaveForm(c, c.size); liveRec.reset(); lastLive = ""; for (c in pre) liveRec.acceptWaveForm(c, c.size) }
                         pre.clear()
@@ -336,11 +344,10 @@ class Ear(
                     }
                     // the longer he has been talking, the longer she waits before she thinks he is done (a long thought has pauses in it)
                     val spoken = seg.size() / 32000
-                    val onCall = RingActivity.live != null      // on a call she answers sooner; carry on talking and the pieces are still joined
-                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) (if (onCall) 10 else 14) else if (spoken > 4) (if (onCall) 8 else 11) else if (onCall) 6 else END_CHUNKS
+                    val endNeed = if (sleepSeen) 4 else if (spoken > 8) 18 else if (spoken > 4) 15 else 12      // like a recording: a pause to think does not end his turn
                     if (quiet >= endNeed || seg.size() >= MAX_PCM) {
-                        val audio = seg.toByteArray()
                         val plain = rawSeg.toByteArray()
+                        val audio = if (mode == "awake") level(plain) else seg.toByteArray()      // the whole turn levelled once, exactly like a recording
                         val heardName = wakeSeen
                         if (mode == "awake") main.post { say("liveend", "") }
                         inSeg = false; speechOn = false; loudRun = 0; quiet = 0; seg.reset(); wakeSeen = false; sleepSeen = false
@@ -362,6 +369,12 @@ class Ear(
 
     // ---- one sentence has been heard -------------------------------------------
 
+    private fun level(raw: ByteArray): ByteArray {
+        var peak = 1; var i = 0
+        while (i + 1 < raw.size) { val v = Math.abs(((raw[i + 1].toInt() shl 8) or (raw[i].toInt() and 255)).toShort().toInt()); if (v > peak) peak = v; i += 2 }
+        return amplify(raw, (26000.0 / peak).coerceIn(1.0, 8.0))
+    }
+
     private fun onSentence(audio: ByteArray, heardName: Boolean, plain: ByteArray) {
         if (mode == "off") return
         if (mode == "rest" && !heardName) return                // not for her: never sent anywhere
@@ -373,7 +386,8 @@ class Ear(
         inflight++
         whisperPool.execute {
             val heard = if (wasRest) null else toneEar(audio)
-            val text = try { whisper(keys, audio) } catch (e: Exception) { null }
+            if (!wasRest) keepAll = true
+            val text = try { whisper(keys, audio) } catch (e: Exception) { null } finally { keepAll = false }
             if (!wasRest && text != null) setTone(plain, text, heard, 200L)   // never hold his words back for the tone
             main.post { gotText(text, wasRest) }
         }
@@ -396,6 +410,7 @@ class Ear(
         main.removeCallbacks(busyTimeout); main.removeCallbacks(idleTask)
         if (!hasMic()) { say("error", "Allow the microphone so she can hear you"); askMic { startCall() }; return }
         OverlayService.instance?.refreshType()
+        stopListening(); mode = "off"              // a fresh microphone: one opened in the background can stay silent
         keepCall()
     }
 
@@ -729,6 +744,8 @@ class Ear(
     private fun isSleep(w: List<String>): Boolean {
         if (w.isEmpty()) return false
         val s = w.joinToString(" ")
+        // on a call only a clear goodbye ends it: "stop", "leave it" or "thank you" are just talk
+        if (callMode) return Regex("^(ok(ay)? |alright )?(buddy )?(bye( bye)?|goodbye|good bye|hang up|end (the )?call|good ?night|talk (to you )?later)( buddy| now)?$").matches(s)
         if (w.size in 1..9 && (SLEEP.matches(s) || (w.all { it in SLEEP_VOCAB } && w.any { it in SLEEP_CORE }))) return true
         return w.size <= 20 && SLEEP_ORDER.containsMatchIn(s) && !SLEEP_NOT.containsMatchIn(s)
     }
