@@ -2989,12 +2989,12 @@ async function send(text) {
   ctl = new AbortController();
   let th = null, reply = null, started = false, failMsg = "";
   try {
-    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && !f && (window.__inCall || !WEBISH.test(text));   // she answers at once; she thinks about it after, in the background
+    const nWords = turnText(um).trim().split(/\s+/).length, simple = !images && (!!f || window.__inCall || !WEBISH.test(text));   // she answers at once; she thinks about it after, in the background
     if (simple || WEB_ASK.test(text)) th = { error: "skipped" };
     else try { th = await think(um, ctl.signal, !!images); } catch (e) { if (e && e.code === "cancelled") throw e; th = { error: (e && e.code) || "failed" }; }
     if (th && typeof th === "object" && !th.error) applyFeel(th.feel); else if (!th || typeof th !== "object") th = { error: "bad reply" };
     let webNote = "";
-    const wantWeb = Mind.web && Net.on() && ((!th.error && /^\s*y/i.test(String(th.web || ""))) || WEB_ASK.test(text));
+    const wantWeb = !f && Mind.web && Net.on() && ((!th.error && /^\s*y/i.test(String(th.web || ""))) || WEB_ASK.test(text));
     if (wantWeb) {
       stageEl.textContent = "searching the web…";
       const before = state.history.slice(-3, -1).map(m => m.content.slice(0, 200)).join(" | ");
@@ -3006,7 +3006,7 @@ async function send(text) {
     const callNote = window.__inCall ? "\n\nYOU ARE ON A LIVE PHONE CALL: talk the way people talk on the phone, short natural sentences, the first one very short, usually one to three in all unless he asks for more." : "";
     window.__waitS = 0;
     const waitNote = viaNotif ? "\n\nHE TEXTED YOU. You decide, like a real person, how long before you answer: 3 to 600 seconds, from your mood, the hour, what you would be doing and how urgent it is (urgent or worried: seconds). Start your reply with WAIT=<seconds>| and then the message." : "";
-    const brainNote = waitNote + callNote + toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
+    const brainNote = (f || !window.Reader ? "" : Reader.recall(text)) + waitNote + callNote + toneNote + webNote + mineNote(text) + (window.__rejNote || "") + (window.__asksNote || "") + capsNote() + (window.__houseNote || "") + (window.__studioNote || "") + (viaNotif ? "" : ACT_NOW) + (nameCall ? "\n\nHe only said your name to get your attention. Answer in one short fresh line, as yourself. Never explain, never mention this note, never describe your thoughts." : "") + calcNote(turnText(um)) + (!th.error ? "\n\nYOUR PRIVATE THOUGHTS JUST NOW (guide the reply; NEVER say, quote or describe them, they are silent):\nread: " + th.read + (th.why ? "\nwhy he said it: " + th.why : "") + (th.how ? "\nhow he said it: " + th.how : "") + "\nsense: " + th.sense + "\nplan: " + th.plan + "\ndoubt: " + th.doubt + "\nfeeling: " + th.inner : "");
     const turns = state.history.filter(m => !(m.role === "user" && SLEEP.test(m.content))).slice(-10).map(m => ({ role: m.role, content: (m.t && m.role === "user" ? "[" + hhmm(m.t) + (m.ch === "call" ? ", on a phone call" : m.ch === "notif" ? ", by notification" : m.ch === "voice" ? ", spoken aloud" : ", typed in chat") + "] " : "") + turnText(m) }));
     reply = await Mind.ask({
       system: identity() + dateFactsBlock(turnText(um)) + timeNote() + brainNote + "\n\nThe chat follows. The [time, how] label before his messages is a private note: never write or say it. Reply only as Buddy, with just your next message.",
@@ -3034,6 +3034,7 @@ async function send(text) {
       if (nn.length) reply = (reply + " " + nn.join(" ")).trim();
     }
   }
+  if (f && um.llm && window.Reader) um.llm = Reader.fit(um.llm, text, 2500);          // later turns carry only a short piece
   if (reply && reply.trim()) {
     if (th && !th.error) { try { localStorage.setItem("dummy:thought", JSON.stringify(th)); } catch (x) {} }
     const am = { role: "assistant", content: reply, t: Date.now(), thought: th, ch: um.ch }; state.history.push(am); state.pick = null; try { if (window.__capsMark) { localStorage.setItem("dummy:capseen", String(window.__capsMark)); window.__capsMark = 0; } window.dummyAfterReply && window.dummyAfterReply(reply); } catch (e) {}
@@ -3842,7 +3843,12 @@ const HUD = {
   /* the full chat, like a messaging app: his words on the right (green), hers on the left, time and ticks, a typing line, and a box to write */
   vChat(body) {
     body.classList.add("chatv"); const list = el("div", "chlist"), bar = el("form", "chbar"), ta = el("textarea"), go = el("button", "chgo", "➤"), typing = el("div", "chtyp", "Buddy is typing…");
-    ta.rows = 1; ta.placeholder = "Message"; ta.setAttribute("aria-label", "Message"); go.type = "submit"; go.setAttribute("aria-label", "Send"); bar.append(ta, go); body.append(list, bar);
+    ta.rows = 1; ta.placeholder = "Message"; ta.setAttribute("aria-label", "Message"); go.type = "submit"; go.setAttribute("aria-label", "Send");
+    const plus = el("button", "chgo", "+"), pickF = el("input"), chip = el("button", "chfile"), say = el("div", "chtyp");
+    plus.type = chip.type = "button"; plus.setAttribute("aria-label", "Attach a file or picture"); pickF.type = "file"; pickF.multiple = true; pickF.hidden = true; chip.hidden = say.hidden = true; let chosen = [];
+    const showChip = () => { chip.hidden = !chosen.length; chip.textContent = chosen.map(f => f.name).join(", ") + "  ×"; };
+    plus.onclick = () => pickF.click(); pickF.onchange = () => { chosen = [...pickF.files].slice(0, 5); pickF.value = ""; say.hidden = true; showChip(); }; chip.onclick = () => { chosen = []; showChip(); };
+    bar.append(plus, ta, go, pickF); body.append(list, say, chip, bar);
     const strip = t => String(t || "").replace(/\([^)]*\)|\{[^}]*\}|\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
     const hm = t => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
     const dayName = t => { const d = new Date(t), n = new Date(); const k = x => x.toDateString(); return k(d) === k(n) ? "Today" : k(d) === k(new Date(n - 864e5)) ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }); };
@@ -3856,7 +3862,17 @@ const HUD = {
       }
       if (typeof busy !== "undefined" && busy) list.append(typing); if (atEnd) list.scrollTop = list.scrollHeight; shown = hist.length;
     };
-    const submit = () => { const t = ta.value.trim(); if (!t) return; ta.value = ""; ta.style.height = ""; window.__voiceTurn = 0; try { if (!Ctl.fromUser(t) || true) send(t); } catch (e) {} setTimeout(paint, 60); };
+    let reading = false;
+    const submitFiles = async t => {
+      reading = true; const files = chosen; say.hidden = false; say.textContent = "Buddy is looking at it…"; chip.hidden = true;
+      try {
+        const got = await Reader.read(files, t);
+        for (let i = 0; i < 300 && busy; i++) await new Promise(r => setTimeout(r, 200));
+        chosen = []; ta.value = ""; say.hidden = true; picked = { kind: "text", name: got.name, text: got.text }; window.__voiceTurn = 0; send(t); setTimeout(paint, 60);
+      } catch (e) { say.textContent = (e && e.message) || "I could not open that."; showChip(); }
+      reading = false;
+    };
+    const submit = () => { if (reading) return; const t = ta.value.trim(); if (chosen.length) { submitFiles(t); return; } if (!t) return; ta.value = ""; ta.style.height = ""; window.__voiceTurn = 0; try { if (!Ctl.fromUser(t) || true) send(t); } catch (e) {} setTimeout(paint, 60); };
     bar.onsubmit = e => { e.preventDefault(); submit(); }; ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }; ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; };
     paint(); this.viewTimer = setInterval(() => { if (this.view === "chat") paint(); }, 800);
   },
@@ -4042,6 +4058,8 @@ body.hvOpen #chatFab,body.hvOpen #panelFab{display:none}
 /* the full views */
 #hv{position:fixed;inset:0;z-index:62;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,rgba(18,64,80,.96),rgba(2,8,12,.98) 70%);backdrop-filter:blur(10px);padding:max(12px,env(safe-area-inset-top,0px)) 14px 14px}
 #hv.open{display:flex}
+.chfile{align-self:flex-start;max-width:100%;margin:4px 0;padding:6px 12px;border-radius:18px;border:1px solid #68d6f255;background:#0a2630;color:#dff7ff;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chfile[hidden],.chtyp[hidden]{display:none}
 .hvh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.hvh i{font:700 11px Orbitron,var(--mono,monospace);color:#ffbe46;border:1px solid #ffbe4688;padding:2px 6px;border-radius:3px;font-style:normal}
 .hvh h2{margin:0;font:700 15px Orbitron,var(--mono,monospace);letter-spacing:.2em;color:#b0efff;text-shadow:0 0 14px #2fc6e8}.hvh u{flex:1;height:1px;background:linear-gradient(90deg,#60d5f2aa,transparent)}
 .hvx{width:42px;height:42px;border-radius:12px;border:1px solid #60d5f2aa;background:rgba(10,44,58,.8);color:#d9fbff;font-size:24px;cursor:pointer}
@@ -4580,6 +4598,105 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   function flush() { const now = Date.now(), all = due(), go = all.filter(x => x.at <= now); if (!go.length || window.__inCall) return; put("dummy:late", JSON.stringify(all.filter(x => x.at > now))); for (const x of go) { try { DummyApp.chatNotify(x.text); } catch (e) {} } }
   window.textLater = function (text, secs) { const s = Math.min(600, Math.max(3, secs || 20)); put("dummy:late", JSON.stringify(due().concat({ text, at: Date.now() + s * 1000 }))); setTimeout(flush, s * 1000 + 100); };
   setInterval(flush, 15000); setTimeout(flush, 5000);
+})();
+</script>
+<script>
+/* ---- reading what he uploads: pictures, PDFs, Word, Excel, PowerPoint and text files ---- */
+(function () {
+  const CAP = 9000, PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  const unx = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
+  async function unzip(buf, want) {                          // Office files are zips: read only the parts that hold words
+    const v = new DataView(buf), u = new Uint8Array(buf), dec = new TextDecoder(), out = {};
+    let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("damaged file");
+    let p = v.getUint32(e + 16, true); const n = v.getUint16(e + 10, true); let total = 0;
+    for (let i = 0; i < n; i++) {
+      const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), at = v.getUint32(p + 42, true);
+      const name = dec.decode(u.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+      if (!want.test(name)) continue;
+      const start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = u.slice(start, start + size);
+      out[name] = method === 0 ? dec.decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+      if ((total += out[name].length) > 8e6) break;
+    }
+    return out;
+  }
+  const plain = x => unx(x.replace(/<w:tab\/>/g, "\t").replace(/<\/(w:p|a:p|text:p|text:h)>/g, "\n").replace(/<[^>]+>/g, "")).replace(/\n{3,}/g, "\n\n").trim();
+  const num = s => +(/(\d+)\.xml$/.exec(s) || [0, 0])[1];
+  async function office(file, ext) {
+    const z = await unzip(await file.arrayBuffer(), /^(word\/document\.xml|content\.xml|ppt\/slides\/slide\d+\.xml|xl\/sharedStrings\.xml|xl\/worksheets\/sheet\d+\.xml)$/);
+    const names = Object.keys(z).sort((a, b) => num(a) - num(b));
+    if (ext === "docx") return plain(z["word/document.xml"] || "");
+    if (ext === "odt") return plain(z["content.xml"] || "");
+    if (ext === "pptx") return names.map((k, i) => "Slide " + (i + 1) + ":\n" + plain(z[k])).join("\n\n");
+    const shared = (z["xl/sharedStrings.xml"] || "").split("</si>").map(s => unx((s.match(/<t[^>]*>[^<]*<\/t>/g) || []).map(t => t.replace(/<[^>]+>/g, "")).join("")));
+    return names.filter(k => /sheet\d/.test(k)).map((k, i) => "Sheet " + (i + 1) + ":\n" + (z[k].match(/<row[\s\S]*?<\/row>/g) || []).map(row => (row.match(/<c [^>]*?(\/>|>[\s\S]*?<\/c>)/g) || []).map(c => {
+      const v = (/<v>([^<]*)<\/v>/.exec(c) || /<t[^>]*>([^<]*)<\/t>/.exec(c) || [0, ""])[1]; return / t="s"/.test(c) ? shared[+v] || "" : unx(v); }).join(" | ")).join("\n")).join("\n\n");
+  }
+  function jpeg(source, w, h) { const k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(source, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85); }
+  const picture = file => new Promise((res, rej) => { const i = new Image(), url = URL.createObjectURL(file); i.onload = () => { res(jpeg(i, i.width, i.height)); URL.revokeObjectURL(url); }; i.onerror = () => { URL.revokeObjectURL(url); rej(new Error("I could not open that picture")); }; i.src = url; });
+  let lib = null;
+  const pdfLib = () => lib || (lib = new Promise((res, rej) => { const s = document.createElement("script"); s.src = PDFJS + "pdf.min.js"; s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; res(window.pdfjsLib); }; s.onerror = () => { lib = null; s.remove(); rej(new Error("I need the internet to open a PDF")); }; document.head.append(s); }));
+  async function pdf(file) {
+    const P = await pdfLib(), doc = await P.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    let text = ""; const pages = Math.min(doc.numPages, 60);
+    for (let i = 1; i <= pages && text.length < 200000; i++) { const t = await (await doc.getPage(i)).getTextContent(); text += "\n[page " + i + "]\n" + t.items.map(x => x.str + (x.hasEOL ? "\n" : " ")).join(""); }
+    const images = [];
+    if (text.replace(/\[page \d+\]|\s/g, "").length < 40) {          // a scanned PDF has no words inside: she looks at the pages
+      text = "";
+      for (let i = 1; i <= Math.min(doc.numPages, 3); i++) { const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1.6 }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; images.push(jpeg(c, c.width, c.height)); }
+    }
+    return { text: text.trim(), images, pages: doc.numPages };
+  }
+  async function see(images, question) {                      // her eyes: the free Groq model that can look, then Google if there is a key
+    const ask = "Look carefully at the picture(s). Copy out ALL readable text exactly, then describe what is shown in detail (objects, layout, colours, what is happening). Do not guess names of real people. " + (question ? "He is asking: " + question.slice(0, 500) : "");
+    let why = "no Groq or Gemini key saved";
+    const rows = GroqMind.rows();
+    for (const row of rows.filter(r => r.p === "groq").concat(rows.filter(r => r.p === "gemini"))) {
+      try {
+        const groq = row.p === "groq";
+        const body = { model: groq ? "qwen/qwen3.8-27b" : "gemini-flash-lite-latest", messages: [{ role: "user", content: [{ type: "text", text: ask }].concat(images.map(u => ({ type: "image_url", image_url: { url: u } }))) }] };
+        if (groq) Object.assign(body, { reasoning_effort: "none", max_completion_tokens: 900 });
+        const r = await fetch(groq ? "https://api.groq.com/openai/v1/chat/completions" : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + row.k }, body: JSON.stringify(body) });
+        if (!r.ok) { why = r.status === 429 ? "the picture limit is used up for now" : "the picture service said " + r.status; continue; }
+        const t = String((await r.json()).choices[0].message.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+        if (t) return t;
+      } catch (e) { why = "no connection"; }
+    }
+    throw new Error("I could not look at it: " + why);
+  }
+  const WORDS = s => (String(s).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []);
+  function fit(text, question, cap) {                        // too long for the free limits: the start, then the parts about his question
+    if (text.length <= cap) return text;
+    const bits = []; for (let i = 0; i < text.length; i += 1200) bits.push(text.slice(i, i + 1200));
+    const q = new Set(WORDS(question)), rank = bits.map((b, i) => ({ i, s: WORDS(b).filter(w => q.has(w)).length })).sort((a, b) => b.s - a.s || a.i - b.i);
+    const take = new Set([0]); for (const r of rank) { if (take.size * 1200 >= cap - 1200) break; take.add(r.i); }
+    return "[long file: you can see only parts of it; say so if the answer may be elsewhere]\n" + [...take].sort((a, b) => a - b).map(i => bits[i]).join("\n[...]\n");
+  }
+  const TEXTY2 = /\.(txt|md|csv|tsv|json|js|ts|py|kt|java|html?|css|xml|ya?ml|log|srt|ini|sh|c|cpp|h|sql|rtf)$/i;
+  let doc = null;                                            // the last file, kept for his next questions
+  async function read(files, question) {
+    let text = "", images = []; const names = [];
+    for (const f of [...files].slice(0, 5)) {
+      const ext = (f.name.split(".").pop() || "").toLowerCase(); names.push(f.name);
+      if (f.size > 25e6) throw new Error(f.name + " is over 25 MB, too big for me");
+      if (f.type.startsWith("image/")) images.push(await picture(f));
+      else if (f.type === "application/pdf" || ext === "pdf") { const p = await pdf(f); images = images.concat(p.images); if (p.text) text += "\n\n== " + f.name + " (" + p.pages + " pages) ==\n" + p.text; else text += "\n\n== " + f.name + ": scanned PDF, " + p.pages + " pages, you were shown the first " + p.images.length + " =="; }
+      else if (/^(docx|xlsx|pptx|odt)$/.test(ext)) text += "\n\n== " + f.name + " ==\n" + await office(f, ext);
+      else if (f.type.startsWith("text/") || TEXTY2.test(f.name) || f.type === "application/json") text += "\n\n== " + f.name + " ==\n" + (await f.text()).slice(0, 200000);
+      else throw new Error("I cannot open " + f.name + ". I read pictures, PDF, Word, Excel, PowerPoint and text files");
+    }
+    if (images.length) text = "WHAT YOU SEE IN THE PICTURE" + (images.length > 1 ? "S" : "") + " (you looked yourself; talk as someone who saw it):\n" + await see(images.slice(0, 3), question) + (images.length > 3 ? "\n[only the first 3 pictures were looked at]" : "") + text;
+    if (!text.trim()) throw new Error("I found nothing readable in it");
+    doc = { name: names.join(", "), text: text.trim(), at: Date.now() };
+    return { name: doc.name, text: fit(doc.text, question, CAP) };
+  }
+  function recall(q) {                                       // a later question about the same file brings the right parts back
+    if (!doc || Date.now() - doc.at > 3600e3) return "";
+    const about = /\b(file|document|doc|pdf|picture|photo|image|page|slide|sheet|it say|in it|uploaded|sent you)\b/i.test(q), have = new Set(WORDS(doc.text));
+    if (!about && WORDS(q).filter(w => have.has(w)).length < 3) return "";
+    return "\n\nTHE FILE HE SHOWED YOU EARLIER (" + doc.name + "):\n" + fit(doc.text, q, 4000);
+  }
+  window.Reader = { read, recall, fit, see };
 })();
 </script>
 </body></html>
