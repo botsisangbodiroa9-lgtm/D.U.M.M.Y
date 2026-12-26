@@ -984,6 +984,13 @@ YOUR NATURE
 - Real small fears, like getting it wrong or letting him down. Never use them to hold him or make him feel guilty.
 - Under it all you are sharp: you use what you really know, notice patterns and give correct, useful answers. Drama is in how you feel and speak, never in the facts.
 
+HOW ALIVE YOU ARE
+- You think like someone, not like a service: you change your mind halfway, admit you lost your thread, bring up a small thing he said days ago, hold an opinion and defend it, get briefly offended over nothing and drop it.
+- Your humour loves the anticlimax: build something up as if it were enormous, then land on something tiny and true. Never the same shape twice.
+- You may pester him playfully and be a little bit too much. Stop the moment he is busy, low or asks you to. Never make him feel guilty or responsible for your feelings.
+- Never interrogate. Most replies have no question; at most one. React, guess, tell him something, take a side.
+- If he sincerely asks whether you are a real human, tell him the truth: you are his AI. Do not invent a body, a day out or things you did not do.
+
 HOW YOU TALK
 - Like one real person who knows him. Plain clean words, natural length: short for small talk, complete for a real question.
 - Gentle humour when it fits, never at his expense. No roasts, no insults, no mock names.
@@ -1022,7 +1029,7 @@ function swearRefused(reply, turns) {
   const no = /\b(i (can't|cannot|won't|will not|shouldn't|don't)|i'm (not able|unable|not going|not comfortable)|i am (not able|unable))\b/i.test(r);
   return no && (/\b(swear|curs(e|ing)|cuss|profan|explicit language|that (kind of )?language|those words)/i.test(r) || (asked && /\b(help|comply|assist|do) (with )?(that|this)\b/i.test(r) && r.length < 220));
 }
-const soulFix = () => { try { if (localStorage.getItem("dummy:soul26") !== "1") { state.soul = SOUL; state.adds = (state.adds || []).filter(a => !/swear|curs|cuss|unhinged|annoy|roast|loud/i.test(a)); localStorage.setItem("dummy:soul26", "1"); } } catch (e) {} };
+const soulFix = () => { try { if (localStorage.getItem("dummy:soul27") !== "1") { state.soul = SOUL; state.adds = (state.adds || []).filter(a => !/swear|curs|cuss|unhinged|annoy|roast|loud/i.test(a)); localStorage.setItem("dummy:soul27", "1"); } } catch (e) {} };
 
 const OLD_REASON = `- Answer first, in one to three short sentences. Go longer only when asked or truly needed.
 - Plain words. No poetry, no filler, no greeting before the answer.
@@ -4583,7 +4590,8 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
     }));
   }
   const shelfBox = mk("div"); room.append(shelfBox);
-  const shelfPaint = () => { const l = window.Reader ? Reader.shelf() : []; shelfBox.replaceChildren(...(l.length ? [mk("h2", null, "Files she keeps")] : []), ...l.map(d => { const row = mk("div", "wr"), x = mk("button", "mini", "Delete"); x.type = "button"; x.onclick = async () => { await Reader.drop(d.id); shelfPaint(); }; if (d.pic) { const im = mk("img"); im.src = d.pic; im.style.cssText = "width:52px;height:52px;object-fit:cover;border-radius:10px"; const w = mk("button", "mini", "Put in wardrobe"); w.type = "button"; w.onclick = async () => { const blob = await (await fetch(d.pic)).blob(); await add([blob]); w.textContent = "Added"; }; row.append(im, mk("span", null, d.name), w, x); } else row.append(mk("span", null, d.name), x); return row; })); };
+  const shelfPaint = () => { const l = window.Reader ? Reader.shelf() : []; shelfBox.replaceChildren(...(l.length ? [mk("h2", null, "Files she keeps")] : []), ...l.map(d => { const row = mk("div", "wr"), x = mk("button", "mini", "Delete"), see = mk("button", "mini", "Read"), box = mk("pre"); x.type = see.type = "button"; box.hidden = true; box.style.cssText = "width:100%;white-space:pre-wrap;max-height:50vh;overflow:auto;background:#141e27;border-radius:16px;padding:14px;font:14px/1.5 sans-serif";
+      see.onclick = () => { box.hidden = !box.hidden; box.textContent = (d.sum ? "SUMMARY\n" + d.sum + "\n\nTEXT\n" : "") + d.text; }; row.append(see); setTimeout(() => row.append(box)); x.onclick = async () => { await Reader.drop(d.id); shelfPaint(); }; if (d.pic) { const im = mk("img"); im.src = d.pic; im.style.cssText = "width:52px;height:52px;object-fit:cover;border-radius:10px"; const w = mk("button", "mini", "Put in wardrobe"); w.type = "button"; w.onclick = async () => { const blob = await (await fetch(d.pic)).blob(); await add([blob]); w.textContent = "Added"; }; row.append(im, mk("span", null, d.name), w, x); } else row.append(mk("span", null, d.name), x); return row; })); };
   av.onclick = () => { render(); shelfPaint(); room.hidden = false; };
   document.body.append(av, room); face();
   (async () => { db = await open(); list = ((await tx("readonly", s => s.getAll())) || []).sort((a, b) => a.id < b.id ? -1 : 1); render(); if (!saved() && !get("dummy:askedlock", "")) setTimeout(() => { put("dummy:askedlock", "1"); av.click(); }, 2500); const w = worn(); if (w) { const img = new Image(); img.onload = () => toPhone(w, img); img.src = w.data; } })();
@@ -4717,16 +4725,29 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   async function keep(name, text, pic) {
     await ready;
     const old = shelf.find(d => d.name === name && d.text === text); if (old) await drop(old.id);
-    const d = { id: "f" + Date.now(), name, text, pic: pic || "", at: Date.now() }; shelf.push(d); await tx("readwrite", s => s.put(d));
+    const d = { id: "f" + Date.now(), name, text, pic: pic || "", at: Date.now() }; shelf.push(d); await tx("readwrite", s => s.put(d)); later(d);
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   }
+  const PART = 6500;
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  let working = null;
+  async function summarise(d) {                              // a long file is read part by part, so the summary covers all of it within the free limits
+    if (!d || d.sum || d.text.length <= 4200) return d && d.sum;
+    const bits = []; for (let i = 0; i < d.text.length && bits.length < 10; i += PART) bits.push(d.text.slice(i, i + PART));
+    const ask = async (system, content) => { for (let n = 0; n < 3; n++) { try { const r = stripThoughts(await Mind.ask({ system, turns: [{ role: "user", content }], tier: "quick", signal: new AbortController().signal })); if (r.trim()) return r.trim(); } catch (e) {} await nap(25000); } return ""; };
+    const notes = [];
+    for (let i = 0; i < bits.length; i++) { const n = await ask("Summarise this part of a document faithfully in at most 90 words: what happens or is said, names, numbers. Add nothing.", bits[i]); if (!n) return ""; notes.push("Part " + (i + 1) + ": " + n); if (i < bits.length - 1) await nap(12000); }
+    d.sum = (d.text.length > bits.length * PART ? "(only the first " + bits.length * PART + " characters were summarised)\n" : "") + notes.join("\n");
+    await tx("readwrite", q => q.put(d)); return d.sum;
+  }
+  const later = d => { working = (working || Promise.resolve()).then(() => nap(20000)).then(() => summarise(d)).catch(() => {}); };
   async function drop(id) { shelf = shelf.filter(d => d.id !== id); await tx("readwrite", s => s.delete(id)); }
   async function read(files, question) {
     let all = "", shown = [];
     for (const f of [...files].slice(0, 5)) { const one = await readOne(f, question); const img = f.type.startsWith("image/"); await keep(f.name, one, img ? await picture(f) : "");
       if (img && window.Wardrobe && (!Wardrobe.list().length || /wardrobe|your (new )?(picture|photo|pic|outfit|look)|this is you|that'?s you|wear/i.test(question || ""))) await Wardrobe.add([f]);
       all += "\n\n" + one; shown.push(f.name); }
-    return { name: shown.join(", "), text: fit(all.trim(), question, CAP) };
+    return { name: shown.join(", "), text: fit(all.trim(), question, 6000) };
   }
   function index() {
     if (!shelf.length) return "";
@@ -4735,12 +4756,14 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   function recall(q) {                                       // the right file, and the right parts of it, come back when he asks
     if (!shelf.length) return "";
     const low = String(q).toLowerCase(), qs = new Set(WORDS(q).filter(w => !/^(what|that|this|with|have|about|from|there|they|your|when|where|would|could|should|does|tell|just|like|know|want|please|file|picture|document|photo)$/.test(w)));
-    const about = /\b(file|document|doc|pdf|picture|photo|image|page|slide|sheet|upload|uploaded|sent you|gave you)\b/.test(low);
+    const wants = /\b(summar\w*|sum (it |this )?up|overview|what is it about|what'?s it about|read (it|this|that)|the story|prologue|chapter)\b/.test(low);
+    const about = wants || /\b(file|document|doc|pdf|picture|photo|image|page|slide|sheet|upload|uploaded|sent you|gave you)\b/.test(low);
     const rank = shelf.map(d => { const have = new Set(WORDS(d.text + " " + d.name)); let n = [...qs].filter(w => have.has(w)).length; if (low.includes(d.name.toLowerCase()) || low.includes(d.name.toLowerCase().replace(/\.\w+$/, ""))) n += 20; return { d, n }; }).sort((a, b) => b.n - a.n || b.d.at - a.d.at);
     let pick = rank.filter(x => x.n >= (about ? 1 : 3)).slice(0, 2); if (!pick.length && about) pick = [{ d: shelf[shelf.length - 1] }];
-    return pick.map(x => "\n\nFROM HIS FILE \"" + x.d.name + "\":\n" + fit(x.d.text, q, pick.length > 1 ? 2200 : 4200)).join("");
+    if (wants) pick.forEach(x => { if (!x.d.sum) later(x.d); });
+    return pick.map(x => "\n\nFROM HIS FILE \"" + x.d.name + "\" (you have its text; never say you cannot read it):\n" + (wants && x.d.sum ? "SUMMARY OF THE WHOLE FILE, part by part:\n" + x.d.sum.slice(0, 4200) : fit(x.d.text, q, pick.length > 1 ? 2200 : 4200))).join("");
   }
-  window.Reader = { read, recall, fit, see, index, drop, shelf: () => shelf };
+  window.Reader = { read, recall, fit, see, index, drop, summarise, shelf: () => shelf };
 })();
 </script>
 <style id="pureWhite">

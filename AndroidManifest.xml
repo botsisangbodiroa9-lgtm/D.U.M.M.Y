@@ -55,6 +55,8 @@
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
+            android:taskAffinity="com.dummy.home.call"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:turnScreenOn="true"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 

@@ -202,8 +202,11 @@ class RingActivity : Activity() {
             callStart = android.os.SystemClock.elapsedRealtime(); live = this; m.answeredCall(reason); callScreen(); return      // she is on the line: stay on the call screen
         }
         if (result == "answered") {
+            // the app behind her was closed: stay on the call, wake the app, and it brings this screen back in front
+            callStart = android.os.SystemClock.elapsedRealtime(); live = this; callScreen(); status("connecting")
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("answered", reason).putExtra("tok", Sec.tok(this)))
+                .putExtra("liveCall", reason).putExtra("tok", Sec.tok(this)))
+            return
         } else {
             logCall(result)
             Powers.redial(applicationContext, reason, attempt)

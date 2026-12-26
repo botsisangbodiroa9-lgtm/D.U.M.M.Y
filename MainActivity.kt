@@ -271,6 +271,7 @@ class MainActivity : Activity() {
             }
             override fun onPageFinished(view: WebView, url: String) {
                 pageReady = true
+                startLiveCall()
                 deliverReply()
                 pendingJs?.let { pendingJs = null; web.evaluateJavascript(it, null) }
             }
@@ -341,16 +342,28 @@ class MainActivity : Activity() {
         try {
             val now = System.currentTimeMillis()
             val away = AppLock.stoppedAt > 0 && now - AppLock.stoppedAt > 30_000
-            if (PinGate.has(this) && getSharedPreferences("dummy", MODE_PRIVATE).getBoolean("lockApp", false) && (AppLock.unlockedAt == 0L || away)) startActivity(Intent(this, PinActivity::class.java).putExtra("lock", true))
+            if (RingActivity.live == null && PinGate.has(this) && getSharedPreferences("dummy", MODE_PRIVATE).getBoolean("lockApp", false) && (AppLock.unlockedAt == 0L || away)) startActivity(Intent(this, PinActivity::class.java).putExtra("lock", true))
         } catch (e: Exception) { }
     }
 
-    fun answeredCall(reason: String) { runOnUiThread { try { OverlayService.instance?.hide() } catch (e: Exception) { }; try { ear.startCall() } catch (e: Exception) { } }; runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
+    // a WebView behind the lock screen dozes: tell it that it is in view, so she thinks and speaks during the call
+    private fun wakePage() { try { web.onResume(); web.resumeTimers(); web.dispatchWindowVisibilityChanged(android.view.View.VISIBLE) } catch (e: Exception) { } }
+    private var liveCall: String? = null
+    private fun startLiveCall() {
+        val why = liveCall ?: return
+        if (!pageReady) return
+        liveCall = null
+        answeredCall(why)
+        try { startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (e: Exception) { }
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false)
+    }
+    fun answeredCall(reason: String) { runOnUiThread { wakePage(); try { OverlayService.instance?.hide() } catch (e: Exception) { }; try { ear.startCall() } catch (e: Exception) { } }; runJs("window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(reason) + ")") }
 
     override fun onStop() {
         visible = false
         AppLock.stoppedAt = System.currentTimeMillis()
         super.onStop()
+        if (RingActivity.live != null) wakePage()
     }
 
     // she tapped-to-reply: put her text in the reply bar
@@ -372,6 +385,8 @@ class MainActivity : Activity() {
     private var pendingJs: String? = null
     private fun handleExtras(i: Intent?) {
         if (!Sec.ok(this, i)) { i?.removeExtra("answered"); i?.removeExtra("brief"); i?.removeExtra("reply"); return }
+        val call = i?.getStringExtra("liveCall")
+        if (call != null) { i.removeExtra("liveCall"); liveCall = call; if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true); startLiveCall() }
         val a = i?.getStringExtra("answered")
         if (a != null) { i.removeExtra("answered"); pendingJs = "window.dummyAnswered&&dummyAnswered(" + org.json.JSONObject.quote(a) + ")" }
         if (i?.hasExtra("brief") == true) { i.removeExtra("brief"); pendingJs = "window.dummyBrief&&dummyBrief()" }
