@@ -3308,6 +3308,7 @@ const Tiles = window.Tiles = {      // real pictures in her blue. With his free 
   key() { try { return (localStorage.getItem("dummy:esrikey") || "").trim(); } catch (e) { return ""; } },
   src() { return this.key() && !(this.esriBad >= 6 && !this.esriOk) ? "esri" : "eox"; },
   url(kind, z, i, j) {
+    if (kind === "ngi") return "https://aerial.openstreetmap.org.za/ngi-aerial/" + z + "/" + i + "/" + j + ".jpg";     // South Africa's own aerial photos (25-50 cm), no key
     if (kind === "esri") return "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/" + z + "/" + j + "/" + i + "?blankTile=false&token=" + encodeURIComponent(this.key());
     if (kind === "eox") return "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/" + z + "/" + j + "/" + i + ".jpg";
     return "https://tile.openstreetmap.org/" + z + "/" + i + "/" + j + ".png";
@@ -3319,7 +3320,7 @@ const Tiles = window.Tiles = {      // real pictures in her blue. With his free 
     const im = new Image(); t = { pic: null, at: 0 }; im.referrerPolicy = "strict-origin-when-cross-origin";
     im.onload = () => {
       let pic = im;
-      pic = document.createElement("canvas"); pic.width = im.naturalWidth; pic.height = im.naturalHeight; const g = pic.getContext("2d"); g.filter = kind === "osm" ? "invert(1) grayscale(1) contrast(1.35)" : kind === "esri" ? "contrast(1.1) saturate(1.1) brightness(1.04)" : "grayscale(.55) contrast(1.08)"; g.drawImage(im, 0, 0);     // coloured once here, so moving stays cheap
+      pic = document.createElement("canvas"); pic.width = im.naturalWidth; pic.height = im.naturalHeight; const g = pic.getContext("2d"); g.filter = kind === "ngi" ? "contrast(1.04) saturate(1.05)" : kind === "osm" ? "invert(1) grayscale(1) contrast(1.35)" : kind === "esri" ? "contrast(1.1) saturate(1.1) brightness(1.04)" : "grayscale(.55) contrast(1.08)"; g.drawImage(im, 0, 0);     // coloured once here, so moving stays cheap
       t.pic = pic; t.at = performance.now(); if (kind === "esri") this.esriOk++; MapView.kick();
     };
     im.onerror = () => { if (kind === "esri" && z <= 12) this.esriBad++; setTimeout(() => this.cache.delete(url), 20000); MapView.kick(); };
@@ -3348,8 +3349,11 @@ const Tiles = window.Tiles = {      // real pictures in her blue. With his free 
     const world = 720 * px, mx = MV.cx * px, my = mY(MV.cy) * px, kind = this.src(), top = kind === "esri" ? 19 : 14;
     this.fading = false; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
     const zs = Math.max(0, Math.min(top, Math.ceil(Math.log2(world / 256) - 0.35)));     // one picture dot per screen dot: sharp
-    const got = this.layer(x, kind, zs, world, mx, my, W, H, load, 1);
-    const lz = Math.log2(world / (256 * dpr)), close = Math.max(0, Math.min(1, (lz - 13) / 4));   // closer: less tint, so roofs and yards stay clear
+    let got = this.layer(x, kind, zs, world, mx, my, W, H, load, 1), ngi = 0;
+    const lat = 90 - rowOf(my / px) / 2, lon = MV.cx / 2 - 180, zn = Math.min(20, Math.ceil(Math.log2(world / 256) - 0.35));
+    if (zn >= 12 && lat > -35.12 && lat < -22.1 && lon > 16.23 && lon < 33.18) ngi = this.layer(x, "ngi", zn, world, mx, my, W, H, load, 1);     // anything it cannot give stays covered by the picture under it
+    got += ngi;
+    const lz = Math.log2(world / (256 * dpr)), close = Math.max(0, Math.min(1, (lz - (ngi ? 11 : 13)) / (ngi ? 3 : 4)));   // closer: less tint, so roofs and yards stay clear
     if (got) {
       x.save();
       x.globalCompositeOperation = "multiply"; x.globalAlpha = Math.max(0, 0.8 * (1 - close)); x.fillStyle = "rgb(80,185,235)"; x.fillRect(0, 0, W, H);
@@ -3358,7 +3362,7 @@ const Tiles = window.Tiles = {      // real pictures in her blue. With his free 
     }
     let streets = 0; const zo = Math.min(19, Math.floor(lz + 0.4));
     if (zo >= 2) { x.save(); x.globalCompositeOperation = "screen"; streets = this.layer(x, "osm", zo, world, mx, my, W, H, load, 0.8 - 0.55 * close); x.restore(); }
-    return { got: got, streets: streets, z: zo, kind: kind };
+    return { got: got, streets: streets, z: zo, kind: kind, ngi: ngi };
   },
   max(W, H, dpr) { return 256 * dpr * 2 ** 20 / (720 * Math.min(W / MW, H / MH) * 0.97); }
 };
@@ -3374,6 +3378,7 @@ function drawMap() {
   const X = col => W / 2 + (col - MV.cx) * px, Y = row => H / 2 + (mY(row) - my) * px;
   x.imageSmoothingEnabled = true; x.fillStyle = "#06222f"; x.fillRect(X(0), H / 2 - my * px, world, world);
   const r = Tiles.draw(x, W, H, dpr, px, MapView.load);
+  { const b = document.getElementById("mapSharp"); if (b && r.ngi) b.style.display = "none"; }
   try { window.Places && Places.draw(x, X, Y, dpr); } catch (e) {}
   const p = place(), t = document.getElementById("hubMapTxt"), here = p && isFinite(p.lat) && isFinite(p.lon);
   if (here) {
@@ -3389,12 +3394,13 @@ function drawMap() {
   }
   x.setTransform(1, 0, 0, 1, 0, 0);
   const credit = [];
-  if (r.got) credit.push(r.kind === "esri" ? "Powered by Esri · Esri, Maxar, Earthstar Geographics, GIS User Community" : "EOxCloudless cloudless.eox.at by EOX IT Services GmbH (modified Copernicus Sentinel data 2025)");
+  if (r.ngi) credit.push("Aerial photos: State Copyright © Chief Directorate: National Geo-spatial Information");
+  else if (r.got) credit.push(r.kind === "esri" ? "Powered by Esri · Esri, Maxar, Earthstar Geographics, GIS User Community" : "EOxCloudless cloudless.eox.at by EOX IT Services GmbH (modified Copernicus Sentinel data 2025)");
   if (r.streets) credit.push("Streets © OpenStreetMap contributors");
   x.font = 8 * dpr + "px sans-serif"; x.textBaseline = "bottom";
   credit.forEach((s, k) => { const w = x.measureText(s).width, y = ch - k * 12 * dpr, W = cw; x.fillStyle = "rgba(3,18,26,.75)"; x.fillRect(W - w - 8 * dpr, y - 12 * dpr, w + 8 * dpr, 12 * dpr); x.fillStyle = "#bff3ff"; x.fillText(s, W - w - 4 * dpr, y - 2 * dpr); });
   const nb = document.getElementById("mapNorth"); if (nb) nb.style.transform = "rotate(" + rot + "rad)";
-  if (t) t.textContent = (here ? "YOU · " + String(Geo.place || p.town || "").toUpperCase() : "SATELLITE") + " · ZOOM " + Math.max(0, r.z) + (r.got ? (r.kind === "esri" ? " · HD" : "") : " · NO PICTURES YET");
+  if (t) t.textContent = (here ? "YOU · " + String(Geo.place || p.town || "").toUpperCase() : "SATELLITE") + " · ZOOM " + Math.max(0, r.z) + (r.got ? (r.ngi || r.kind === "esri" ? " · HD" : "") : " · NO PICTURES YET");
 }
 const MapView = (function () {      // all movement: eased zoom that stays under the finger, throw-and-glide, flights
   const c = document.getElementById("hubMap"), pts = new Map();
