@@ -4884,4 +4884,29 @@ body.hvOpen #menuGo,body.hvOpen #themeBtn{display:none}
 #wardrobe .lockbox input{flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid #ffffff22;background:#0a1117;color:#fff;font:16px sans-serif}
 #wardrobe .lockbox button{padding:12px 22px;border:0;border-radius:14px;background:#6f5bd6;color:#fff;font:600 15px sans-serif}
 </style>
+<style>
+#gview{position:absolute;inset:0;z-index:9;background:#0a1117;border-radius:inherit;overflow:hidden}
+#gview iframe{width:100%;height:100%;border:0;display:block}
+#gview[hidden]{display:none}
+#gswitch{position:absolute;left:50%;transform:translateX(-50%);bottom:40px;z-index:10;border:1px solid #ffffff33;background:rgba(10,17,23,.88);color:#fff;border-radius:20px;padding:11px 20px;font:600 14px sans-serif;white-space:nowrap}
+</style>
+<script>
+/* ---- the clear view: Google's own embeddable satellite map, at house level. Her drawn map is one tap away. ---- */
+(function () {
+  const box = document.getElementById("hubMapBox"), hubEl = document.getElementById("hubPortal"); if (!box || !hubEl) return;
+  const view = document.createElement("div"), sw = document.createElement("button"); view.id = "gview"; view.hidden = true; sw.id = "gswitch"; sw.type = "button"; box.append(view, sw);
+  const want = () => { try { return localStorage.getItem("dummy:mapview") !== "buddy"; } catch (e) { return true; } };
+  const spot = () => { try { const g = JSON.parse(localStorage.getItem("dummy:gps") || "null"), w = JSON.parse(localStorage.getItem("dummy:wxplace") || "null"), p = g || w; return p && isFinite(p.lat) && isFinite(p.lon) ? [+p.lat, +p.lon] : null; } catch (e) { return null; } };
+  let shown = "";
+  function paint() {
+    const open = hubEl.classList.contains("open"), p = spot(), on = open && want() && !!p && navigator.onLine !== false;
+    view.hidden = !on; sw.hidden = !open || !p; sw.textContent = on ? "Switch to Buddy's map" : "Clear satellite view";
+    if (!on) { if (!open && shown) { view.replaceChildren(); shown = ""; } return; }
+    const at = p[0].toFixed(4) + "," + p[1].toFixed(4); if (at === shown) return; shown = at;     // only reloads when he has moved about 10 m or more
+    const f = document.createElement("iframe"); f.title = "Satellite view"; f.src = "https://maps.google.com/maps?q=" + at + "&t=k&z=19&hl=en&output=embed"; view.replaceChildren(f);
+  }
+  sw.onclick = e => { e.stopPropagation(); try { localStorage.setItem("dummy:mapview", want() ? "buddy" : "clear"); } catch (x) {} paint(); window.drawMap && drawMap(); };
+  setInterval(paint, 700);
+})();
+</script>
 </body></html>
