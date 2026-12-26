@@ -66,8 +66,10 @@ class RingActivity : Activity() {
         v.addOnLayoutChangeListener { _, l, t, rr, bb, _, _, _, _ ->
             val w = (rr - l).toFloat(); val h = (bb - t).toFloat()
             val iw = v.drawable.intrinsicWidth.toFloat(); val ih = v.drawable.intrinsicHeight.toFloat()
-            val k = maxOf(w / iw, h / ih)
-            v.imageMatrix = android.graphics.Matrix().apply { setScale(k, k); postTranslate((w - iw * k) / 2f, (h - ih * k) * 0.12f) }   // cut mostly from the bottom, so her face stays
+            val fill = maxOf(w / iw, h / ih); val fit = minOf(w / iw, h / ih)
+            val whole = fit / fill < 0.82f                                   // filling would cut much of her off: show the whole picture instead
+            val k = if (whole) fit else fill
+            v.imageMatrix = android.graphics.Matrix().apply { setScale(k, k); postTranslate((w - iw * k) / 2f, if (whole) (h - ih * k) * 0.42f else (h - ih * k) * 0.12f) }
         }
         root.addView(v, FrameLayout.LayoutParams(-1, -1))
         fun shade(from: GradientDrawable.Orientation, height: Float, side: Int) = root.addView(View(this).apply { background = GradientDrawable(from, intArrayOf(Color.parseColor("#B3000000"), Color.TRANSPARENT)) }, FrameLayout.LayoutParams(-1, (dm.heightPixels * height).toInt(), side))

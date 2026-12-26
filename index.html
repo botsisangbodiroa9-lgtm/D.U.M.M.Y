@@ -3946,6 +3946,7 @@ const HUD = {
     for (const [n, f] of [["Chat", () => this.open("chat")], ["Talk", talk]]) {
       const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", n); b.append(el("small", "", n)); b.onclick = e => { e.stopPropagation(); f(); }; nav.append(b);
     }
+    { const b = el("button", "hx"); b.type = "button"; b.setAttribute("aria-label", "Menu"); b.append(el("small", "", "Menu")); b.onclick = e => { e.stopPropagation(); const g = document.getElementById("menuGo"); if (g) g.click(); }; nav.append(b); }
     r.append(nav); lay.appendChild(r);
     const hv = el("div"); hv.id = "hv"; hv.setAttribute("aria-hidden", "true"); document.body.appendChild(hv); this.hv = hv;
   },
@@ -4543,15 +4544,30 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   }
   const face = () => { const b = document.querySelector("#meAv"); if (!b) return; const a = get("dummy:avatar", ""); b.style.backgroundImage = a ? "url(" + a + ")" : ""; b.textContent = a ? "" : "+"; };
   const av = mk("button"); av.id = "meAv"; av.type = "button"; av.setAttribute("aria-label", "Her wardrobe");
+  /* her saved pictures travel locked (AES) with the app; his code opens them once, then they live on this device */
+  const PACK = "https://raw.githubusercontent.com/botsisangbodiroa9-lgtm/D.U.M.M.Y/main/wardrobe.enc";
+  const saved = () => list.some(x => x.id === "s01");
+  async function unlock(code) {
+    const res = await fetch(PACK); if (!res.ok) throw new Error("download");
+    const b = new Uint8Array(await res.arrayBuffer());
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(code).trim().toLowerCase().replace(/\s+/g, "-")), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b.slice(0, 16), iterations: 600000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const items = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(16, 28) }, key, b.slice(28))));
+    for (const it of items) if (!list.some(x => x.id === it.id)) { list.push(it); await tx("readwrite", q => q.put(it)); }
+    put("dummy:wearMode", "auto"); if (!get("dummy:worn", "")) wear(list[0]); render();
+  }
   const room = mk("div"); room.id = "wardrobe"; room.hidden = true;
   const bar = mk("div", "wr"), grid = mk("div", "wg"), file = mk("input"); file.type = "file"; file.accept = "image/*"; file.multiple = true; file.hidden = true;
   const btn = (t, f) => { const b = mk("button", "mini", t); b.type = "button"; b.onclick = f; bar.append(b); return b; };
   btn("Close", () => { room.hidden = true; }); btn("Add pictures", () => file.click());
   const modeB = btn("", () => { put("dummy:wearMode", auto() ? "mine" : "auto"); if (auto()) { put("dummy:wornAt", "0"); choose(); } render(); });
   file.onchange = () => { const f = [...file.files]; file.value = ""; add(f); };
-  room.append(mk("h2", null, "Her wardrobe"), bar, grid, file);
+  const lock = mk("form", "lockbox"), pin = mk("input"), go = mk("button", null, "Open"), note = mk("p", null, "Her saved pictures are locked. Type your code once.");
+  pin.placeholder = "your code"; pin.autocomplete = "off"; pin.autocapitalize = "none"; go.type = "submit"; lock.append(note, pin, go);
+  lock.onsubmit = async e => { e.preventDefault(); if (!pin.value.trim()) return; go.disabled = true; note.textContent = "Opening her pictures..."; try { await unlock(pin.value); } catch (x) { note.textContent = x.message === "download" || x instanceof TypeError ? "I could not download them. Check the internet and try again." : "That code did not work. Check the spelling."; } go.disabled = false; };
+  room.append(mk("h2", null, "Her wardrobe"), bar, lock, grid, file);
   function render() {
-    modeB.textContent = auto() ? "She chooses ✓" : "I choose ✓";
+    modeB.textContent = auto() ? "She chooses ✓" : "I choose ✓"; lock.hidden = saved();
     grid.replaceChildren(...list.map(it => {
       const f = mk("figure", it.id === get("dummy:worn", "") ? "on" : ""), img = mk("img"), cap = mk("figcaption", null, it.label), del = mk("button", "del", "×");
       img.src = it.data; img.onclick = () => { put("dummy:wearMode", "mine"); wear(it); };
@@ -4564,13 +4580,13 @@ body{background:radial-gradient(120% 80% at 50% 38%,#0a2a3a 0%,#041018 52%,#0104
   const shelfPaint = () => { const l = window.Reader ? Reader.shelf() : []; shelfBox.replaceChildren(...(l.length ? [mk("h2", null, "Files she keeps")] : []), ...l.map(d => { const row = mk("div", "wr"), x = mk("button", "mini", "Delete"); x.type = "button"; x.onclick = async () => { await Reader.drop(d.id); shelfPaint(); }; if (d.pic) { const im = mk("img"); im.src = d.pic; im.style.cssText = "width:52px;height:52px;object-fit:cover;border-radius:10px"; const w = mk("button", "mini", "Put in wardrobe"); w.type = "button"; w.onclick = async () => { const blob = await (await fetch(d.pic)).blob(); await add([blob]); w.textContent = "Added"; }; row.append(im, mk("span", null, d.name), w, x); } else row.append(mk("span", null, d.name), x); return row; })); };
   av.onclick = () => { render(); shelfPaint(); room.hidden = false; };
   document.body.append(av, room); face();
-  (async () => { db = await open(); list = (await tx("readonly", s => s.getAll())) || []; render(); const w = worn(); if (w) { const img = new Image(); img.onload = () => toPhone(w, img); img.src = w.data; } })();
+  (async () => { db = await open(); list = ((await tx("readonly", s => s.getAll())) || []).sort((a, b) => a.id < b.id ? -1 : 1); render(); if (!saved() && !get("dummy:askedlock", "")) setTimeout(() => { put("dummy:askedlock", "1"); av.click(); }, 2500); const w = worn(); if (w) { const img = new Image(); img.onload = () => toPhone(w, img); img.src = w.data; } })();
   setInterval(() => { if (!window.__inCall) choose(); }, 30 * 60000);
   { const ce = window.dummyCallEnded; window.dummyCallEnded = function () { const r = ce && ce.apply(this, arguments); setTimeout(next, 1500); return r; }; }
   { const cs = window.dummyCallSync; window.dummyCallSync = async function () { const r = cs && await cs.apply(this, arguments); setTimeout(next, 1500); return r; }; }
   const wearNo = n => { const it = list[n - 1]; if (!it) return false; wear(it); return true; };
   const closet = () => list.length ? "\n\nYOUR WARDROBE (your own pictures; you choose and change whenever you like with [[wear: number]]): " + list.slice(0, 30).map((x, i) => (i + 1) + ") " + x.label + (x.id === get("dummy:worn", "") ? " [on now]" : "")).join("; ") + "." : "\n\nYOUR WARDROBE is empty: he has not added pictures of you there yet (the round button, then Add pictures).";
-  window.Wardrobe = { add, choose, cut, next, wearNo, closet, open: () => av.click(), list: () => list };
+  window.Wardrobe = { unlock, add, choose, cut, next, wearNo, closet, open: () => av.click(), list: () => list };
 
   /* who she is becoming: days together, real feelings, directing her own voice, what is waiting on his phone */
   if (!+get("dummy:met", "0")) { const first = (state.history.find(m => m.t) || {}).t; put("dummy:met", String(first || Date.now())); }
@@ -4818,10 +4834,48 @@ body.hvOpen #menuGo,body.hvOpen #themeBtn{display:none}
     const b = mk("button", null, "Track something new"); b.type = "button"; b.onclick = () => { const n = prompt("What do you want to track? (for example: design practice minutes)"); if (!n) return; const v = prompt(n + ": today's number?"); if (v && add(n, v)) show(); }; const w = mk("section", "pc"); w.append(b); page.append(w); page.hidden = false;
   }
   const close = () => { sheet.hidden = true; };
-  const items = [["Chat", () => HUD.open("chat")], ["My progress", show], ["Her wardrobe and files", () => Wardrobe.open()], ["Map", () => Ctl.open("hub")], ["Today and messages", () => HUD.open("mis")], ["What she knows about you", () => Ctl.open("persona")], ["Settings", () => Ctl.open("settings")]];
-  go.onclick = () => { sheet.replaceChildren(...items.concat([["Close", () => {}]]).map(([n, f]) => { const b = mk("button", null, n); b.type = "button"; b.onclick = e => { e.stopPropagation(); close(); try { f(); } catch (x) {} }; return b; })); sheet.hidden = false; };
+  const items = [["Chat", "Type to her", () => HUD.open("chat")], ["My progress", "Charts and numbers", show], ["Wardrobe", "Her pictures and files", () => Wardrobe.open()], ["Map", "Where you are", () => Ctl.open("hub")], ["Today", "Plans and messages", () => HUD.open("mis")], ["About her", "What she knows", () => Ctl.open("persona")], ["Settings", "Keys, voice, phone", () => Ctl.open("settings")]];
+  go.onclick = () => {
+    const card = mk("div", "card2"); card.append(mk("i", "grab"));
+    for (const [n, d, f] of items) { const b = mk("button"); b.type = "button"; b.append(mk("b", null, n), mk("span", null, d)); b.onclick = e => { e.stopPropagation(); close(); try { f(); } catch (x) {} }; card.append(b); }
+    sheet.replaceChildren(card); sheet.hidden = false;
+  };
+  sheet.onclick = e => { if (e.target === sheet) close(); };
   setInterval(() => { const up = [...document.querySelectorAll(".win.open,#hubPortal.open,#wardrobe")].some(e => e.offsetWidth > 0); go.style.display = up ? "none" : ""; }, 400);
   window.Progress = { add, show, note() { const l = series().filter(s => s.v.some(v => v != null)); return "\n\nHIS PROGRESS, last 14 days (real records; analyse them when it helps, never invent numbers; when he tells you a number worth following, log it with [[track: name | number]]):" + (l.length ? "\n" + l.map(s => "- " + s.n + (s.u ? " (" + s.u + ")" : "") + ": " + stats(s)).join("\n") : " nothing recorded yet."); } };
 })();
 </script>
+<style>
+/* calmer and roomier: one dock, soft surfaces, less glare */
+#menuGo{display:none!important}
+#hud#hud .hnav{left:14px!important;right:14px!important;bottom:26px!important;width:auto!important;max-width:560px;margin:0 auto!important;transform:none!important;display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px!important;padding:8px;border-radius:30px;background:rgba(14,22,30,.82);border:1px solid rgba(255,255,255,.07)}
+#hud#hud .hnav .hx{width:auto!important;min-width:0!important;height:56px!important;margin:0!important;border:0!important;border-radius:22px!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;clip-path:none!important}
+#hud#hud .hnav .hx:before,#hud#hud .hnav .hx:after{display:none!important}
+#hud#hud .hnav .hx[aria-label="Talk"]{background:linear-gradient(135deg,#6f5bd6,#c9668a)!important;color:#fff!important}
+.core-wrap{filter:brightness(.72) saturate(.8)}
+.hclock #clock{text-shadow:none!important;opacity:.85;font-weight:500!important}
+.footer{opacity:.35}
+#menuSheet{background:rgba(2,6,10,.6)!important;display:flex;align-items:flex-end;justify-content:center;padding:0!important}
+#menuSheet[hidden]{display:none!important}
+#menuSheet .card2{width:100%;max-width:640px;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 18px 30px;border-radius:32px 32px 0 0;background:#0e161e;animation:up .28s cubic-bezier(.2,.8,.2,1);max-height:88dvh;overflow:auto}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+#menuSheet .grab{grid-column:1/-1;justify-self:center;width:44px;height:5px;border-radius:3px;background:#ffffff26;margin-bottom:6px}
+#menuSheet .card2 button{margin:0!important;max-width:none!important;min-height:92px;padding:16px!important;border:0!important;border-radius:22px!important;background:#17222c!important;display:flex!important;flex-direction:column;justify-content:flex-end;gap:5px}
+#menuSheet .card2 button:first-of-type{grid-column:1/-1;background:linear-gradient(135deg,#3b3272,#6d3a55)!important}
+#menuSheet b{font-size:18px}#menuSheet span{font-size:13px;font-weight:400;color:#a9bac4}
+#progress{background:#0a1117!important}#progress .pc{border:0!important;background:#141e27!important;border-radius:24px!important;padding:18px!important}
+#wardrobe{position:fixed!important;inset:0!important;z-index:55!important;background:#0a1117!important;overflow:auto!important;padding:24px 16px 48px!important;box-sizing:border-box}
+#wardrobe h2{margin:6px 0 14px}
+#wardrobe .wr{gap:10px!important;align-items:center}
+#wardrobe .wg{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))!important;gap:14px!important}
+#wardrobe figure{border:2px solid transparent!important;border-radius:22px!important;background:#141e27;box-shadow:none!important}
+#wardrobe figure.on{border-color:#c9668a!important}
+#wardrobe figure img{aspect-ratio:1/1!important;object-fit:contain!important;background:#05090d}
+#wardrobe figcaption{padding:10px 12px!important;line-height:1.35}
+#wardrobe .lockbox{display:flex;gap:10px;flex-wrap:wrap;background:#17222c;border-radius:22px;padding:16px;margin:0 0 16px}
+#wardrobe .lockbox[hidden]{display:none}
+#wardrobe .lockbox p{width:100%;margin:0}
+#wardrobe .lockbox input{flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid #ffffff22;background:#0a1117;color:#fff;font:16px sans-serif}
+#wardrobe .lockbox button{padding:12px 22px;border:0;border-radius:14px;background:#6f5bd6;color:#fff;font:600 15px sans-serif}
+</style>
 </body></html>
